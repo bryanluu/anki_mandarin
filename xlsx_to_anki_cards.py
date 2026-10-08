@@ -13,10 +13,12 @@ Card format:
   Tags:  part-of-speech or function
 
 Deck name is hardcoded to "Keats Mandarin".
+Output filename defaults to the input CSV base name with .apkg extension.
 """
 
 import argparse
 import sys
+import os
 import hashlib
 import pandas as pd
 import genanki
@@ -63,9 +65,9 @@ def main():
     )
     parser.add_argument("csv_file", help="Path to the .csv file")
     parser.add_argument(
-        "--output",
-        default="mandarin_cards.apkg",
-        help="Output .apkg filename (default: mandarin_cards.apkg)",
+        "--output-dir",
+        default=".",
+        help="Directory to write the .apkg file (default: current directory)",
     )
     args = parser.parse_args()
 
@@ -118,15 +120,19 @@ def main():
         deck.add_note(note)
         count += 1
 
+    # ── Determine output path ─────────────────────────────
+    base = os.path.splitext(os.path.basename(args.csv_file))[0] + ".apkg"
+    output_path = os.path.join(args.output_dir, base)
+
     # ── Write .apkg ───────────────────────────────────────
     if count == 0:
         print("No valid cards found — nothing written.", file=sys.stderr)
         sys.exit(1)
 
     package = genanki.Package(deck)
-    package.write_to_file(args.output)
+    package.write_to_file(output_path)
 
-    print(f"\nWrote {count} cards to {args.output}")
+    print(f"\nWrote {count} cards to {output_path}")
     print(f"Deck name: {DECK_NAME}")
 
 
