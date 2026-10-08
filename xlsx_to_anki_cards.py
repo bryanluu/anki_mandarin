@@ -1,39 +1,96 @@
 #!/usr/bin/env python3
 """
-csv_to_anki_cards.py
+csv_to_apkg.py
 
 Read a Mandarin vocabulary CSV (columns: Chinese, Pinyin, Meaning, Tags)
-and print each word as an Anki card preview in the terminal.
+and produce both:
+  1. Terminal preview of each card (debug)
+  2. An .apkg file importable into Anki
 
-Stage 2: consumes CSV, still terminal output.
+Card format:
+  Front: Chinese characters
+  Back:  Pinyin (Meaning)
+  Tags:  part-of-speech or function
+
+Deck name is hardcoded to "Keats Mandarin".
 """
 
 import argparse
 import sys
+import hashlib
 import pandas as pd
+import genanki
+
+DECK_NAME = "Keats Mandarin"
+
+
+def make_deck_id(deck_name: str) -> int:
+    """Generate a stable numeric deck ID from the deck name."""
+    return int(hashlib.md5(deck_name.encode()).hexdigest()[:8], 16)
+
+
+def build_model() -> genanki.Model:
+    """Define the note type (card template) for Mandarin vocabulary."""
+    return genanki.Model(
+        model_id=1607392319,  # fixed ID so re-imports update rather than duplicate
+        name="Mandarin Vocabulary",
+        fields=[
+            {"name": "Chinese"},
+            {"name": "Back"},
+        ],
+        templates=[
+            {
+                "name": "Mandarin Card",
+                "qfmt": "{{Chinese}}",
+                "afmt": "{{FrontSide}}<hr id=answer>{{Back}}",
+            },
+        ],
+        css="""
+        .card {
+            font-family: arial;
+            font-size: 20px;
+            text-align: center;
+            color: black;
+            background-color: white;
+        }
+        """,
+    )
+
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Convert a Mandarin CSV word list to Anki card previews."
+        description="Convert a Mandarin CSV to Anki .apkg (with terminal preview)."
     )
     parser.add_argument("csv_file", help="Path to the .csv file")
+    parser.add_argument(
+        "--output",
+        default="mandarin_cards.apkg",
+        help="Output .apkg filename (default: mandarin_cards.apkg)",
+    )
     args = parser.parse_args()
 
+    # ── Read CSV ──────────────────────────────────────────
     try:
         df = pd.read_csv(args.csv_file)
     except Exception as e:
         print(f"Error reading file: {e}", file=sys.stderr)
         sys.exit(1)
 
-    # Check required columns
     required = {"Chinese", "Pinyin", "Meaning", "Tags"}
     if not required.issubset(df.columns):
         print(f"Error: CSV must contain columns: {', '.join(required)}", file=sys.stderr)
         sys.exit(1)
 
-    # Drop rows with any missing critical data
     df = df.dropna(subset=["Chinese", "Pinyin", "Meaning", "Tags"])
 
+    # ── Build deck & model ────────────────────────────────
+    deck = genanki.Deck(
+        deck_id=make_deck_id(DECK_NAME),
+        name=DECK_NAME,
+    )
+    model = build_model()
+
+    count = 0
     for _, row in df.iterrows():
         chinese = str(row["Chinese"]).strip()
         pinyin = str(row["Pinyin"]).strip()
@@ -43,11 +100,35 @@ def main():
         if not chinese or not pinyin:
             continue
 
-        # Print in a readable card format
+        # Back field: pinyin + (meaning)
+        back = f"{pinyin} {meaning}"
+
+        # ── Terminal preview (debug) ──────────────────────
         print(f"Front: {chinese}")
-        print(f"Back:  {pinyin} {meaning}")
+        print(f"Back:  {back}")
         print(f"Tags:  {tags}")
         print("-" * 40)
+
+        # ── Create Anki note ──────────────────────────────
+        note = genanki.Note(
+            model=model,
+            fields=[chinese, back],
+            tags=[tags],
+        )
+        deck.add_note(note)
+        count += 1
+
+    # ── Write .apkg ───────────────────────────────────────
+    if count == 0:
+        print("No valid cards found — nothing written.", file=sys.stderr)
+        sys.exit(1)
+
+    package = genanki.Package(deck)
+    package.write_to_file(args.output)
+
+    print(f"\nWrote {count} cards to {args.output}")
+    print(f"Deck name: {DECK_NAME}")
+
 
 if __name__ == "__main__":
     main()
