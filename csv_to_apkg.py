@@ -14,6 +14,7 @@ Card format:
 
 Deck name is hardcoded to "Keats Mandarin".
 Output filename defaults to the input CSV base name with .apkg extension.
+Uses the standard "Basic" Note Type to match existing Anki cards.
 """
 
 import argparse
@@ -32,18 +33,18 @@ def make_deck_id(deck_name: str) -> int:
 
 
 def build_model() -> genanki.Model:
-    """Define the note type (card template) for Mandarin vocabulary."""
+    """Define the standard Anki 'Basic' note type."""
     return genanki.Model(
-        model_id=1607392319,  # fixed ID so re-imports update rather than duplicate
-        name="Mandarin Vocabulary",
+        model_id=1555674328991,  # Standard Anki Basic model ID
+        name="Basic",
         fields=[
-            {"name": "Chinese"},
+            {"name": "Front"},
             {"name": "Back"},
         ],
         templates=[
             {
-                "name": "Mandarin Card",
-                "qfmt": "{{Chinese}}",
+                "name": "Card 1",
+                "qfmt": "{{Front}}",
                 "afmt": "{{FrontSide}}<hr id=answer>{{Back}}",
             },
         ],
