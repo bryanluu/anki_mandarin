@@ -14,7 +14,7 @@ Card format:
 
 Deck name is hardcoded to "Keats Mandarin".
 Output filename defaults to the input CSV base name with .apkg extension.
-Uses the standard "Basic" Note Type to match existing Anki cards.
+Uses the standard "Basic" Note Type.
 """
 
 import argparse
@@ -116,7 +116,7 @@ def main():
         note = genanki.Note(
             model=model,
             fields=[chinese, back],
-            tags=[tags],
+            tags=tags.split(),
         )
         deck.add_note(note)
         count += 1
