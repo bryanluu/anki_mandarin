@@ -1,14 +1,12 @@
-import re
+#!/usr/bin/env python3
+import argparse
 import glob
+import re
+import sys
 from collections import defaultdict
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
-
-# Automatically find all split files (part1, part2, chunk1, etc.)
-ANKI_FILES = glob.glob("anki_part*.txt") + glob.glob("anki_chunk*.txt")
-MASTER_XLSX = "wordlist.xlsx"
-OUT_XLSX = "hsk_anki_annotated_colored.xlsx"
 
 COLORS = {
     "green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"
@@ -71,7 +69,6 @@ def parse_anki(paths):
 
 def pick_representative(cards):
     if not cards: return None
-    # Pick the most mature card, then highest ease, then highest interval
     return sorted(
         cards,
         key=lambda c: (
@@ -101,18 +98,20 @@ def classify(card, flags):
 
     return "yellow", "review", flags
 
-def main():
-    if not ANKI_FILES:
-        print("No Anki files found! Please check the file names.")
-        return
-
-    print(f"Loading Anki files: {ANKI_FILES}")
-    anki_by_word = parse_anki(ANKI_FILES)
+def main(anki_files, master_xlsx, out_xlsx):
+    print(f"Loading {len(anki_files)} Anki file(s)...")
+    anki_by_word = parse_anki(anki_files)
     anki_by_norm = defaultdict(list)
     for w, cards in anki_by_word.items():
         anki_by_norm[norm_cn(w)].extend(cards)
 
-    src = load_workbook(MASTER_XLSX, data_only=True)
+    print(f"Loading Master list: {master_xlsx}")
+    try:
+        src = load_workbook(master_xlsx, data_only=True)
+    except FileNotFoundError:
+        print(f"Error: Could not find master file '{master_xlsx}'.")
+        sys.exit(1)
+
     out = Workbook()
     out.remove(out.active)
     summary = defaultdict(lambda: defaultdict(int))
@@ -185,9 +184,56 @@ def main():
     for cell in ws_sum[1]:
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor="D9E1F2")
+    for col, w in zip("ABCDEF", [12, 10, 10, 12, 10, 10]):
+        ws_sum.column_dimensions[col].width = w
 
-    out.save(OUT_XLSX)
-    print(f"Successfully generated {OUT_XLSX}")
+    out.save(out_xlsx)
+    print(f"Successfully generated {out_xlsx}")
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Annotate HSK 3/4 wordlists with Anki progress.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter
+    )
+    
+    # Input arguments
+    parser.add_argument(
+        "files", 
+        nargs="*", 
+        help="Specific Anki export file(s) to process (e.g., anki_full.txt)"
+    )
+    parser.add_argument(
+        "-p", "--prefix", 
+        help="Prefix to search for multiple split files (e.g., 'anki_chunk_' to load anki_chunk_1.txt, anki_chunk_2.txt, etc.)"
+    )
+    
+    # Config arguments
+    parser.add_argument(
+        "-m", "--master", 
+        default="wordlist.xlsx", 
+        help="Path to the master HSK Excel file"
+    )
+    parser.add_argument(
+        "-o", "--output", 
+        default="hsk_anki_annotated_colored.xlsx", 
+        help="Path for the generated output Excel file"
+    )
+
+    args = parser.parse_args()
+
+    # Resolve file inputs
+    anki_files = list(args.files)
+    if args.prefix:
+        anki_files.extend(glob.glob(f"{args.prefix}*.txt"))
+
+    # Deduplicate and sort
+    anki_files = sorted(list(set(anki_files)))
+
+    # Fallback to old default behavior if no files were specified
+    if not anki_files:
+        anki_files = glob.glob("anki_part*.txt") + glob.glob("anki_chunk*.txt")
+        
+    if not anki_files:
+        parser.error("No Anki files found. Please provide a specific file or use --prefix.")
+
+    main(anki_files, args.master, args.output)
