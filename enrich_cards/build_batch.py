@@ -25,7 +25,7 @@ def main(src, out):
     result = {}
     for it in items:
         assert it["w"] not in result, f"duplicate key {it['w']}"
-        assert 1 <= len(it["e"]) <= 2, f"{it['w']}: need 1-2 examples"
+        assert 1 <= len(it["e"]) <= 3, f"{it['w']}: need 1-3 examples"
         html = build(it)
         assert "ɡ" not in html, f"{it['w']}: non-ASCII g"
         assert '"' not in re.sub(r'<div style="[^"]*">', '', html).replace('<hr>', ''), f"{it['w']}: stray straight quote"
