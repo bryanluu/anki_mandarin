@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+"""
+Script: export_remaining.py
+Purpose: Queries AnkiConnect for all cards in the "Keats Mandarin" deck 
+         that do NOT have the 'enhanced' tag. Exports them to a text file 
+         in the data/ directory so they can be passed to an LLM for 
+         enrichment.
+
+Usage:
+    python scripts/export_remaining.py
+"""
 import json
 import requests
 from pathlib import Path

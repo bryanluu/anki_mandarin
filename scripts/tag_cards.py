@@ -1,4 +1,19 @@
 #!/usr/bin/env python3
+"""
+Script: tag_cards.py
+Purpose: Adds arbitrary tags to existing Anki cards without touching the 
+         card content or study progress. Useful for backfilling tags like 
+         'spoken', 'written', or 'HSK3'.
+
+Usage:
+    python scripts/tag_cards.py data/updates_tags.json
+
+Input File Format (JSON):
+    {
+      "苹果": ["HSK1", "noun"],
+      "聊天儿": ["spoken"]
+    }
+"""
 import json
 import requests
 import sys
@@ -31,7 +46,6 @@ def main():
 
     print(f"Loaded tag updates for {len(tag_updates)} words.")
 
-    # Find all notes in the deck
     note_ids = invoke('findNotes', query='deck:"Keats Mandarin"')
     if not note_ids:
         print("No notes found in Keats Mandarin.")
@@ -50,8 +64,6 @@ def main():
         
         if front_field in tag_updates:
             tags_to_add = tag_updates[front_field]
-            
-            # Add the new tags
             invoke('addTags', notes=[note_id], tags=" ".join(tags_to_add))
             updated_count += 1
             print(f"✅ Tagged {front_field} with: {', '.join(tags_to_add)}")

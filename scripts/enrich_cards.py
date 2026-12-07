@@ -1,4 +1,20 @@
 #!/usr/bin/env python3
+"""
+Script: enrich_cards.py
+Purpose: Updates existing Anki cards with rich HTML context (overwriting the 
+         Back field). Used for migrating old plain-text cards to the new 
+         HTML format, or for fixing polyphonic characters by overwriting 
+         them with updated HTML.
+
+Usage:
+    python scripts/enrich_cards.py data/batch1.html.json
+
+Input File Format (JSON):
+    {
+      "苹果": "<div>...rich HTML back...</div>",
+      "得": "<div>...rich HTML back...</div>"
+    }
+"""
 import json
 import requests
 import sys
@@ -34,7 +50,6 @@ def main():
 
     print(f"Loaded {len(updates)} card updates from {args.json_file}.")
 
-    # Search the whole deck, not just 'old' cards
     query = 'deck:"Keats Mandarin"'
     note_ids = invoke('findNotes', query=query)
     
@@ -42,7 +57,6 @@ def main():
         print("No notes found in Keats Mandarin.")
         sys.exit(0)
 
-    # We chunk this just in case there are thousands of notes
     chunk_size = 500
     notes_info = []
     for i in range(0, len(note_ids), chunk_size):
@@ -58,22 +72,13 @@ def main():
         if front_field in updates:
             new_back = updates[front_field]
             
-            # 1. Update the Back field
             invoke('updateNoteFields', note={'id': note_id, 'fields': {'Back': new_back}})
-            
-            # 2. Add the 'enhanced' tag
-            invoke('addTags', notes=[note_id], tags='enhanced')
-            
-            # 3. Clean up the 'old' tag if they still have it
-            if 'old' in note['tags']:
-                invoke('removeTags', notes=[note_id], tags='old')
-            
             updated_count += 1
             matched_fronts.add(front_field)
-            print(f"✅ Updated & Tagged: {front_field}")
+            print(f"✅ Updated: {front_field}")
 
     print(f"\n--- Summary ---")
-    print(f"Successfully updated and tagged {updated_count} cards with 'enhanced'.")
+    print(f"Successfully updated {updated_count} cards.")
     
     unmatched_keys = set(updates.keys()) - matched_fronts
     if unmatched_keys:

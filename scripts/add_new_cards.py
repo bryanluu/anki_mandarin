@@ -1,4 +1,22 @@
 #!/usr/bin/env python3
+"""
+Script: add_new_cards.py
+Purpose: Adds brand new vocabulary directly to Anki via AnkiConnect.
+         Bypasses the .apkg import method, injecting rich HTML and tags
+         while checking for duplicates to prevent overwriting existing cards.
+
+Usage:
+    python scripts/add_new_cards.py data/new_words.json
+
+Input File Format (JSON):
+    [
+      {
+        "w": "苹果",
+        "html": "<div>...rich HTML back...</div>",
+        "tags": ["noun", "HSK1"]
+      }
+    ]
+"""
 import json
 import requests
 import sys
@@ -38,7 +56,7 @@ def main():
     for card in cards:
         front = card["w"]
         back = card["html"]
-        tags = card.get("tags", ["enhanced"]) # Default to enhanced if no tags provided
+        tags = card.get("tags", ["enhanced"])
 
         # Check if the card already exists to prevent duplicates
         query = f'deck:"Keats Mandarin" "Front:{front}"'

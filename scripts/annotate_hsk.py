@@ -1,3 +1,13 @@
+#!/usr/bin/env python3
+"""
+Script: annotate_hsk.py
+Purpose: A legacy/alternative script to analyze_hsk.py. Uses hardcoded 
+         filenames (which are now mapped to the data/ directory) to 
+         generate the HSK annotated Excel file.
+
+Usage:
+    python scripts/annotate_hsk.py
+"""
 import re
 from collections import defaultdict
 from pathlib import Path

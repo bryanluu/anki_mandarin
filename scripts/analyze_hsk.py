@@ -1,4 +1,15 @@
 #!/usr/bin/env python3
+"""
+Script: analyze_hsk.py
+Purpose: Compares your Anki study progress (exported as text) against the 
+         official HSK 3.0 master wordlist. Outputs a beautifully formatted 
+         and color-coded Excel file summarizing your progress, highlighting 
+         words you need to review.
+
+Usage:
+    python scripts/analyze_hsk.py -p anki_chunk_
+    (This will automatically look for anki_chunk*.txt files in the data/ folder)
+"""
 import argparse
 import glob
 import re
@@ -216,13 +227,11 @@ if __name__ == "__main__":
     anki_files = list(args.files)
     
     if args.prefix:
-        # Look for the prefix in the current dir AND the data dir
         anki_files.extend(glob.glob(f"{args.prefix}*.txt"))
         anki_files.extend(glob.glob(str(DATA_DIR / f"{args.prefix}*.txt")))
 
     anki_files = sorted(list(set(anki_files)))
 
-    # Fallback default behavior: look in data/ directory
     if not anki_files:
         anki_files = glob.glob(str(DATA_DIR / "anki_part*.txt")) + glob.glob(str(DATA_DIR / "anki_chunk*.txt"))
         
