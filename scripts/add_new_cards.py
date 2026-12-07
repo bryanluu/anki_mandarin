@@ -56,7 +56,8 @@ def main():
     for card in cards:
         front = card["w"]
         back = card["html"]
-        tags = card.get("tags", ["enhanced"])
+        # Default to empty list instead of ['enhanced']
+        tags = card.get("tags", [])
 
         # Check if the card already exists to prevent duplicates
         query = f'deck:"Keats Mandarin" "Front:{front}"'
