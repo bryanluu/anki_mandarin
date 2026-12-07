@@ -1,15 +1,32 @@
+#!/usr/bin/env python3
+"""
+Script: annotate_hsk.py
+Purpose: A legacy/alternative script to analyze_hsk.py. Uses hardcoded 
+         filenames (which are now mapped to the data/ directory) to 
+         generate the HSK annotated Excel file.
+
+Usage:
+    python scripts/annotate_hsk.py
+"""
 import re
 from collections import defaultdict
+from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
 
+# --- Robust Pathing ---
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+DATA_DIR = REPO_ROOT / "data"
+
+# Hardcoded files now point to the data directory
 ANKI_FILES = [
-    "anki_words_20261124_0121_pt1.txt",
-    "anki_words_20261124_0121_pt2.txt",
+    str(DATA_DIR / "anki_words_20261124_0121_pt1.txt"),
+    str(DATA_DIR / "anki_words_20261124_0121_pt2.txt"),
 ]
-MASTER_XLSX = "wordlist.xlsx"
-OUT_XLSX = "hsk_anki_annotated_colored.xlsx"
+MASTER_XLSX = str(DATA_DIR / "HSK_3_4_wordlist.xlsx")
+OUT_XLSX = str(DATA_DIR / "hsk_anki_annotated_colored.xlsx")
 
 COLORS = {
     "green": "C6EFCE",
@@ -32,21 +49,11 @@ ACTIONS = {
     "white": "Add to Anki if unknown; otherwise ignore",
 }
 
-# Clear variants/derived forms: master word -> Anki word.
-# These are still flagged for manual check.
 VARIANT_MAP = {
-    "聊天": "聊天儿",
-    "春": "春天",
-    "冬": "冬天",
-    "秋": "秋天",
-    "夏": "夏天",
-    "蓝": "蓝色",
-    "绿": "绿色",
-    "伞": "雨伞",
-    "地": "地，的， 得",
+    "聊天": "聊天儿", "春": "春天", "冬": "冬天", "秋": "秋天", "夏": "夏天",
+    "蓝": "蓝色", "绿": "绿色", "伞": "雨伞", "地": "地，的， 得",
 }
 
-# Exact-match but still manual-check flags.
 MANUAL_FLAGS = {
     "差": "reading mismatch: HSK chà vs Anki chā",
     "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng",

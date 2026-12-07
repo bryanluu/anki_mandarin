@@ -1,12 +1,29 @@
 #!/usr/bin/env python3
+"""
+Script: analyze_hsk.py
+Purpose: Compares your Anki study progress (exported as text) against the 
+         official HSK 3.0 master wordlist. Outputs a beautifully formatted 
+         and color-coded Excel file summarizing your progress, highlighting 
+         words you need to review.
+
+Usage:
+    python scripts/analyze_hsk.py -p anki_chunk_
+    (This will automatically look for anki_chunk*.txt files in the data/ folder)
+"""
 import argparse
 import glob
 import re
 import sys
 from collections import defaultdict
+from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
+
+# --- Robust Pathing ---
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+DATA_DIR = REPO_ROOT / "data"
 
 COLORS = {
     "green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"
@@ -39,7 +56,6 @@ MANUAL_FLAGS = {
 
 RANK = {"mature": 3, "young": 2, "learning": 2, "relearning": 2, "new": 1}
 
-# Robust Regex: accounts for missing tags, missing ease, missing ivl
 line_re = re.compile(
     r"^(?P<word>.+?)\s+▸\s+(?P<rest>.*?)\s+"
     r"\[(?P<maturity>mature|young|new|learning|relearning)\]"
@@ -135,7 +151,6 @@ def main(anki_files, master_xlsx, out_xlsx):
             key = norm_cn(chinese)
             cards = anki_by_norm.get(key, [])
 
-            # Handle variant mappings
             if not cards and chinese in VARIANT_MAP:
                 mapped = VARIANT_MAP[chinese]
                 flags.append(f"variant mapped to {mapped}")
@@ -159,13 +174,11 @@ def main(anki_files, master_xlsx, out_xlsx):
                 f"{ACTIONS[category]} — {reason}",
             ])
 
-            # Row Colouring
             fill = PatternFill(start_color=COLORS[category], end_color=COLORS[category], fill_type="solid")
             for cell in ws_out[ws_out.max_row]:
                 cell.fill = fill
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
 
-        # Styling
         for cell in ws_out[1]:
             cell.font = Font(bold=True)
             cell.fill = PatternFill("solid", fgColor="D9E1F2")
@@ -174,7 +187,6 @@ def main(anki_files, master_xlsx, out_xlsx):
         for i, w in enumerate([6, 16, 18, 28, 16, 25, 10, 8, 9, 40, 45], start=1):
             ws_out.column_dimensions[get_column_letter(i)].width = w
 
-    # Add Summary Sheet
     ws_sum = out.create_sheet("Summary", 0)
     ws_sum.append(["Level", "Green", "Yellow", "Light red", "White", "Total"])
     for level in ["HSK3", "HSK4"]:
@@ -196,44 +208,34 @@ if __name__ == "__main__":
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     
-    # Input arguments
-    parser.add_argument(
-        "files", 
-        nargs="*", 
-        help="Specific Anki export file(s) to process (e.g., anki_full.txt)"
-    )
-    parser.add_argument(
-        "-p", "--prefix", 
-        help="Prefix to search for multiple split files (e.g., 'anki_chunk_' to load anki_chunk_1.txt, anki_chunk_2.txt, etc.)"
-    )
+    parser.add_argument("files", nargs="*", help="Specific Anki export file(s)")
+    parser.add_argument("-p", "--prefix", help="Prefix to search for multiple split files in data/")
     
-    # Config arguments
     parser.add_argument(
         "-m", "--master", 
-        default="wordlist.xlsx", 
+        default=str(DATA_DIR / "HSK_3_4_wordlist.xlsx"), 
         help="Path to the master HSK Excel file"
     )
     parser.add_argument(
         "-o", "--output", 
-        default="hsk_anki_annotated_colored.xlsx", 
+        default=str(DATA_DIR / "hsk_anki_annotated_colored.xlsx"), 
         help="Path for the generated output Excel file"
     )
 
     args = parser.parse_args()
 
-    # Resolve file inputs
     anki_files = list(args.files)
+    
     if args.prefix:
         anki_files.extend(glob.glob(f"{args.prefix}*.txt"))
+        anki_files.extend(glob.glob(str(DATA_DIR / f"{args.prefix}*.txt")))
 
-    # Deduplicate and sort
     anki_files = sorted(list(set(anki_files)))
 
-    # Fallback to old default behavior if no files were specified
     if not anki_files:
-        anki_files = glob.glob("anki_part*.txt") + glob.glob("anki_chunk*.txt")
+        anki_files = glob.glob(str(DATA_DIR / "anki_part*.txt")) + glob.glob(str(DATA_DIR / "anki_chunk*.txt"))
         
     if not anki_files:
-        parser.error("No Anki files found. Please provide a specific file or use --prefix.")
+        parser.error("No Anki files found. Please provide a specific file, use --prefix, or place them in the data/ directory.")
 
     main(anki_files, args.master, args.output)
