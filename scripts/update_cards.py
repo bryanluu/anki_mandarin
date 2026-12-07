@@ -7,7 +7,7 @@ Purpose: Updates existing Anki cards with rich HTML context (overwriting the
          them with updated HTML.
 
 Usage:
-    python scripts/enrich_cards.py data/batch1.html.json
+    python scripts/update_cards.py data/batch1.html.json
 
 Input File Format (JSON):
     {
