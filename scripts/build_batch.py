@@ -3,8 +3,13 @@
 src.json: list of {"w": key, "p": pinyin, "m": meaning, "s": structure?, "e": [[zh, en], ...], "n": note?}
 """
 import json, sys, re
+from pathlib import Path
 
-SRC_WORDS = "remaining_words.txt"
+# --- Robust Pathing ---
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+DATA_DIR = REPO_ROOT / "data"
+SRC_WORDS = DATA_DIR / "remaining_words.txt"
 
 HEAD = ('<div style="text-align: center; font-size: 24px; margin-bottom: 10px;">'
         '<b>{p}</b> ({m})</div><hr>'
@@ -33,12 +38,15 @@ def main(src, out):
 
     # Verify keys exist exactly in the source list
     known = set()
-    for line in open(SRC_WORDS, encoding="utf-8"):
-        if " | " in line:
-            known.add(line.split(" | ", 1)[0].strip())
-    missing = [k for k in result if k not in known]
-    if missing:
-        print("WARNING keys not found in remaining_words.txt:", missing)
+    if SRC_WORDS.exists():
+        for line in open(SRC_WORDS, encoding="utf-8"):
+            if " | " in line:
+                known.add(line.split(" | ", 1)[0].strip())
+        missing = [k for k in result if k not in known]
+        if missing:
+            print("WARNING keys not found in remaining_words.txt:", missing)
+    else:
+        print(f"WARNING: Could not find {SRC_WORDS} to verify keys.")
 
     with open(out, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
