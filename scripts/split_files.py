@@ -3,11 +3,11 @@
 Script: split_files.py
 Purpose: Splits large data files (TXT or CSV) into smaller chunks so they can 
          be uploaded to LLMs (which often truncate around 400-500 lines).
-         Automatically creates a 'data/chunks/' directory to store the outputs.
+         Automatically empties and recreates a 'data/chunks/' directory 
+         to prevent mixing old chunks with new ones.
 
 Usage:
     python scripts/split_files.py data/all_cards_export.csv -c 300 -p anki_chunk_
-    python scripts/split_files.py data/anki_export.txt -c 300 -p anki_chunk_
 """
 import argparse
 import math
@@ -25,7 +25,14 @@ def split_file(filepath, chunk_size, prefix):
         print(f"Error: The file '{filepath}' was not found.")
         return
 
-    CHUNKS_DIR.mkdir(parents=True, exist_ok=True)
+    # Clean up previous chunks to avoid confusion
+    if CHUNKS_DIR.exists():
+        for item in CHUNKS_DIR.iterdir():
+            if item.is_file():
+                item.unlink()
+        print(f"🧹 Cleaned up previous chunks in {CHUNKS_DIR.name}/")
+    else:
+        CHUNKS_DIR.mkdir(parents=True, exist_ok=True)
     
     is_csv = filepath.suffix.lower() == '.csv'
     
