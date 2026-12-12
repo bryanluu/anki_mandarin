@@ -28,7 +28,12 @@ OUT_XLSX = DATA_DIR / "hsk_anki_annotated_colored.xlsx"
 COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"}
 LABELS = {"green": "Green — mature/solid", "yellow": "Yellow — review/consolidating", "red": "Light red — needs review", "white": "White — not yet learned / not in export"}
 ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown; otherwise ignore"}
-VARIANT_MAP = {"聊天": "聊天儿", "春": "春天", "冬": "冬天", "秋": "秋天", "夏": "夏天", "蓝": "蓝色", "绿": "绿色", "伞": "雨伞", "地": "地，的， 得"}
+VARIANT_MAP = {
+    "聊天": "聊天儿", "春": "春天", "冬": "冬天", "秋": "秋天", "夏": "夏天", 
+    "蓝": "蓝色", "绿": "绿色", "伞": "雨伞", "地": "地，的， 得",
+    "不但": "不但……而且……", "因为": "因为……所以……", "所以": "因为……所以……",
+    "虽然": "虽然……但是……", "但是": "虽然……但是……", "一边": "一边……一边……", "越": "越……越……"
+}
 MANUAL_FLAGS = {"差": "reading mismatch: HSK chà vs Anki chā", "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng", "地": "Anki card combines 地/的/得", "只（量词）": "Anki card combines 只 readings", "只（副词）": "Anki card combines 只 readings"}
 RANK = {"mature": 3, "young": 2, "learning": 2, "relearning": 2, "new": 1}
 

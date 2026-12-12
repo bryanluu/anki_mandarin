@@ -36,6 +36,8 @@ ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "P
 VARIANT_MAP = {
     "聊天": "聊天儿", "春": "春天", "冬": "冬天", "秋": "秋天", "夏": "夏天",
     "蓝": "蓝色", "绿": "绿色", "伞": "雨伞", "地": "地，的， 得",
+    "不但": "不但……而且……", "因为": "因为……所以……", "所以": "因为……所以……",
+    "虽然": "虽然……但是……", "但是": "虽然……但是……", "一边": "一边……一边……", "越": "越……越……"
 }
 MANUAL_FLAGS = {
     "差": "reading mismatch: HSK chà vs Anki chā", "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng",
