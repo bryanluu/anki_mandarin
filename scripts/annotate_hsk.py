@@ -3,10 +3,6 @@
 Script: annotate_hsk.py
 Purpose: A legacy alternative to analyze_hsk.py. Uses hardcoded defaults 
          but now supports both the new CSV export and the old TXT exports.
-
-Usage:
-    python scripts/annotate_hsk.py
-    python scripts/annotate_hsk.py data/custom_export.csv
 """
 import csv
 import re
@@ -17,7 +13,6 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
 
-# --- Robust Pathing ---
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DATA_DIR = REPO_ROOT / "data"
@@ -25,16 +20,23 @@ DATA_DIR = REPO_ROOT / "data"
 MASTER_XLSX = DATA_DIR / "reference" / "HSK_3_4_wordlist.xlsx"
 OUT_XLSX = DATA_DIR / "hsk_anki_annotated_colored.xlsx"
 
-COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"}
-LABELS = {"green": "Green — mature/solid", "yellow": "Yellow — review/consolidating", "red": "Light red — needs review", "white": "White — not yet learned / not in export"}
-ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown; otherwise ignore"}
+COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF", "grey": "D9D9D9"}
+LABELS = {"green": "Mature/solid", "yellow": "Review/consolidating", "red": "Needs review", "white": "Not yet learned / not in export", "grey": "Ignored"}
+ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown", "grey": "Manually skipped"}
+
 VARIANT_MAP = {
-    "聊天": "聊天儿", "春": "春天", "冬": "冬天", "秋": "秋天", "夏": "夏天", 
-    "蓝": "蓝色", "绿": "绿色", "伞": "雨伞", "地": "地，的， 得",
-    "不但": "不但……而且……", "因为": "因为……所以……", "所以": "因为……所以……",
-    "虽然": "虽然……但是……", "但是": "虽然……但是……", "一边": "一边……一边……", "越": "越……越……"
+    "聊天": ["聊天儿"], "春": ["春天"], "冬": ["冬天"], "秋": ["秋天"], "夏": ["夏天"],
+    "蓝": ["蓝色"], "绿": ["绿色"], "伞": ["雨伞"], "地": ["地，的， 得"],
+    "不但": ["不但……而且……"], "虽然": ["虽然……但是……"], "但是": ["虽然……但是……"],
+    "一边": ["一边…一边…"], "越": ["越来越"]
 }
-MANUAL_FLAGS = {"差": "reading mismatch: HSK chà vs Anki chā", "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng", "地": "Anki card combines 地/的/得", "只（量词）": "Anki card combines 只 readings", "只（副词）": "Anki card combines 只 readings"}
+
+IGNORE_WORDS = {"黄河"}
+
+MANUAL_FLAGS = {
+    "差": "reading mismatch: HSK chà vs Anki chā", "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng",
+    "地": "Anki card combines 地/的/得", "只（量词）": "Anki card combines 只 readings", "只（副词）": "Anki card combines 只 readings",
+}
 RANK = {"mature": 3, "young": 2, "learning": 2, "relearning": 2, "new": 1}
 
 line_re = re.compile(
@@ -46,10 +48,8 @@ line_re = re.compile(
 
 def norm_cn(s):
     if s is None: return ""
-    s = str(s)
-    s = re.sub(r"[（(][^）)]*[）)]", "", s)
-    s = re.sub(r"\s+", "", s)
-    return s.strip("。.,，;；")
+    s = re.sub(r"[（(][^）)]*[）)]", "", str(s))
+    return re.sub(r"[^\w\u4e00-\u9fa5]", "", s)
 
 def parse_csv(filepath):
     entries = defaultdict(list)
@@ -103,19 +103,28 @@ def classify(card, flags):
 def lookup(master_word, anki_by_norm, anki_by_word):
     flags = []
     key = norm_cn(master_word)
+    
     if key in anki_by_norm:
         cards = anki_by_norm[key]
-        if norm_cn(master_word) != str(master_word).strip(): flags.append("annotation/parenthetical stripped for matching")
+        if norm_cn(master_word) != str(master_word).strip(): 
+            flags.append("annotation/parenthetical stripped for matching")
         return cards, flags
+        
     if master_word in VARIANT_MAP:
-        mapped = VARIANT_MAP[master_word]
-        flags.append(f"variant/derived match: mapped to {mapped}")
-        return anki_by_norm.get(norm_cn(mapped), []), flags
-    if master_word in anki_by_word: return anki_by_word[master_word], flags
+        mapped_list = VARIANT_MAP[master_word]
+        for mapped in mapped_list:
+            cards = anki_by_norm.get(norm_cn(mapped), [])
+            if cards:
+                flags.append(f"variant mapped to {mapped}")
+                return cards, flags
+        flags.append(f"variant attempted: {', '.join(mapped_list)}")
+
+    if master_word in anki_by_word: 
+        return anki_by_word[master_word], flags
+        
     return [], flags
 
 def main():
-    # Determine input file (CLI arg > default CSV > fallback TXT)
     if len(sys.argv) > 1:
         input_path = Path(sys.argv[1])
     else:
@@ -125,10 +134,9 @@ def main():
         print(f"Loading: {input_path.name}")
         anki_by_word = parse_csv(input_path) if input_path.suffix.lower() == '.csv' else parse_txt([input_path])
     else:
-        # Fallback to legacy TXT
         legacy_files = list(DATA_DIR.glob("anki_part*.txt")) + list(DATA_DIR.glob("anki_chunk*.txt"))
         if not legacy_files:
-            print(f"Error: Could not find '{input_path.name}' or any legacy TXT files in data/.")
+            print(f"Error: Could not find '{input_path.name}' or any legacy TXT files.")
             sys.exit(1)
         print(f"Loading legacy TXT files: {len(legacy_files)} found.")
         anki_by_word = parse_txt(legacy_files)
@@ -153,6 +161,13 @@ def main():
         for row in ws_in.iter_rows(min_row=2, values_only=True):
             if not row or row[1] is None: continue
             no, chinese, pinyin, english = row[0], row[1], row[2], row[3]
+            
+            if chinese in IGNORE_WORDS:
+                ws_out.append([no, chinese, pinyin, english, "", LABELS["grey"], "", "", "", "Manually skipped", ACTIONS["grey"]])
+                fill = PatternFill(start_color=COLORS["grey"], end_color=COLORS["grey"], fill_type="solid")
+                for cell in ws_out[ws_out.max_row]: cell.fill = fill
+                continue
+
             cards, flags = lookup(chinese, anki_by_norm, anki_by_word)
 
             if len(cards) > 1: flags.append(f"duplicate: {len(cards)} Anki cards")
@@ -183,14 +198,14 @@ def main():
         ws_out.freeze_panes = "A2"
 
     ws_sum = out.create_sheet("Summary", 0)
-    ws_sum.append(["Level", "Green", "Yellow", "Light red", "White", "Total"])
+    ws_sum.append(["Level", "Green", "Yellow", "Light red", "White", "Grey", "Total"])
     for level in ["HSK3", "HSK4"]:
         c = summary[level]
-        ws_sum.append([level, c.get("green", 0), c.get("yellow", 0), c.get("red", 0), c.get("white", 0), sum(c.values())])
+        ws_sum.append([level, c.get("green", 0), c.get("yellow", 0), c.get("red", 0), c.get("white", 0), c.get("grey", 0), sum(c.values())])
     for cell in ws_sum[1]:
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor="D9E1F2")
-    for col, w in zip("ABCDEF", [12, 10, 10, 12, 10, 10]):
+    for col, w in zip("ABCDEFG", [12, 10, 10, 12, 10, 10, 10]):
         ws_sum.column_dimensions[col].width = w
 
     out.save(OUT_XLSX)

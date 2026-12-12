@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
 """
 Script: analyze_hsk.py
-Purpose: Compares your Anki study progress against the official HSK 3.0 master 
-         wordlist. Outputs a beautifully formatted and color-coded Excel file.
-
-Backwards Compatibility:
-    - Supports new CSV exports (default: data/all_cards_export.csv)
-    - Supports legacy TXT exports (via -p prefix or passing .txt files directly)
+Purpose: Compares your Anki study progress (exported as a CSV via export_cards.py)
+         against the official HSK 3.0 master wordlist. Outputs a beautifully 
+         formatted and color-coded Excel file summarizing your progress.
 
 Usage:
     python scripts/analyze_hsk.py
     python scripts/analyze_hsk.py -i data/custom_export.csv
-    python scripts/analyze_hsk.py -p anki_chunk_
 """
 import argparse
 import csv
@@ -24,28 +20,36 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
 
-# --- Robust Pathing ---
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DATA_DIR = REPO_ROOT / "data"
 
-COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"}
-LABELS = {"green": "Mature/solid", "yellow": "Review/consolidating", "red": "Needs review", "white": "Not yet learned / not in export"}
-ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown"}
+COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF", "grey": "D9D9D9"}
+LABELS = {"green": "Mature/solid", "yellow": "Review/consolidating", "red": "Needs review", "white": "Not yet learned / not in export", "grey": "Ignored"}
+ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown", "grey": "Manually skipped"}
 
 VARIANT_MAP = {
-    "聊天": "聊天儿", "春": "春天", "冬": "冬天", "秋": "秋天", "夏": "夏天",
-    "蓝": "蓝色", "绿": "绿色", "伞": "雨伞", "地": "地，的， 得",
-    "不但": "不但……而且……", "因为": "因为……所以……", "所以": "因为……所以……",
-    "虽然": "虽然……但是……", "但是": "虽然……但是……", "一边": "一边……一边……", "越": "越……越……"
+    "聊天": ["聊天儿"],
+    "春": ["春天"], "冬": ["冬天"], "秋": ["秋天"], "夏": ["夏天"],
+    "蓝": ["蓝色"], "绿": ["绿色"], "伞": ["雨伞"], "地": ["地，的， 得"],
+    "不但": ["不但……而且……"], 
+    "虽然": ["虽然……但是……"], "但是": ["虽然……但是……"],
+    "一边": ["一边…一边…"], 
+    "越": ["越来越"]
 }
+
+# Words that should be ignored by the analyzer
+IGNORE_WORDS = {"黄河"}
+
 MANUAL_FLAGS = {
-    "差": "reading mismatch: HSK chà vs Anki chā", "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng",
-    "地": "Anki card combines 地/的/得", "只（量词）": "Anki card combines 只 readings", "只（副词）": "Anki card combines 只 readings",
+    "差": "reading mismatch: HSK chà vs Anki chā", 
+    "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng",
+    "地": "Anki card combines 地/的/得", 
+    "只（量词）": "Anki card combines 只 readings", 
+    "只（副词）": "Anki card combines 只 readings",
 }
 RANK = {"mature": 3, "young": 2, "learning": 2, "relearning": 2, "new": 1}
 
-# Legacy regex for TXT files
 line_re = re.compile(
     r"^(?P<word>.+?)\s+▸\s+(?P<rest>.*?)\s+"
     r"\[(?P<maturity>mature|young|new|learning|relearning)\]"
@@ -56,7 +60,7 @@ line_re = re.compile(
 def norm_cn(s):
     if s is None: return ""
     s = re.sub(r"[（(][^）)]*[）)]", "", str(s))
-    return re.sub(r"\s+", "", s).strip("。.,，;；")
+    return re.sub(r"[^\w\u4e00-\u9fa5]", "", s)
 
 def parse_csv(filepath):
     entries = defaultdict(list)
@@ -65,7 +69,6 @@ def parse_csv(filepath):
         for row in reader:
             word = row['Front'].strip()
             if not word: continue
-            
             card_type = row['Card_Type']
             ivl = int(row['Interval_Days']) if row['Interval_Days'] else 0
             ease = int(row['Ease_Percent']) if row['Ease_Percent'] else 0
@@ -157,14 +160,25 @@ def main(anki_files, master_xlsx, out_xlsx):
             if not row or row[1] is None: continue
             no, chinese, pinyin, english = row[0], row[1], row[2], row[3]
             
+            if chinese in IGNORE_WORDS:
+                ws_out.append([no, chinese, pinyin, english, "", LABELS["grey"], "", "", "", "Manually skipped", ACTIONS["grey"]])
+                fill = PatternFill(start_color=COLORS["grey"], end_color=COLORS["grey"], fill_type="solid")
+                for cell in ws_out[ws_out.max_row]: cell.fill = fill
+                continue
+
             flags = []
             key = norm_cn(chinese)
             cards = anki_by_norm.get(key, [])
 
             if not cards and chinese in VARIANT_MAP:
-                mapped = VARIANT_MAP[chinese]
-                flags.append(f"variant mapped to {mapped}")
-                cards = anki_by_norm.get(norm_cn(mapped), [])
+                mapped_list = VARIANT_MAP[chinese]
+                for mapped in mapped_list:
+                    cards = anki_by_norm.get(norm_cn(mapped), [])
+                    if cards:
+                        flags.append(f"variant mapped to {mapped}")
+                        break
+                if not cards:
+                    flags.append(f"variant attempted: {', '.join(mapped_list)}")
 
             if len(cards) > 1: flags.append(f"duplicate: {len(cards)} cards")
             if chinese in MANUAL_FLAGS: flags.append(MANUAL_FLAGS[chinese])
@@ -193,15 +207,15 @@ def main(anki_files, master_xlsx, out_xlsx):
             ws_out.column_dimensions[get_column_letter(i)].width = w
 
     ws_sum = out.create_sheet("Summary", 0)
-    ws_sum.append(["Level", "Green", "Yellow", "Light red", "White", "Total"])
+    ws_sum.append(["Level", "Green", "Yellow", "Light red", "White", "Grey", "Total"])
     for level in ["HSK3", "HSK4"]:
         c = summary[level]
-        ws_sum.append([level, c.get("green", 0), c.get("yellow", 0), c.get("red", 0), c.get("white", 0), sum(c.values())])
+        ws_sum.append([level, c.get("green", 0), c.get("yellow", 0), c.get("red", 0), c.get("white", 0), c.get("grey", 0), sum(c.values())])
     
     for cell in ws_sum[1]:
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor="D9E1F2")
-    for col, w in zip("ABCDEF", [12, 10, 10, 12, 10, 10]):
+    for col, w in zip("ABCDEFG", [12, 10, 10, 12, 10, 10, 10]):
         ws_sum.column_dimensions[col].width = w
 
     out.save(out_xlsx)
@@ -212,13 +226,11 @@ if __name__ == "__main__":
         description="Annotate HSK 3/4 wordlists with Anki progress.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
-    
     parser.add_argument("files", nargs="*", help="Specific Anki export file(s) (CSV or TXT)")
     parser.add_argument("-i", "--input", help="Path to a specific Anki export file (CSV or TXT)")
-    parser.add_argument("-p", "--prefix", help="Legacy prefix to search for TXT files in data/ (e.g., 'anki_chunk_')")
-    
-    parser.add_argument("-m", "--master", default=str(DATA_DIR / "reference" / "HSK_3_4_wordlist.xlsx"), help="Path to the master HSK Excel file")
-    parser.add_argument("-o", "--output", default=str(DATA_DIR / "hsk_anki_annotated_colored.xlsx"), help="Path for the generated output Excel file")
+    parser.add_argument("-p", "--prefix", help="Legacy prefix to search for TXT files in data/")
+    parser.add_argument("-m", "--master", default=str(DATA_DIR / "reference" / "HSK_3_4_wordlist.xlsx"), help="Path to master HSK Excel")
+    parser.add_argument("-o", "--output", default=str(DATA_DIR / "hsk_anki_annotated_colored.xlsx"), help="Output Excel path")
 
     args = parser.parse_args()
 
@@ -230,17 +242,15 @@ if __name__ == "__main__":
         input_files.extend(glob.glob(f"{args.prefix}*.txt"))
         input_files.extend(glob.glob(str(DATA_DIR / f"{args.prefix}*.txt")))
 
-    # Default fallback logic
     if not input_files:
         default_csv = DATA_DIR / "all_cards_export.csv"
         if default_csv.exists():
             input_files.append(default_csv)
         else:
-            # Look for old TXT files if CSV doesn't exist
             input_files.extend(glob.glob(str(DATA_DIR / "anki_part*.txt")))
             input_files.extend(glob.glob(str(DATA_DIR / "anki_chunk*.txt")))
 
     if not input_files:
-        parser.error("No Anki files found. Please provide a file using -i, use --prefix, or run export_cards.py first.")
+        parser.error("No Anki files found. Please provide a file, use --prefix, or run export_cards.py first.")
 
     main(input_files, args.master, args.output)
