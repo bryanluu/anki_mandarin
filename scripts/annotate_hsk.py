@@ -22,7 +22,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DATA_DIR = REPO_ROOT / "data"
 
-MASTER_XLSX = DATA_DIR / "HSK_3_4_wordlist.xlsx"
+MASTER_XLSX = DATA_DIR / "reference" / "HSK_3_4_wordlist.xlsx"
 OUT_XLSX = DATA_DIR / "hsk_anki_annotated_colored.xlsx"
 
 COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"}

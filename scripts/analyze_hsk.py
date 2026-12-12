@@ -215,7 +215,7 @@ if __name__ == "__main__":
     parser.add_argument("-i", "--input", help="Path to a specific Anki export file (CSV or TXT)")
     parser.add_argument("-p", "--prefix", help="Legacy prefix to search for TXT files in data/ (e.g., 'anki_chunk_')")
     
-    parser.add_argument("-m", "--master", default=str(DATA_DIR / "HSK_3_4_wordlist.xlsx"), help="Path to the master HSK Excel file")
+    parser.add_argument("-m", "--master", default=str(DATA_DIR / "reference" / "HSK_3_4_wordlist.xlsx"), help="Path to the master HSK Excel file")
     parser.add_argument("-o", "--output", default=str(DATA_DIR / "hsk_anki_annotated_colored.xlsx"), help="Path for the generated output Excel file")
 
     args = parser.parse_args()
