@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
 Script: tag_cards.py
-Purpose: Adds arbitrary tags to existing Anki cards without touching the 
-         card content or study progress. Useful for backfilling tags like 
-         'spoken', 'written', or 'HSK3'.
+Purpose: Adds or removes arbitrary tags on existing Anki cards without touching the 
+         card content or study progress. 
+         Tags prefixed with a minus sign (-) will be removed.
+         Useful for backfilling tags like 'spoken', 'written', or fixing 'HSK3'/'HSK4' conflicts.
 
 Usage:
     python scripts/tag_cards.py data/updates_tags.json
@@ -11,7 +12,8 @@ Usage:
 Input File Format (JSON):
     {
       "苹果": ["HSK1", "noun"],
-      "聊天儿": ["spoken"]
+      "聊天儿": ["spoken"],
+      "干": ["-HSK3", "HSK4"]
     }
 """
 import json
@@ -33,8 +35,8 @@ def invoke(action, **params):
         sys.exit(1)
 
 def main():
-    parser = argparse.ArgumentParser(description="Add tags to Anki cards from a JSON file.")
-    parser.add_argument("json_file", help="Path to the JSON file containing the tags")
+    parser = argparse.ArgumentParser(description="Add or remove tags from Anki cards via JSON.")
+    parser.add_argument("json_file", help="Path to the JSON file containing the tag updates")
     args = parser.parse_args()
 
     try:
@@ -63,12 +65,25 @@ def main():
         front_field = note['fields']['Front']['value'].strip()
         
         if front_field in tag_updates:
-            tags_to_add = tag_updates[front_field]
-            invoke('addTags', notes=[note_id], tags=" ".join(tags_to_add))
-            updated_count += 1
-            print(f"✅ Tagged {front_field} with: {', '.join(tags_to_add)}")
+            tags_list = tag_updates[front_field]
+            
+            # Split tags into additions and removals
+            tags_to_add = [t for t in tags_list if not t.startswith("-")]
+            tags_to_remove = [t[1:] for t in tags_list if t.startswith("-")]
 
-    print(f"\nSuccessfully tagged {updated_count} cards.")
+            # Apply additions
+            if tags_to_add:
+                invoke('addTags', notes=[note_id], tags=" ".join(tags_to_add))
+                print(f"✅ Tagged {front_field} with: {', '.join(tags_to_add)}")
+
+            # Apply removals
+            if tags_to_remove:
+                invoke('removeTags', notes=[note_id], tags=" ".join(tags_to_remove))
+                print(f"🗑️ Removed tags from {front_field}: {', '.join(tags_to_remove)}")
+
+            updated_count += 1
+
+    print(f"\nSuccessfully processed tags for {updated_count} cards.")
 
 if __name__ == '__main__':
     main()
