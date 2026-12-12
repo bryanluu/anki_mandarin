@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """
 Script: analyze_hsk.py
-Purpose: Compares your Anki study progress (exported as text) against the 
-         official HSK 3.0 master wordlist. Outputs a beautifully formatted 
-         and color-coded Excel file summarizing your progress, highlighting 
-         words you need to review.
+Purpose: Compares your Anki study progress against the official HSK 3.0 master 
+         wordlist. Outputs a beautifully formatted and color-coded Excel file.
+
+Backwards Compatibility:
+    - Supports new CSV exports (default: data/all_cards_export.csv)
+    - Supports legacy TXT exports (via -p prefix or passing .txt files directly)
 
 Usage:
+    python scripts/analyze_hsk.py
+    python scripts/analyze_hsk.py -i data/custom_export.csv
     python scripts/analyze_hsk.py -p anki_chunk_
-    (This will automatically look for anki_chunk*.txt files in the data/ folder)
 """
 import argparse
+import csv
 import glob
 import re
 import sys
@@ -25,37 +29,21 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
 DATA_DIR = REPO_ROOT / "data"
 
-COLORS = {
-    "green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"
-}
-
-LABELS = {
-    "green": "Mature/solid", "yellow": "Review/consolidating", 
-    "red": "Needs review", "white": "Not yet learned / not in export"
-}
-
-ACTIONS = {
-    "green": "Keep; no action needed",
-    "yellow": "Review soon",
-    "red": "Prioritise review; consider rewriting card",
-    "white": "Add to Anki if unknown",
-}
+COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF"}
+LABELS = {"green": "Mature/solid", "yellow": "Review/consolidating", "red": "Needs review", "white": "Not yet learned / not in export"}
+ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown"}
 
 VARIANT_MAP = {
     "聊天": "聊天儿", "春": "春天", "冬": "冬天", "秋": "秋天", "夏": "夏天",
     "蓝": "蓝色", "绿": "绿色", "伞": "雨伞", "地": "地，的， 得",
 }
-
 MANUAL_FLAGS = {
-    "差": "reading mismatch: HSK chà vs Anki chā",
-    "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng",
-    "地": "Anki card combines 地/的/得",
-    "只（量词）": "Anki card combines 只 readings",
-    "只（副词）": "Anki card combines 只 readings",
+    "差": "reading mismatch: HSK chà vs Anki chā", "长（动词）": "reading mismatch: HSK zhǎng vs Anki cháng",
+    "地": "Anki card combines 地/的/得", "只（量词）": "Anki card combines 只 readings", "只（副词）": "Anki card combines 只 readings",
 }
-
 RANK = {"mature": 3, "young": 2, "learning": 2, "relearning": 2, "new": 1}
 
+# Legacy regex for TXT files
 line_re = re.compile(
     r"^(?P<word>.+?)\s+▸\s+(?P<rest>.*?)\s+"
     r"\[(?P<maturity>mature|young|new|learning|relearning)\]"
@@ -68,30 +56,45 @@ def norm_cn(s):
     s = re.sub(r"[（(][^）)]*[）)]", "", str(s))
     return re.sub(r"\s+", "", s).strip("。.,，;；")
 
-def parse_anki(paths):
+def parse_csv(filepath):
     entries = defaultdict(list)
-    for path in paths:
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                m = line_re.match(line.strip())
-                if not m: continue
-                entries[m.group("word").strip()].append({
-                    "word": m.group("word").strip(),
-                    "maturity": m.group("maturity"),
-                    "ivl": int(m.group("ivl")) if m.group("ivl") else None,
-                    "ease": int(m.group("ease")) if m.group("ease") else None,
-                })
+    with open(filepath, 'r', encoding='utf-8', newline='') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            word = row['Front'].strip()
+            if not word: continue
+            
+            card_type = row['Card_Type']
+            ivl = int(row['Interval_Days']) if row['Interval_Days'] else 0
+            ease = int(row['Ease_Percent']) if row['Ease_Percent'] else 0
+            
+            if card_type == "New": maturity = "new"
+            elif card_type in ("Learning", "Relearning"): maturity = "learning"
+            elif card_type == "Review": maturity = "mature" if ivl >= 21 else "young"
+            else: maturity = "new"
+
+            entries[word].append({"word": word, "maturity": maturity, "ivl": ivl, "ease": ease})
+    return entries
+
+def parse_txt(filepath):
+    entries = defaultdict(list)
+    with open(filepath, encoding="utf-8") as f:
+        for line in f:
+            m = line_re.match(line.strip())
+            if not m: continue
+            entries[m.group("word").strip()].append({
+                "word": m.group("word").strip(),
+                "maturity": m.group("maturity"),
+                "ivl": int(m.group("ivl")) if m.group("ivl") else 0,
+                "ease": int(m.group("ease")) if m.group("ease") else 0,
+            })
     return entries
 
 def pick_representative(cards):
     if not cards: return None
     return sorted(
         cards,
-        key=lambda c: (
-            RANK.get(c["maturity"], 0),
-            c["ease"] if c["ease"] is not None else -1,
-            c["ivl"] if c["ivl"] is not None else -1,
-        ),
+        key=lambda c: (RANK.get(c["maturity"], 0), c["ease"], c["ivl"]),
         reverse=True,
     )[0]
 
@@ -100,23 +103,31 @@ def classify(card, flags):
     mat, ease, ivl = card["maturity"], card["ease"], card["ivl"]
 
     if mat == "new": return "white", "new card in Anki", flags
-
     if mat == "mature":
         if ease is not None and ease < 180:
             flags.append("mature-but-shaky")
             return "yellow", "mature but low ease", flags
         return "green", "mature and solid", flags
-
     if mat in ("young", "learning", "relearning"):
         if ease is not None and ease < 180:
             return "red", "low ease", flags
         return "yellow", "young/consolidating", flags
-
     return "yellow", "review", flags
 
 def main(anki_files, master_xlsx, out_xlsx):
-    print(f"Loading {len(anki_files)} Anki file(s)...")
-    anki_by_word = parse_anki(anki_files)
+    anki_by_word = defaultdict(list)
+    
+    for filepath in anki_files:
+        filepath = Path(filepath)
+        print(f"Loading data from: {filepath.name}")
+        if filepath.suffix.lower() == '.csv':
+            data = parse_csv(filepath)
+        else:
+            data = parse_txt(filepath)
+            
+        for w, cards in data.items():
+            anki_by_word[w].extend(cards)
+
     anki_by_norm = defaultdict(list)
     for w, cards in anki_by_word.items():
         anki_by_norm[norm_cn(w)].extend(cards)
@@ -132,10 +143,7 @@ def main(anki_files, master_xlsx, out_xlsx):
     out.remove(out.active)
     summary = defaultdict(lambda: defaultdict(int))
 
-    headers = [
-        "No", "Chinese", "Pinyin", "English", "Anki match", "Category",
-        "Maturity", "ivl (d)", "ease (%)", "Flags", "Suggested action"
-    ]
+    headers = ["No", "Chinese", "Pinyin", "English", "Anki match", "Category", "Maturity", "ivl (d)", "ease (%)", "Flags", "Suggested action"]
 
     for sheet_name in ["HSK3", "HSK4"]:
         if sheet_name not in src.sheetnames: continue
@@ -164,14 +172,9 @@ def main(anki_files, master_xlsx, out_xlsx):
             summary[sheet_name][category] += 1
 
             ws_out.append([
-                no, chinese, pinyin, english,
-                rep["word"] if rep else "",
-                LABELS[category],
-                rep["maturity"] if rep else "",
-                rep["ivl"] if rep and rep["ivl"] else "",
-                rep["ease"] if rep and rep["ease"] else "",
-                "; ".join(flags),
-                f"{ACTIONS[category]} — {reason}",
+                no, chinese, pinyin, english, rep["word"] if rep else "", LABELS[category],
+                rep["maturity"] if rep else "", rep["ivl"] if rep else "", rep["ease"] if rep else "",
+                "; ".join(flags), f"{ACTIONS[category]} — {reason}",
             ])
 
             fill = PatternFill(start_color=COLORS[category], end_color=COLORS[category], fill_type="solid")
@@ -208,34 +211,34 @@ if __name__ == "__main__":
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
     
-    parser.add_argument("files", nargs="*", help="Specific Anki export file(s)")
-    parser.add_argument("-p", "--prefix", help="Prefix to search for multiple split files in data/")
+    parser.add_argument("files", nargs="*", help="Specific Anki export file(s) (CSV or TXT)")
+    parser.add_argument("-i", "--input", help="Path to a specific Anki export file (CSV or TXT)")
+    parser.add_argument("-p", "--prefix", help="Legacy prefix to search for TXT files in data/ (e.g., 'anki_chunk_')")
     
-    parser.add_argument(
-        "-m", "--master", 
-        default=str(DATA_DIR / "HSK_3_4_wordlist.xlsx"), 
-        help="Path to the master HSK Excel file"
-    )
-    parser.add_argument(
-        "-o", "--output", 
-        default=str(DATA_DIR / "hsk_anki_annotated_colored.xlsx"), 
-        help="Path for the generated output Excel file"
-    )
+    parser.add_argument("-m", "--master", default=str(DATA_DIR / "HSK_3_4_wordlist.xlsx"), help="Path to the master HSK Excel file")
+    parser.add_argument("-o", "--output", default=str(DATA_DIR / "hsk_anki_annotated_colored.xlsx"), help="Path for the generated output Excel file")
 
     args = parser.parse_args()
 
-    anki_files = list(args.files)
+    input_files = []
+    if args.input: input_files.append(args.input)
+    if args.files: input_files.extend(args.files)
     
     if args.prefix:
-        anki_files.extend(glob.glob(f"{args.prefix}*.txt"))
-        anki_files.extend(glob.glob(str(DATA_DIR / f"{args.prefix}*.txt")))
+        input_files.extend(glob.glob(f"{args.prefix}*.txt"))
+        input_files.extend(glob.glob(str(DATA_DIR / f"{args.prefix}*.txt")))
 
-    anki_files = sorted(list(set(anki_files)))
+    # Default fallback logic
+    if not input_files:
+        default_csv = DATA_DIR / "all_cards_export.csv"
+        if default_csv.exists():
+            input_files.append(default_csv)
+        else:
+            # Look for old TXT files if CSV doesn't exist
+            input_files.extend(glob.glob(str(DATA_DIR / "anki_part*.txt")))
+            input_files.extend(glob.glob(str(DATA_DIR / "anki_chunk*.txt")))
 
-    if not anki_files:
-        anki_files = glob.glob(str(DATA_DIR / "anki_part*.txt")) + glob.glob(str(DATA_DIR / "anki_chunk*.txt"))
-        
-    if not anki_files:
-        parser.error("No Anki files found. Please provide a specific file, use --prefix, or place them in the data/ directory.")
+    if not input_files:
+        parser.error("No Anki files found. Please provide a file using -i, use --prefix, or run export_cards.py first.")
 
-    main(anki_files, args.master, args.output)
+    main(input_files, args.master, args.output)
