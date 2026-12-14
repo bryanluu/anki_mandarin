@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
 Script: cli_writing_practice.py
-Purpose: A terminal-based writing practice app. Pulls 'written' tagged words 
-         from Anki. If a local Ollama/Qwen4 instance is available, generates 
-         HSK-style fill-in-the-blank sentences. Otherwise, falls back to a 
-         simple pinyin + meaning prompt.
+Purpose: A terminal-based writing practice app. Pulls 'written' tagged words
+         from Anki. Uses local Ollama/Qwen4 if available; otherwise falls back
+         to simple pinyin + meaning prompts.
 """
 import json
 import requests
@@ -41,9 +40,6 @@ def query_ollama(prompt):
     return response.json()['response'].strip()
 
 def check_ollama():
-    """Fast check: is Ollama up and is the model installed?
-    Uses /api/tags so we don't trigger a slow cold-start model load.
-    """
     try:
         r = requests.get(f"{OLLAMA_BASE}/api/tags", timeout=15)
         r.raise_for_status()
@@ -55,7 +51,6 @@ def check_ollama():
         return False, f"Could not reach Ollama at {OLLAMA_BASE} ({e.__class__.__name__})"
 
 def html_to_text(html_str):
-    """Legacy fallback: convert Back HTML into plain text."""
     if not html_str:
         return ""
     s = re.sub(r'<hr[^>]*>', ' ||| ', html_str, flags=re.IGNORECASE)
@@ -66,7 +61,12 @@ def html_to_text(html_str):
     return s
 
 def parse_back_legacy(plain_back):
-    """Legacy fallback parser for unmigrated cards."""
+    """Extract pinyin and meaning from plain text.
+    Supports:
+      - 'shōu (to receive)'
+      - 'shōu — to receive'
+      - 'shōu - to receive'
+    """
     if '|||' in plain_back:
         header = plain_back.split('|||')[0].strip()
     else:
@@ -74,14 +74,22 @@ def parse_back_legacy(plain_back):
         m = marker_re.search(plain_back)
         header = plain_back[:m.start()].strip() if m else plain_back.strip()
 
+    # 1. Parentheses format
     if '(' in header and ')' in header:
         start = header.find('(')
         end = header.rfind(')')
         pinyin = header[:start].strip()
         meaning = header[start + 1:end].strip()
     else:
-        pinyin = header
-        meaning = ""
+        # 2. Dash format (em-dash, en-dash, hyphen)
+        split_done = False
+        for sep in ('—', '–', ' - '):
+            if sep in header:
+                pinyin, meaning = [part.strip() for part in header.split(sep, 1)]
+                split_done = True
+                break
+        if not split_done:
+            pinyin, meaning = header, ""
 
     return pinyin, meaning
 
@@ -91,7 +99,7 @@ def extract_senses(back_html):
     """
     back_html = back_html or ""
 
-    # 1. Polyphonic schema: <div class="sense" data-pinyin="..." data-meaning="...">
+    # 1. Polyphonic schema
     senses = []
     for tag in re.findall(r'<div[^>]*class="[^"]*\bsense\b[^"]*"[^>]*>', back_html):
         p_match = re.search(r'data-pinyin="([^"]*)"', tag)
@@ -104,7 +112,7 @@ def extract_senses(back_html):
     if senses:
         return senses
 
-    # 2. Single-sense schema: <div class="card-single" data-pinyin="..." data-meaning="...">
+    # 2. Single-sense schema
     single_tag = re.search(r'<div[^>]*class="[^"]*\bcard-single\b[^"]*"[^>]*>', back_html)
     if single_tag:
         tag = single_tag.group(0)
@@ -172,7 +180,6 @@ def main():
     parser.add_argument("--no-llm", action="store_true", help="Skip Ollama entirely; use pinyin+meaning prompts.")
     args = parser.parse_args()
 
-    # Normalize level display once
     if args.level:
         level_num = args.level.upper().replace("HSK", "").strip()
         level_display = f"HSK {level_num}"
@@ -206,7 +213,6 @@ def main():
             target_word = item['word']
             senses = item.get('senses') or [{"pinyin": "(no pinyin)", "meaning": "(no meaning parsed)"}]
 
-            # For polyphonic cards, quiz a specific sense
             chosen = random.choice(senses)
             pinyin = chosen.get('pinyin') or "(no pinyin)"
             meaning = chosen.get('meaning') or "(no meaning parsed)"
