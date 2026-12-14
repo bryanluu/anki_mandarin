@@ -4,7 +4,9 @@ from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from _paths import REPO_ROOT as ROOT
 CSV_PATH = ROOT / "data" / "all_cards_export.csv"
 XLSX_PATH = ROOT / "data" / "reference" / "HSK_3_4_wordlist.xlsx"
 OUT_PATH = ROOT / "data" / "tag_cards_payload.json"

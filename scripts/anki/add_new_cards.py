@@ -91,7 +91,7 @@ def main():
 
     print(f"\n--- Summary ---")
     print(f"Added: {added_count} | Skipped: {skipped_count}")
-    print("Please open Anki to verify, then press 'Sync' to push to your iPad.")
+    print("Please open Anki to verify, then press 'Sync' to push changes to your devices.")
 
 if __name__ == '__main__':
     main()

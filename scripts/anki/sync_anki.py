@@ -35,7 +35,7 @@ def main():
             print(f"✅ Sync successful: {result.get('result')}")
         
     except requests.exceptions.ConnectionError:
-        print("❌ Error: Could not connect to AnkiConnect. Is Anki running on your Macbook?")
+        print("❌ Error: Could not connect to AnkiConnect. Is Anki running?")
         sys.exit(1)
 
 if __name__ == '__main__':

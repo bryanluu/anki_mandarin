@@ -86,7 +86,7 @@ def main():
         for key in unmatched_keys:
             print(f"  - {key}")
             
-    print("\nPlease open Anki to verify, then press 'Sync' to push to your iPad.")
+    print("\nPlease open Anki to verify, then press 'Sync' to push changes to your devices.")
 
 if __name__ == '__main__':
     main()
