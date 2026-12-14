@@ -51,29 +51,37 @@ def check_ollama():
         return False
 
 def html_to_text(html_str):
-    """Convert the Back HTML field into plain text."""
+    """Convert the Back HTML field into plain text.
+    Preserves <hr> as ' ||| ' so we can cleanly split the header.
+    """
     if not html_str:
         return ""
-    s = re.sub(r'<(br|hr)\s*/?>', ' ', html_str, flags=re.IGNORECASE)
+    s = re.sub(r'<hr[^>]*>', ' ||| ', html_str, flags=re.IGNORECASE)
+    s = re.sub(r'<br\s*/?>', ' ', s, flags=re.IGNORECASE)
     s = re.sub(r'<[^>]+>', ' ', s)
     s = html.unescape(s)
     s = re.sub(r'\s+', ' ', s).strip()
     return s
 
 def parse_back(plain_back):
-    """Extract pinyin and meaning from plain text.
-    Format: 'wàng jì (to forget) Examples: ...'
-    """
-    header = plain_back
-    for marker in ['Examples:', 'Structure:', 'Note:']:
-        if marker in header:
-            header = header.split(marker)[0].strip()
-            break
-    header = header[:200].strip()
+    """Extract ONLY pinyin and meaning, stripping Structure/Examples/Notes."""
+    # 1. Prefer the header before the <hr> separator
+    if '|||' in plain_back:
+        header = plain_back.split('|||')[0].strip()
+    else:
+        # 2. Otherwise cut at the earliest metadata marker (with colon)
+        marker_re = re.compile(
+            r'(?i)\b(?:examples?|structure|notes?|usage)\s*[:：]'
+        )
+        m = marker_re.search(plain_back)
+        header = plain_back[:m.start()].strip() if m else plain_back.strip()
 
-    if '(' in header and header.endswith(')'):
-        pinyin = header.split('(')[0].strip()
-        meaning = header.split('(', 1)[1].rstrip(')').strip()
+    # 3. Extract pinyin (before first paren) and meaning (between outer parens)
+    if '(' in header and ')' in header:
+        start = header.find('(')
+        end = header.rfind(')')
+        pinyin = header[:start].strip()
+        meaning = header[start + 1:end].strip()
     else:
         pinyin = header
         meaning = ""
@@ -102,20 +110,14 @@ def get_target_words(rated_days, limit, level):
         fields = note['fields']
         front = fields.get('Front', {}).get('value', '').strip()
 
-        # Prefer Plain_Text_Back if a field with that name exists;
-        # otherwise strip HTML from the real Back field.
-        if fields.get('Plain_Text_Back', {}).get('value', '').strip():
-            plain_back = fields['Plain_Text_Back']['value']
-        else:
-            back_html = fields.get('Back', {}).get('value', '')
-            plain_back = html_to_text(back_html)
+        back_html = fields.get('Back', {}).get('value', '')
+        plain_back = html_to_text(back_html)
 
         pinyin, meaning = parse_back(plain_back)
         words.append({
             "word": front,
             "pinyin": pinyin,
             "meaning": meaning,
-            "raw": plain_back,
         })
 
     return words
@@ -141,7 +143,7 @@ def main():
     parser.add_argument("--no-llm", action="store_true", help="Skip Ollama entirely; use pinyin+meaning prompts.")
     args = parser.parse_args()
 
-    print(f"--- HSK Writing Practice ---")
+    print("--- HSK Writing Practice ---")
     if args.level:
         print(f"Target Level: HSK {args.level.upper().replace('HSK', '').strip()}")
 
@@ -165,8 +167,8 @@ def main():
     try:
         for i, item in enumerate(words, 1):
             target_word = item['word']
-            pinyin = item['pinyin'] or "(no pinyin parsed)"
-            meaning = item['meaning'] or item['raw'][:80] or "(no meaning parsed)"
+            pinyin = item['pinyin'] or "(no pinyin)"
+            meaning = item['meaning'] or "(no meaning parsed)"
 
             if use_llm:
                 try:
@@ -192,7 +194,7 @@ def main():
         print("\n\nSession cancelled.")
         sys.exit(0)
 
-    print(f"=== Session Complete ===")
+    print("=== Session Complete ===")
     print(f"Score: {score}/{total}")
 
     if score == total:
