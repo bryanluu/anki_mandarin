@@ -5,119 +5,116 @@ A collection of Python scripts to manage, enrich, and analyze a Mandarin Anki de
 This pipeline bypasses the standard `.apkg` import method, injecting rich HTML directly into Anki. This prevents duplicate cards, preserves study scheduling (intervals/ease), and allows for rich formatting (examples, grammar structures, and notes).
 
 ## 🗂️ Repository Structure
-
-* **`scripts/`**: All Python scripts for managing the deck.
-* **`data/`**: Stores dynamic JSON payloads, CSV exports, and text files. *(Ignored by Git).*
-  * `data/reference/`: Stores static reference files (like `HSK_3_4_wordlist.xlsx`).
-  * `data/chunks/`: Output directory for split files.
+*   **`scripts/`**: All Python scripts for managing the deck, grouped by purpose.
+    *   `anki/`: Card CRUD, deduplication, tagging, and syncing.
+    *   `export/`: CSV export and HSK progress analysis.
+    *   `generate/`: Payload generators for tags, batches, and written-character data.
+    *   `migrations/`: One-off content migrations, polyphonic fixes, and diagnostics.
+    *   `study/`: Interactive terminal study tools.
+    *   `utils/`: Misc helpers (file splitting, path constants).
+*   **`data/`**: Stores dynamic JSON payloads, CSV exports, and text files. *(Ignored by Git).*
+    *   `data/reference/`: Static reference files (like `HSK_3_4_wordlist.xlsx`).
+    *   `data/chunks/`: Output directory for split files.
 
 ## ⚙️ Prerequisites
-
-1. **Anki Desktop** must be open and running.
-2. **AnkiConnect** add-on installed (Code: `2055492159`).
-3. Python 3 installed with required dependencies:
-
+1.  **Anki Desktop** must be open and running.
+2.  **AnkiConnect** add-on installed (Code: `2055492159`).
+3.  Python 3 installed with required dependencies:
     ```bash
     pip install requests openpyxl pandas
     ```
 
 ## 🛠️ Script Overview
 
-### 📥 Card Creation & Modification
-
-* **`add_new_cards.py`**: Injects new cards directly into Anki with rich HTML and tags. Checks for duplicates first.
-
+### 🗃️ `scripts/anki/` — Deck CRUD & Maintenance
+*   **`add_new_cards.py`**: Injects new cards directly into Anki with rich HTML and tags.
     ```bash
-    python scripts/add_new_cards.py data/new_words.json
+    python scripts/anki/add_new_cards.py data/new_words.json
+    ```
+*   **`update_cards.py`**: Overwrites the `Back` field of existing cards with new HTML.
+    ```bash
+    python scripts/anki/update_cards.py data/updates_standardized.json
+    ```
+*   **`tag_cards.py`**: Adds or removes tags. Use a minus prefix (e.g., `"-HSK3"`) to remove tags.
+    ```bash
+    python scripts/anki/tag_cards.py data/updates_tags.json
+    ```
+*   **`delete_cards.py`**: Safely deletes specific cards by exact `Front`.
+    ```bash
+    python scripts/anki/delete_cards.py data/delete_cards.json
+    ```
+*   **`dedupe_cards.py`**: Finds duplicate `Front` notes and keeps the most-studied copy. Dry-run by default.
+    ```bash
+    python scripts/anki/dedupe_cards.py
+    python scripts/anki/dedupe_cards.py --apply
+    ```
+*   **`sync_anki.py`**: Triggers an AnkiWeb sync from the terminal.
+    ```bash
+    python scripts/anki/sync_anki.py
     ```
 
-* **`update_cards.py`**: Overwrites the `Back` field of existing cards with new HTML. Useful for fixing polyphonic characters (e.g., adding multiple pronunciations for `得`).
-
+### 📊 `scripts/export/` — Export & Analysis
+*   **`export_cards.py`**: Exports the entire deck (Front, Tags, HTML, study stats) to CSV.
     ```bash
-    python scripts/update_cards.py data/updates_polyphonic.json
+    python scripts/export/export_cards.py
+    ```
+*   **`analyze_hsk.py`**: Compares Anki progress against the official HSK 3.0 wordlist.
+    ```bash
+    python scripts/export/analyze_hsk.py
     ```
 
-* **`delete_cards.py`**: Safely deletes specific cards by their exact Front field.
-
+### 🧪 `scripts/generate/` — Payload Generators
+*   **`build_batch.py`**: Converts simplified LLM-generated JSON into escaped HTML JSON.
     ```bash
-    python scripts/delete_cards.py data/delete_cards.json
+    python scripts/generate/build_batch.py data/batch1_src.json data/batch1.html.json
+    ```
+*   **`generate_tag_payload.py`**: Compares deck against official HSK 3/4 list to generate missing/conflict tag payloads.
+    ```bash
+    python scripts/generate/generate_tag_payload.py
+    ```
+*   **`generate_written_tags.py`**: Generates `written` tag payloads from HSK 3.0 handwritten character lists.
+    ```bash
+    python scripts/generate/generate_written_tags.py
     ```
 
-* **`build_batch.py`**: Validates and converts simplified LLM-generated JSON into properly escaped HTML JSON.
-
+### 🚚 `scripts/migrations/` — One-off Migrations & Diagnostics
+*   **`standardize_cards.py`**: Converts legacy card HTML into `card-single` / `card-poly` / `sense` schema.
     ```bash
-    python scripts/build_batch.py data/batch1_src.json data/batch1.html.json
+    python scripts/migrations/standardize_cards.py
+    ```
+*   **`fix_polyphonic_cards.py`**: Restores polyphonic cards with 2 examples per sense and notes.
+    ```bash
+    python scripts/migrations/fix_polyphonic_cards.py
+    ```
+*   **`diagnose_polyphonic.py`**: Verifies senses and example counts for polyphonic cards.
+    ```bash
+    python scripts/migrations/diagnose_polyphonic.py
+    ```
+*   **`annotate_hsk.py`**: Legacy analyzer (kept for reference).
+*   Migration scripts created/run on **2026-12-14** are tagged with `# Migration-Date: 2026-12-14`.
+
+### 🎓 `scripts/study/` — Interactive Study Tools
+*   **`cli_writing_practice.py`**: Terminal writing quiz for `written` cards, with optional Qwen4/Ollama sentence generation and fallback pinyin+meaning mode.
+    ```bash
+    python scripts/study/cli_writing_practice.py --rated 14 --count 5 --level 4
+    python scripts/study/cli_writing_practice.py --rated 14 --count 5 --level 4 --no-llm
     ```
 
-### 🏷️ Tagging
-
-* **`tag_cards.py`**: Adds or removes tags on existing cards without modifying the HTML content or resetting study progress. Use a minus prefix (e.g., `"-HSK3"`) in the JSON payload to remove tags.
-
+### 🔧 `scripts/utils/` — Utilities
+*   **`split_files.py`**: Splits large TXT/CSV files into smaller chunks.
     ```bash
-    python scripts/tag_cards.py data/updates_tags.json
+    python scripts/utils/split_files.py data/all_cards_export.csv -c 300
     ```
-
-* **`generate_tag_payload.py`**: Automatically compares your Anki deck against the official HSK 3/4 Excel wordlist to identify missing tags, resolve HSK level conflicts, and flag extraneous words.
-
-    ```bash
-    python scripts/generate_tag_payload.py
-    ```
-
-* **`generate_written_tags.py`**: Reads the official HSK 3.0 handwritten character text files (in `data/`) and generates a JSON file mapping each character to the `written` tag for handwriting practice.
-
-    ```bash
-    python scripts/generate_written_tags.py
-    ```
-
-### 📊 Export & Analysis
-
-* **`export_cards.py`**: Exports the entire deck (Front, Tags, Raw HTML, Plain Text, and study stats like Interval/Ease/Lapses) to a CSV file.
-
-    ```bash
-    python scripts/export_cards.py
-    ```
-
-* **`analyze_hsk.py`**: Compares your Anki progress (from the CSV export) against the official HSK 3.0 master wordlist. Generates a color-coded Excel report highlighting what needs review.
-
-    ```bash
-    python scripts/analyze_hsk.py
-    ```
-
-### 🔧 Utilities
-
-* **`split_files.py`**: Splits large TXT or CSV files into smaller chunks (saved to `data/chunks/`) for uploading to LLMs with token limits.
-
-    ```bash
-    python scripts/split_files.py data/all_cards_export.csv -c 300
-    ```
-
-* **`sync_anki.py`**: Triggers an AnkiWeb sync directly from the terminal, so you don't have to click the Anki UI.
-
-    ```bash
-    python scripts/sync_anki.py
-    ```
-
-## 🚀 The Workflow for Adding Daily Vocab
-
-1. **Check:** Compare the new list against existing cards to remove duplicates and redundancies.
-2. **Enrich (AI):** Generate a simplified JSON payload, then use `build_batch.py` to convert it into the escaped HTML JSON format.
-3. **Inject:** Run `add_new_cards.py` to push the new cards directly into Anki.
-4. **Sync:** Run `sync_anki.py` (or hit Sync in Anki) to push to your iPad.
+*   **`_paths.py`** (in `scripts/`): Shared `REPO_ROOT` / `DATA_DIR` path constants.
 
 ## 🏷️ Tagging Standards
-
-* **Parts of Speech:** `noun`, `verb`, `adjective`, `measure-word`, `grammar`, etc.
-* **Context:** `spoken` (colloquial), `written` (formal/literary or handwriting practice), `formal`.
-* **Proficiency:** `HSK3` / `HSK4`.
-* **Extraneous:** `extraneous` (for proper nouns or words not worth studying, like 佛陀).
+*   **Parts of Speech:** `noun`, `verb`, `adjective`, `measure-word`, `grammar`, etc.
+*   **Context:** `spoken` (colloquial), `written` (formal/literary or handwriting practice), `formal`.
+*   **Proficiency:** `HSK3` / `HSK4`.
+*   **Extraneous:** `extraneous` (proper nouns or words not worth studying, like 佛陀).
 
 ## 💡 Technical Notes
-
-* **Pinyin:** Always use standard ASCII `g` (U+0067) in JSON files, never the phonetic script `ɡ` (U+0261). Anki search relies on exact string matching.
-* **HTML Escaping:** When generating JSON for AnkiConnect, ensure inner HTML quotes are escaped (e.g., `\"text-align: center\"`).
-* **Analyzer Normalization:** The analyzer scripts use a `norm_cn` function that strips all punctuation and spaces. This ensures that variants like `一边…一边…` and `一边……一边……` correctly map to each other without breaking the progress tracking.
-
-## 🗺️ Future Roadmap
-
-* **CLI Writing App:** A terminal-based script that pulls 5 random `written` tagged words and prompts the user to type them using an OS-level handwriting input.
-* **Qwen4 (Ollama) Integration:** Local LLM scripts for error-checking, translation grading, and contextual storytelling based on Anki leeches.
+*   **Pinyin:** Always use standard ASCII `g` (U+0067) in JSON files, never `ɡ` (U+0261).
+*   **HTML Escaping:** Ensure inner HTML quotes are escaped in JSON payloads.
+*   **Analyzer Normalization:** `norm_cn` strips punctuation/spaces so variants like `一边…一边…` map correctly.
+*   **Polyphonic Cards:** Use `card-poly` with `.sense` blocks and `data-pinyin` / `data-meaning` attributes.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Migration-Date: 2026-12-14
 import csv, re, html, requests, unicodedata
 
 ANKI_URL = "http://localhost:8765"

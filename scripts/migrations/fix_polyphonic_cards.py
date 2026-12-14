@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Migration-Date: 2026-12-14
 """
 Restores all 16 polyphonic cards with 2 examples per sense in the
 standardized card-poly schema, then writes data/updates_polyphonic_fix.json
@@ -12,7 +13,9 @@ import html
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _paths import REPO_ROOT as ROOT
 OUT_PATH = ROOT / "data" / "updates_polyphonic_fix.json"
 
 POLY_DATA = {

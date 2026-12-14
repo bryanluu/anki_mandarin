@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
+# Migration-Date: 2026-12-14
 import csv, html, json, re, sys, unicodedata
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+import sys as _sys
+_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _paths import REPO_ROOT as ROOT
 CSV_PATH = ROOT / "data" / "all_cards_export.csv"
 OUT_PATH = ROOT / "data" / "updates_standardized.json"
 
