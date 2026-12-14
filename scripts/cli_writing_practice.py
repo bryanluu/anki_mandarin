@@ -55,9 +55,7 @@ def check_ollama():
         return False, f"Could not reach Ollama at {OLLAMA_BASE} ({e.__class__.__name__})"
 
 def html_to_text(html_str):
-    """Convert the Back HTML field into plain text.
-    Preserves <hr> as ' ||| ' so we can cleanly split the header.
-    """
+    """Legacy fallback: convert Back HTML into plain text."""
     if not html_str:
         return ""
     s = re.sub(r'<hr[^>]*>', ' ||| ', html_str, flags=re.IGNORECASE)
@@ -67,14 +65,12 @@ def html_to_text(html_str):
     s = re.sub(r'\s+', ' ', s).strip()
     return s
 
-def parse_back(plain_back):
-    """Extract ONLY pinyin and meaning, stripping Structure/Examples/Notes."""
+def parse_back_legacy(plain_back):
+    """Legacy fallback parser for unmigrated cards."""
     if '|||' in plain_back:
         header = plain_back.split('|||')[0].strip()
     else:
-        marker_re = re.compile(
-            r'(?i)\b(?:examples?|structure|notes?|usage)\s*[:：]'
-        )
+        marker_re = re.compile(r'(?i)\b(?:examples?|structure|notes?|usage)\s*[:：]')
         m = marker_re.search(plain_back)
         header = plain_back[:m.start()].strip() if m else plain_back.strip()
 
@@ -88,6 +84,42 @@ def parse_back(plain_back):
         meaning = ""
 
     return pinyin, meaning
+
+def extract_senses(back_html):
+    """Extract one or more (pinyin, meaning) senses from standardized HTML.
+    Falls back to legacy parsing if the card hasn't been migrated yet.
+    """
+    back_html = back_html or ""
+
+    # 1. Polyphonic schema: <div class="sense" data-pinyin="..." data-meaning="...">
+    senses = []
+    for tag in re.findall(r'<div[^>]*class="[^"]*\bsense\b[^"]*"[^>]*>', back_html):
+        p_match = re.search(r'data-pinyin="([^"]*)"', tag)
+        m_match = re.search(r'data-meaning="([^"]*)"', tag)
+        if p_match and m_match:
+            senses.append({
+                "pinyin": html.unescape(p_match.group(1)).strip(),
+                "meaning": html.unescape(m_match.group(1)).strip(),
+            })
+    if senses:
+        return senses
+
+    # 2. Single-sense schema: <div class="card-single" data-pinyin="..." data-meaning="...">
+    single_tag = re.search(r'<div[^>]*class="[^"]*\bcard-single\b[^"]*"[^>]*>', back_html)
+    if single_tag:
+        tag = single_tag.group(0)
+        p_match = re.search(r'data-pinyin="([^"]*)"', tag)
+        m_match = re.search(r'data-meaning="([^"]*)"', tag)
+        if p_match and m_match:
+            return [{
+                "pinyin": html.unescape(p_match.group(1)).strip(),
+                "meaning": html.unescape(m_match.group(1)).strip(),
+            }]
+
+    # 3. Legacy fallback
+    plain_back = html_to_text(back_html)
+    pinyin, meaning = parse_back_legacy(plain_back)
+    return [{"pinyin": pinyin, "meaning": meaning}]
 
 def get_target_words(rated_days, limit, level):
     query = f'deck:"{DECK_NAME}" tag:written -is:suspended rated:{rated_days}'
@@ -111,12 +143,10 @@ def get_target_words(rated_days, limit, level):
         fields = note['fields']
         front = fields.get('Front', {}).get('value', '').strip()
         back_html = fields.get('Back', {}).get('value', '')
-        plain_back = html_to_text(back_html)
-        pinyin, meaning = parse_back(plain_back)
+        senses = extract_senses(back_html)
         words.append({
             "word": front,
-            "pinyin": pinyin,
-            "meaning": meaning,
+            "senses": senses,
         })
 
     return words
@@ -124,7 +154,7 @@ def get_target_words(rated_days, limit, level):
 def generate_question(word, pinyin, meaning):
     prompt = f"""You are a Chinese language teacher creating an HSK 4 fill-in-the-blank test.
 Target word: {word} (pinyin: {pinyin}, meaning: {meaning}).
-Generate a single, natural-sounding Chinese sentence using this word.
+Generate a single, natural-sounding Chinese sentence using this word with this specific meaning.
 Replace the target word with '______'.
 Immediately after the blank, provide the pinyin of the target word in parentheses, like this: (pīnyīn).
 Only output the Chinese sentence. Do not include English translations, explanations, or quotation marks."""
@@ -142,9 +172,15 @@ def main():
     parser.add_argument("--no-llm", action="store_true", help="Skip Ollama entirely; use pinyin+meaning prompts.")
     args = parser.parse_args()
 
-    print("--- HSK Writing Practice ---")
+    # Normalize level display once
     if args.level:
-        print(f"Target Level: HSK {args.level.upper().replace('HSK', '').strip()}")
+        level_num = args.level.upper().replace("HSK", "").strip()
+        level_display = f"HSK {level_num}"
+    else:
+        level_display = "HSK 3/4"
+
+    print("--- HSK Writing Practice ---")
+    print(f"Target Level: {level_display}")
 
     use_llm = not args.no_llm
     if use_llm:
@@ -168,8 +204,15 @@ def main():
     try:
         for i, item in enumerate(words, 1):
             target_word = item['word']
-            pinyin = item['pinyin'] or "(no pinyin)"
-            meaning = item['meaning'] or "(no meaning parsed)"
+            senses = item.get('senses') or [{"pinyin": "(no pinyin)", "meaning": "(no meaning parsed)"}]
+
+            # For polyphonic cards, quiz a specific sense
+            chosen = random.choice(senses)
+            pinyin = chosen.get('pinyin') or "(no pinyin)"
+            meaning = chosen.get('meaning') or "(no meaning parsed)"
+
+            if len(senses) > 1:
+                print(f"  (Sense: {pinyin} — {meaning})")
 
             if use_llm:
                 try:
@@ -199,7 +242,7 @@ def main():
     print(f"Score: {score}/{total}")
 
     if score == total:
-        print(f"Perfect! You're ready for HSK {args.level} writing.")
+        print(f"Perfect! You're ready for {level_display} writing.")
     elif score >= total * 0.6:
         print("Good job! Keep practicing those missed characters.")
     else:
