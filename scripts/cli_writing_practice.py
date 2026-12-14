@@ -2,18 +2,21 @@
 """
 Script: cli_writing_practice.py
 Purpose: A terminal-based writing practice app. Pulls 'written' tagged words 
-         from Anki, asks local Qwen4 (via Ollama) to generate an HSK-style 
-         fill-in-the-blank sentence, and grades the user's input.
+         from Anki. If a local Ollama/Qwen4 instance is available, generates 
+         HSK-style fill-in-the-blank sentences. Otherwise, falls back to a 
+         simple pinyin + meaning prompt.
 """
 import json
 import requests
 import random
 import argparse
 import sys
+import re
+import html
 
 ANKI_URL = "http://localhost:8765"
 OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODEL = "qwen4" # Change this to "qwen4" or "qwen2" if that's your exact Ollama tag
+OLLAMA_MODEL = "qwen4"
 DECK_NAME = "Keats Mandarin"
 
 def invoke_anki(action, **params):
@@ -31,62 +34,102 @@ def query_ollama(prompt):
         "prompt": prompt,
         "stream": False
     }
+    response = requests.post(OLLAMA_URL, json=payload, timeout=60)
+    response.raise_for_status()
+    return response.json()['response'].strip()
+
+def check_ollama():
+    """Quick health check — returns True if Ollama is reachable and model responds."""
     try:
-        response = requests.post(OLLAMA_URL, json=payload)
-        response.raise_for_status()
-        return response.json()['response'].strip()
-    except requests.exceptions.ConnectionError:
-        print("Error: Could not connect to Ollama. Is it running?")
-        sys.exit(1)
-    except Exception as e:
-        print(f"Ollama API Error: {e}")
-        sys.exit(1)
+        r = requests.post(
+            OLLAMA_URL,
+            json={"model": OLLAMA_MODEL, "prompt": "hi", "stream": False},
+            timeout=5,
+        )
+        return r.status_code == 200
+    except requests.exceptions.RequestException:
+        return False
+
+def html_to_text(html_str):
+    """Convert the Back HTML field into plain text."""
+    if not html_str:
+        return ""
+    s = re.sub(r'<(br|hr)\s*/?>', ' ', html_str, flags=re.IGNORECASE)
+    s = re.sub(r'<[^>]+>', ' ', s)
+    s = html.unescape(s)
+    s = re.sub(r'\s+', ' ', s).strip()
+    return s
+
+def parse_back(plain_back):
+    """Extract pinyin and meaning from plain text.
+    Format: 'wàng jì (to forget) Examples: ...'
+    """
+    header = plain_back
+    for marker in ['Examples:', 'Structure:', 'Note:']:
+        if marker in header:
+            header = header.split(marker)[0].strip()
+            break
+    header = header[:200].strip()
+
+    if '(' in header and header.endswith(')'):
+        pinyin = header.split('(')[0].strip()
+        meaning = header.split('(', 1)[1].rstrip(')').strip()
+    else:
+        pinyin = header
+        meaning = ""
+
+    return pinyin, meaning
 
 def get_target_words(rated_days, limit, level):
-    # Base query
     query = f'deck:"{DECK_NAME}" tag:written -is:suspended rated:{rated_days}'
-    
-    # Append HSK level if specified
+
     if level:
-        # Normalize the input (e.g., "hsk3" or "3" becomes "HSK3")
         clean_level = level.upper().replace("HSK", "").strip()
         query += f' tag:HSK{clean_level}'
-        
+
     print(f"Querying Anki: {query}")
-    
+
     note_ids = invoke_anki('findNotes', query=query)
     if not note_ids:
         print(f"No words found matching the criteria (Level: {level or 'Any'}, Rated {rated_days} days ago).")
-        print("Try increasing the --rated days or removing the --level filter.")
         sys.exit(0)
-        
-    # Sample the notes
+
     sampled_ids = random.sample(note_ids, min(limit, len(note_ids)))
     notes_info = invoke_anki('notesInfo', notes=sampled_ids)
-    
+
     words = []
     for note in notes_info:
-        front = note['fields']['Front']['value'].strip()
-        plain_back = note['fields'].get('Plain_Text_Back', {}).get('value', '')
-        
-        meaning = plain_back.split('Examples:')[0].strip() if 'Examples:' in plain_back else plain_back[:50]
-        
-        words.append({"word": front, "meaning": meaning})
-        
+        fields = note['fields']
+        front = fields.get('Front', {}).get('value', '').strip()
+
+        # Prefer Plain_Text_Back if a field with that name exists;
+        # otherwise strip HTML from the real Back field.
+        if fields.get('Plain_Text_Back', {}).get('value', '').strip():
+            plain_back = fields['Plain_Text_Back']['value']
+        else:
+            back_html = fields.get('Back', {}).get('value', '')
+            plain_back = html_to_text(back_html)
+
+        pinyin, meaning = parse_back(plain_back)
+        words.append({
+            "word": front,
+            "pinyin": pinyin,
+            "meaning": meaning,
+            "raw": plain_back,
+        })
+
     return words
 
-def generate_question(word, meaning):
+def generate_question(word, pinyin, meaning):
     prompt = f"""You are a Chinese language teacher creating an HSK 4 fill-in-the-blank test.
-Target word: {word} (meaning: {meaning}).
-Generate a single, natural-sounding Chinese sentence using this word. 
+Target word: {word} (pinyin: {pinyin}, meaning: {meaning}).
+Generate a single, natural-sounding Chinese sentence using this word.
 Replace the target word with '______'.
 Immediately after the blank, provide the pinyin of the target word in parentheses, like this: (pīnyīn).
 Only output the Chinese sentence. Do not include English translations, explanations, or quotation marks."""
-    
+
     print("\n⏳ Asking Qwen4 to generate a sentence...")
     sentence = query_ollama(prompt)
-    
-    # Clean up any accidental markdown or extra text Qwen might output
     sentence = sentence.replace('```', '').strip()
     return sentence
 
@@ -94,37 +137,64 @@ def main():
     parser = argparse.ArgumentParser(description="Terminal writing practice.")
     parser.add_argument("--rated", type=int, default=30, help="Filter by 'rated:X' (days ago). Default 30.")
     parser.add_argument("--count", type=int, default=5, help="Number of questions to generate.")
-    parser.add_argument("--level", type=str, choices=["3", "4", "HSK3", "HSK4", "hsk3", "hsk4"], help="Filter by specific HSK level.")
+    parser.add_argument("--level", type=str, choices=["3", "4", "HSK3", "HSK4", "hsk3", "hsk4"], help="Filter by HSK level.")
+    parser.add_argument("--no-llm", action="store_true", help="Skip Ollama entirely; use pinyin+meaning prompts.")
     args = parser.parse_args()
 
     print(f"--- HSK Writing Practice ---")
     if args.level:
-        print(f"Target Level: {args.level.upper().replace('HSK', 'HSK ')}")
-        
+        print(f"Target Level: HSK {args.level.upper().replace('HSK', '').strip()}")
+
+    use_llm = not args.no_llm
+    if use_llm:
+        print("Checking Ollama...")
+        if check_ollama():
+            print(f"✅ Ollama ({OLLAMA_MODEL}) is online — using AI-generated sentences.\n")
+        else:
+            print("⚠️  Ollama not reachable — falling back to simple pinyin+meaning prompts.\n")
+            use_llm = False
+    else:
+        print("Mode: Simple pinyin+meaning prompts (--no-llm)\n")
+
     words = get_target_words(args.rated, args.count, args.level)
     print(f"Found {len(words)} target words for today.\n")
 
     score = 0
     total = len(words)
 
-    for i, item in enumerate(words, 1):
-        target_word = item['word']
-        meaning = item['meaning']
-        
-        question = generate_question(target_word, meaning)
-        
-        print(f"[{i}/{total}] {question}")
-        user_answer = input("Your answer: ").strip()
-        
-        if user_answer == target_word:
-            print("✅ Correct!\n")
-            score += 1
-        else:
-            print(f"❌ Incorrect. The correct answer was: {target_word}\n")
+    try:
+        for i, item in enumerate(words, 1):
+            target_word = item['word']
+            pinyin = item['pinyin'] or "(no pinyin parsed)"
+            meaning = item['meaning'] or item['raw'][:80] or "(no meaning parsed)"
+
+            if use_llm:
+                try:
+                    question = generate_question(target_word, pinyin, meaning)
+                    print(f"[{i}/{total}] {question}")
+                except Exception as e:
+                    print(f"⚠️  Ollama failed mid-session ({e}). Switching to fallback mode.\n")
+                    use_llm = False
+                    print(f"[{i}/{total}] Pinyin: {pinyin}")
+                    print(f"      Meaning: {meaning}")
+            else:
+                print(f"[{i}/{total}] Pinyin: {pinyin}")
+                print(f"      Meaning: {meaning}")
+
+            user_answer = input("Write the Chinese characters: ").strip()
+
+            if user_answer == target_word:
+                print("✅ Correct!\n")
+                score += 1
+            else:
+                print(f"❌ Incorrect. The correct answer was: {target_word}\n")
+    except KeyboardInterrupt:
+        print("\n\nSession cancelled.")
+        sys.exit(0)
 
     print(f"=== Session Complete ===")
     print(f"Score: {score}/{total}")
-    
+
     if score == total:
         print("Perfect! You're ready for HSK 4 writing.")
     elif score >= total * 0.6:
