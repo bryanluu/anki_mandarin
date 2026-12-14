@@ -15,7 +15,8 @@ import re
 import html
 
 ANKI_URL = "http://localhost:8765"
-OLLAMA_URL = "http://localhost:11434/api/generate"
+OLLAMA_BASE = "http://localhost:11434"
+OLLAMA_URL = f"{OLLAMA_BASE}/api/generate"
 OLLAMA_MODEL = "qwen4"
 DECK_NAME = "Keats Mandarin"
 
@@ -32,23 +33,26 @@ def query_ollama(prompt):
     payload = {
         "model": OLLAMA_MODEL,
         "prompt": prompt,
-        "stream": False
+        "stream": False,
+        "options": {"temperature": 0.4}
     }
-    response = requests.post(OLLAMA_URL, json=payload, timeout=60)
+    response = requests.post(OLLAMA_URL, json=payload, timeout=180)
     response.raise_for_status()
     return response.json()['response'].strip()
 
 def check_ollama():
-    """Quick health check — returns True if Ollama is reachable and model responds."""
+    """Fast check: is Ollama up and is the model installed?
+    Uses /api/tags so we don't trigger a slow cold-start model load.
+    """
     try:
-        r = requests.post(
-            OLLAMA_URL,
-            json={"model": OLLAMA_MODEL, "prompt": "hi", "stream": False},
-            timeout=5,
-        )
-        return r.status_code == 200
-    except requests.exceptions.RequestException:
-        return False
+        r = requests.get(f"{OLLAMA_BASE}/api/tags", timeout=15)
+        r.raise_for_status()
+        models = [m.get("name", "") for m in r.json().get("models", [])]
+        if any(m == OLLAMA_MODEL or m.startswith(f"{OLLAMA_MODEL}:") for m in models):
+            return True, ""
+        return False, f"Ollama is running, but model '{OLLAMA_MODEL}' not found. Installed: {', '.join(models) or '(none)'}"
+    except requests.exceptions.RequestException as e:
+        return False, f"Could not reach Ollama at {OLLAMA_BASE} ({e.__class__.__name__})"
 
 def html_to_text(html_str):
     """Convert the Back HTML field into plain text.
@@ -65,18 +69,15 @@ def html_to_text(html_str):
 
 def parse_back(plain_back):
     """Extract ONLY pinyin and meaning, stripping Structure/Examples/Notes."""
-    # 1. Prefer the header before the <hr> separator
     if '|||' in plain_back:
         header = plain_back.split('|||')[0].strip()
     else:
-        # 2. Otherwise cut at the earliest metadata marker (with colon)
         marker_re = re.compile(
             r'(?i)\b(?:examples?|structure|notes?|usage)\s*[:：]'
         )
         m = marker_re.search(plain_back)
         header = plain_back[:m.start()].strip() if m else plain_back.strip()
 
-    # 3. Extract pinyin (before first paren) and meaning (between outer parens)
     if '(' in header and ')' in header:
         start = header.find('(')
         end = header.rfind(')')
@@ -109,10 +110,8 @@ def get_target_words(rated_days, limit, level):
     for note in notes_info:
         fields = note['fields']
         front = fields.get('Front', {}).get('value', '').strip()
-
         back_html = fields.get('Back', {}).get('value', '')
         plain_back = html_to_text(back_html)
-
         pinyin, meaning = parse_back(plain_back)
         words.append({
             "word": front,
@@ -150,10 +149,12 @@ def main():
     use_llm = not args.no_llm
     if use_llm:
         print("Checking Ollama...")
-        if check_ollama():
-            print(f"✅ Ollama ({OLLAMA_MODEL}) is online — using AI-generated sentences.\n")
+        ok, reason = check_ollama()
+        if ok:
+            print(f"✅ Ollama ({OLLAMA_MODEL}) is installed — using AI-generated sentences.")
+            print("   (First sentence may take a while while the model loads into memory.)\n")
         else:
-            print("⚠️  Ollama not reachable — falling back to simple pinyin+meaning prompts.\n")
+            print(f"⚠️  {reason} — falling back to simple pinyin+meaning prompts.\n")
             use_llm = False
     else:
         print("Mode: Simple pinyin+meaning prompts (--no-llm)\n")
@@ -198,7 +199,7 @@ def main():
     print(f"Score: {score}/{total}")
 
     if score == total:
-        print("Perfect! You're ready for HSK 4 writing.")
+        print(f"Perfect! You're ready for HSK {args.level} writing.")
     elif score >= total * 0.6:
         print("Good job! Keep practicing those missed characters.")
     else:
