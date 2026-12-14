@@ -5,21 +5,22 @@ A collection of Python scripts to manage, enrich, and analyze a Mandarin Anki de
 This pipeline bypasses the standard `.apkg` import method, injecting rich HTML directly into Anki. This prevents duplicate cards, preserves study scheduling (intervals/ease), and allows for rich formatting (examples, grammar structures, and notes).
 
 ## 🗂️ Repository Structure
-*   **`scripts/`**: All Python scripts for managing the deck, grouped by purpose.
+*   **`scripts/`**: All Python scripts grouped by purpose.
     *   `anki/`: Card CRUD, deduplication, tagging, and syncing.
     *   `export/`: CSV export and HSK progress analysis.
     *   `generate/`: Payload generators for tags, batches, and written-character data.
-    *   `migrations/`: One-off content migrations, polyphonic fixes, and diagnostics.
+    *   `migrations/`: One-off content migrations, polyphonic fixes, header repairs, and diagnostics.
     *   `study/`: Interactive terminal study tools.
-    *   `utils/`: Misc helpers (file splitting, path constants).
-*   **`data/`**: Stores dynamic JSON payloads, CSV exports, and text files. *(Ignored by Git).*
-    *   `data/reference/`: Static reference files (like `HSK_3_4_wordlist.xlsx`).
+    *   `utils/`: Misc helpers (file splitting).
+    *   `_paths.py`: Shared `REPO_ROOT` / `DATA_DIR` constants.
+*   **`data/`**: Dynamic JSON payloads, CSV exports, and text files. *(Ignored by Git).*
+    *   `data/reference/`: Static reference files (e.g. `HSK_3_4_wordlist.xlsx`).
     *   `data/chunks/`: Output directory for split files.
 
 ## ⚙️ Prerequisites
 1.  **Anki Desktop** must be open and running.
 2.  **AnkiConnect** add-on installed (Code: `2055492159`).
-3.  Python 3 installed with required dependencies:
+3.  Python 3 with required dependencies:
     ```bash
     pip install requests openpyxl pandas
     ```
@@ -27,7 +28,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 ## 🛠️ Script Overview
 
 ### 🗃️ `scripts/anki/` — Deck CRUD & Maintenance
-*   **`add_new_cards.py`**: Injects new cards directly into Anki with rich HTML and tags.
+*   **`add_new_cards.py`**: Injects new cards with rich HTML and tags.
     ```bash
     python scripts/anki/add_new_cards.py data/new_words.json
     ```
@@ -35,7 +36,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/anki/update_cards.py data/updates_standardized.json
     ```
-*   **`tag_cards.py`**: Adds or removes tags. Use a minus prefix (e.g., `"-HSK3"`) to remove tags.
+*   **`tag_cards.py`**: Adds or removes tags. Prefix a tag with `-` to remove it (e.g. `"-HSK3"`).
     ```bash
     python scripts/anki/tag_cards.py data/updates_tags.json
     ```
@@ -78,9 +79,13 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```
 
 ### 🚚 `scripts/migrations/` — One-off Migrations & Diagnostics
-*   **`standardize_cards.py`**: Converts legacy card HTML into `card-single` / `card-poly` / `sense` schema.
+*   **`standardize_cards.py`**: Converts legacy card HTML into the standardized schema (`card-single`, `card-poly`, `sense`, `data-pinyin`, `data-meaning`).
     ```bash
     python scripts/migrations/standardize_cards.py
+    ```
+*   **`repair_card_headers.py`**: Repairs `card-single` cards where dash-separated headers left `data-meaning` empty.
+    ```bash
+    python scripts/migrations/repair_card_headers.py
     ```
 *   **`fix_polyphonic_cards.py`**: Restores polyphonic cards with 2 examples per sense and notes.
     ```bash
@@ -90,11 +95,11 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/migrations/diagnose_polyphonic.py
     ```
-*   **`annotate_hsk.py`**: Legacy analyzer (kept for reference).
-*   Migration scripts created/run on **2026-12-14** are tagged with `# Migration-Date: 2026-12-14`.
+*   **`annotate_hsk.py`**: Legacy analyzer kept for reference.
+*   Migration scripts run on **2026-12-14** are tagged with `# Migration-Date: 2026-12-14`.
 
 ### 🎓 `scripts/study/` — Interactive Study Tools
-*   **`cli_writing_practice.py`**: Terminal writing quiz for `written` cards, with optional Qwen4/Ollama sentence generation and fallback pinyin+meaning mode.
+*   **`cli_writing_practice.py`**: Terminal writing quiz for `written` cards. Parses standardized HTML attributes, with fallback for dash-separated headers and optional Qwen4/Ollama sentence generation.
     ```bash
     python scripts/study/cli_writing_practice.py --rated 14 --count 5 --level 4
     python scripts/study/cli_writing_practice.py --rated 14 --count 5 --level 4 --no-llm
@@ -105,7 +110,6 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/utils/split_files.py data/all_cards_export.csv -c 300
     ```
-*   **`_paths.py`** (in `scripts/`): Shared `REPO_ROOT` / `DATA_DIR` path constants.
 
 ## 🏷️ Tagging Standards
 *   **Parts of Speech:** `noun`, `verb`, `adjective`, `measure-word`, `grammar`, etc.
@@ -117,4 +121,6 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 *   **Pinyin:** Always use standard ASCII `g` (U+0067) in JSON files, never `ɡ` (U+0261).
 *   **HTML Escaping:** Ensure inner HTML quotes are escaped in JSON payloads.
 *   **Analyzer Normalization:** `norm_cn` strips punctuation/spaces so variants like `一边…一边…` map correctly.
-*   **Polyphonic Cards:** Use `card-poly` with `.sense` blocks and `data-pinyin` / `data-meaning` attributes.
+*   **Standardized HTML:**
+    *   Single-sense cards: `<div class="card-single" data-word="..." data-pinyin="..." data-meaning="...">`.
+    *   Polyphonic cards: `<div class="card-poly">` containing `.sense` blocks with `data-pinyin` and `data-meaning`.
