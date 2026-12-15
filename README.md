@@ -87,6 +87,10 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/migrations/repair_card_headers.py
     ```
+*   **`fix_dash_meanings.py`**: Restores parentheses flattened into em-dashes in meanings and rewrites card headers for 82 affected cards.
+    ```bash
+    python scripts/migrations/fix_dash_meanings.py
+    ```
 *   **`fix_polyphonic_cards.py`**: Restores polyphonic cards with 2 examples per sense and notes.
     ```bash
     python scripts/migrations/fix_polyphonic_cards.py
@@ -96,7 +100,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     python scripts/migrations/diagnose_polyphonic.py
     ```
 *   **`annotate_hsk.py`**: Legacy analyzer kept for reference.
-*   Migration scripts run on **2026-12-14** are tagged with `# Migration-Date: 2026-12-14`.
+*   Migration scripts run on **2026-12-14** and **2026-12-15** are tagged with `# Migration-Date: 2026-12-14` / `# Migration-Date: 2026-12-15`.
 
 ### 🎓 `scripts/study/` — Interactive Study Tools
 *   **`cli_writing_practice.py`**: Terminal writing quiz for `written` cards. Parses standardized HTML attributes, with fallback for dash-separated headers and optional Qwen4/Ollama sentence generation.
