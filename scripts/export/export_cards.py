@@ -19,7 +19,7 @@ ANKI_URL = "http://localhost:8765"
 
 # --- Robust Pathing ---
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+REPO_ROOT = SCRIPT_DIR.parents[1]
 DATA_DIR = REPO_ROOT / "data"
 OUTPUT_FILE = DATA_DIR / "all_cards_export.csv"
 

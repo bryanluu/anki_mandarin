@@ -4,7 +4,7 @@ import csv, html, json, re, sys, unicodedata
 from pathlib import Path
 
 import sys as _sys
-_sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _paths import REPO_ROOT as ROOT
 CSV_PATH = ROOT / "data" / "all_cards_export.csv"
 OUT_PATH = ROOT / "data" / "updates_standardized.json"

@@ -15,7 +15,7 @@ import csv
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+REPO_ROOT = SCRIPT_DIR.parents[1]
 DATA_DIR = REPO_ROOT / "data"
 CHUNKS_DIR = DATA_DIR / "chunks"
 
