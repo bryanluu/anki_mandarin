@@ -21,7 +21,7 @@ from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+REPO_ROOT = SCRIPT_DIR.parents[1]
 DATA_DIR = REPO_ROOT / "data"
 
 COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF", "grey": "D9D9D9"}

@@ -14,7 +14,7 @@ from pathlib import Path
 
 # --- Robust Pathing ---
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+REPO_ROOT = SCRIPT_DIR.parents[1]
 DATA_DIR = REPO_ROOT / "data"
 SRC_WORDS = DATA_DIR / "remaining_words.txt"
 
