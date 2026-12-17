@@ -67,7 +67,7 @@ def main():
 
     for note in notes_info:
         note_id = note['noteId']
-        front_field = note['fields']['Front']['value'].strip()
+        front_field = note['fields']['Chinese']['value'].strip()
         
         if front_field in updates:
             new_back = updates[front_field]

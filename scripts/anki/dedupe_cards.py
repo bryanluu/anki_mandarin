@@ -40,7 +40,7 @@ def main():
 
     by_front = collections.defaultdict(list)
     for n in notes:
-        front = n["fields"]["Front"]["value"].strip()
+        front = n["fields"]["Chinese"]["value"].strip()
         by_front[front].append(n)
 
     dups = {k: v for k, v in by_front.items() if len(v) > 1}

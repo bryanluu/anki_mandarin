@@ -45,7 +45,7 @@ def main():
 
     for word in words_to_delete:
         # Find the note ID by exact match on the Front field
-        query = f'deck:"Keats Mandarin" "Front:{word}"'
+        query = f'deck:"Keats Mandarin" "Chinese:{word}"'
         note_ids = invoke('findNotes', query=query)
         
         if not note_ids:

@@ -60,7 +60,7 @@ def main():
         tags = card.get("tags", [])
 
         # Check if the card already exists to prevent duplicates
-        query = f'deck:"Keats Mandarin" "Front:{front}"'
+        query = f'deck:"Keats Mandarin" "Chinese:{front}"'
         existing_notes = invoke('findNotes', query=query)
         
         if existing_notes:
@@ -71,9 +71,9 @@ def main():
         # Create the new note
         note = {
             "deckName": "Keats Mandarin",
-            "modelName": "Basic",
+            "modelName": "Mandarin Vocabulary",
             "fields": {
-                "Front": front,
+                "Chinese": front,
                 "Back": back
             },
             "tags": tags,

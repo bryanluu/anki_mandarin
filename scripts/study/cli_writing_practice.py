@@ -149,7 +149,7 @@ def get_target_words(rated_days, limit, level):
     words = []
     for note in notes_info:
         fields = note['fields']
-        front = fields.get('Front', {}).get('value', '').strip()
+        front = fields.get('Chinese', {}).get('value', '').strip()
         back_html = fields.get('Back', {}).get('value', '')
         senses = extract_senses(back_html)
         words.append({

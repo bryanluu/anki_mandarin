@@ -77,7 +77,7 @@ def main():
             note = notes_map.get(card['note'])
             if not note: continue
 
-            front = note['fields']['Front']['value']
+            front = note['fields']['Chinese']['value']
             html_back = note['fields']['Back']['value']
             tags = ", ".join(note.get('tags', []))
             

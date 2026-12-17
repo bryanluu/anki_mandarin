@@ -18,7 +18,7 @@ with open(CSV_PATH, encoding="utf-8") as f:
 csv_by_front = {r["Front"].strip(): r for r in rows}
 
 notes = invoke("notesInfo", notes=invoke("findNotes", query='deck:"Keats Mandarin"'))
-anki_by_front = {n["fields"]["Front"]["value"].strip(): n for n in notes}
+anki_by_front = {n["fields"]["Chinese"]["value"].strip(): n for n in notes}
 
 def csv_examples(csv_html):
     m = re.search(r'<b>Examples:</b>(.*?)(?:</div>|$)', csv_html or "", re.S)

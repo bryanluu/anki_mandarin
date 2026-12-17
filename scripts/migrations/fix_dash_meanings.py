@@ -203,7 +203,7 @@ def repair_card(back: str, front: str):
 def find_suspicious(notes):
     bad = []
     for n in notes:
-        front = n["fields"]["Front"]["value"].strip()
+        front = n["fields"]["Chinese"]["value"].strip()
         back = n["fields"]["Back"]["value"]
         for m in re.finditer(
             r'class="[^"]*(?:card-single|sense)[^"]*"[^>]*data-pinyin="([^"]*)"[^>]*data-meaning="([^"]*)"',
@@ -223,7 +223,7 @@ def main():
     updated = 0
     for n in notes:
         nid = n["noteId"]
-        front = n["fields"]["Front"]["value"].strip()
+        front = n["fields"]["Chinese"]["value"].strip()
         back = n["fields"]["Back"]["value"]
 
         new_back, changed = repair_card(back, front)

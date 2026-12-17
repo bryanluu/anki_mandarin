@@ -377,7 +377,7 @@ def main():
     notes = anki("notesInfo", notes=anki("findNotes", query=QUERY))
     changes, retags, problems = [], [], []
     for n in notes:
-        word = n["fields"]["Front"]["value"].strip()
+        word = n["fields"]["Chinese"]["value"].strip()
         old = n["fields"]["Back"]["value"]
         new = add_note(word, convert(word, old, n["tags"], problems))
         if new != old:

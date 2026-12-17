@@ -69,7 +69,7 @@ def main():
     to_update = {}
     for n in notes:
         nid = n["noteId"]
-        front = n["fields"]["Front"]["value"].strip()
+        front = n["fields"]["Chinese"]["value"].strip()
         back = n["fields"]["Back"]["value"]
         fixed = repair_html(back)
         if fixed and fixed != back:
