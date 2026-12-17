@@ -99,6 +99,11 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/migrations/diagnose_polyphonic.py
     ```
+*   **`add_pos_prefix.py`**: Adds POS labels to card headers and a `data-pos` attribute, and fixes mistagged cards. Dry run by default (Migration-Date: 2026-12-17).
+    ```bash
+    python scripts/migrations/add_pos_prefix.py
+    python scripts/migrations/add_pos_prefix.py --apply
+    ```
 *   **`annotate_hsk.py`**: Legacy analyzer kept for reference.
 *   Migration scripts run on **2026-12-14** and **2026-12-15** are tagged with `# Migration-Date: 2026-12-14` / `# Migration-Date: 2026-12-15`.
 
@@ -128,3 +133,37 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 *   **Standardized HTML:**
     *   Single-sense cards: `<div class="card-single" data-word="..." data-pinyin="..." data-meaning="...">`.
     *   Polyphonic cards: `<div class="card-poly">` containing `.sense` blocks with `data-pinyin` and `data-meaning`.
+
+### 🃏 Back Template
+
+Single-sense card:
+```html
+<div class="card-single" data-word="顶" data-pinyin="dǐng" data-meaning="..." data-pos="mw;noun">
+  <div class="card-header" style="text-align:center; font-size:24px; margin-bottom:10px;">
+    <span class="pinyin"><b>dǐng</b></span> <span class="meaning">[mw: for hats; noun: top]</span>
+  </div>
+  <hr>
+  <div class="card-body" style="text-align:left; font-size:18px;">
+    <!-- Structure / Examples / Note sections -->
+  </div>
+</div>
+```
+
+Polyphonic card (each sense has its own header and `data-pos`):
+```html
+<div class="card-poly" data-word="种">
+  <div class="sense" data-pinyin="zhǒng" data-meaning="kind; type" data-pos="noun;mw">
+    <div class="sense-header" style="text-align:center; font-size:24px; margin-bottom:10px;">
+      <span class="pinyin"><b>zhǒng</b></span> <span class="meaning">[noun/mw: kind; type]</span>
+    </div>
+    <div class="section examples"><!-- examples --></div>
+  </div>
+  <hr>
+  <div class="sense" data-pinyin="zhòng" data-meaning="to plant" data-pos="verb">
+    <!-- same layout -->
+  </div>
+</div>
+```
+
+*   **Labels:** `noun`, `verb`, `adj`, `adv`, `mw`, `expr`, `conj`, `prep`, `pron`, `num`, `grammar`, `interj`.
+*   **`data-meaning`:** plain meaning text with no POS labels; the writing CLI reads it.
