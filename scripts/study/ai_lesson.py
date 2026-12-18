@@ -34,6 +34,7 @@ from _paths import DATA_DIR  # noqa: E402
 from utils.ollama_client import generate_json, require_ollama  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
 from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E402
+from exercises import build_exercises, run_session, show_exercises  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
@@ -41,6 +42,7 @@ REFERENCE_DIR = DATA_DIR / "reference"
 SOURCES_FILE = REFERENCE_DIR / "lesson_sources.json"
 PROGRESS_FILE = DATA_DIR / "progress.json"
 LESSONS_DIR = DATA_DIR / "lessons"
+STUDY_LOGS_DIR = DATA_DIR / "study_logs"
 CONTEXT_TAGS = {"spoken", "written", "formal"}
 DEFAULT_SOURCES = [{"id": "4A", "path": "hsk4_lessons_enriched.json"}]
 
@@ -401,7 +403,7 @@ def show_plan(day, left, target_date):
 
 def main():
     parser = argparse.ArgumentParser(description="AI-assisted daily HSK 4 lesson")
-    parser.add_argument("--dry-run", action="store_true", help="plan only (currently the only mode)")
+    parser.add_argument("--dry-run", action="store_true", help="print everything with answers instead of starting the practice")
     parser.add_argument("--section", help="start from this section id, e.g. 4A-L03-T2")
     parser.add_argument("--date", default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
     parser.add_argument("--min-new", type=int, default=5)
@@ -409,6 +411,7 @@ def main():
     parser.add_argument("--limit", type=int, help="only generate cards for the first N new words")
     parser.add_argument("--regenerate", action="store_true", help="ignore cached cards for this date")
     parser.add_argument("--plan-only", action="store_true", help="skip card generation (no Ollama needed)")
+    parser.add_argument("--skip-exercises", action="store_true", help="material only, no exercises or practice")
     parser.add_argument("--no-dialogue", action="store_true", help="skip the dialogue, questions and retell")
     parser.add_argument("--slack", type=int, default=4, help="extra new words allowed to keep two texts together")
     args = parser.parse_args()
@@ -430,9 +433,11 @@ def main():
         return
 
     cache = LESSONS_DIR / f"{args.date}.json"
+    text_result = None
     if not args.no_dialogue:
         print("\nWriting the dialogue with Qwen...")
-        show_reading(build_lesson_text(day, cache, args.date, regenerate=args.regenerate))
+        text_result = build_lesson_text(day, cache, args.date, regenerate=args.regenerate)
+        show_reading(text_result, answers=args.dry_run)
     print("\nWriting cards with Qwen...")
     cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate)
     for w in day.new_words:
@@ -443,6 +448,15 @@ def main():
         for word, why in failed.items():
             print(f"  {word}: {why}")
     show_grammar(day.sections)
+    if args.skip_exercises:
+        return
+
+    print("\nWriting the exercises with Qwen...")
+    exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
+    if args.dry_run:
+        show_exercises(exercises)
+        return
+    run_session(exercises, STUDY_LOGS_DIR / f"{args.date}.json", args.date)
 
 
 if __name__ == "__main__":

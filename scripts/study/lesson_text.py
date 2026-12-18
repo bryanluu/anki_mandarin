@@ -314,13 +314,14 @@ def build_lesson_text(day, cache_path, date, llm=generate_json, regenerate=False
 
 # -------------------------------------------------------------------- display
 
-def show_reading(result):
+def show_reading(result, answers=True):
+    """Print the dialogues. With answers=False the questions and the cloze are left for the quiz."""
     for it in result["items"]:
         print(f"\n== Reading: {it['section']}{' (review words)' if it['review'] else ''} ==")
         print(it["scene"])
         for t in it["dialogue"]:
             print(f"  {t['speaker']}：{t['zh']}   ({t['en']})")
-        for n, m in enumerate(it["mcqs"], 1):
+        for n, m in enumerate(it["mcqs"] if answers else [], 1):
             print(f"  Q{n}. {m['q']}")
             for letter, opt in zip("ABCD", m["options"]):
                 print(f"      {letter}. {opt}")
@@ -330,7 +331,7 @@ def show_reading(result):
         for w in it["warnings"]:
             print(f"  Warning: {w}")
     r = result["retell"]
-    if r:
+    if r and answers:
         print("\n== Retell cloze ==")
         print(r["cloze"])
         print("  answers:", ", ".join(b["answer"] for b in r["blanks"]))

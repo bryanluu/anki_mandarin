@@ -1,0 +1,437 @@
+"""Exercises, grading and the interactive session for the daily lesson (step 4 of 6).
+
+Qwen writes the sentences, code checks them and builds the questions (blanks, shuffles) so that
+answers can be graded by exact match. Only when an answer differs from the key does Qwen judge
+whether it is an acceptable alternative, and the full verdict is logged.
+
+Kinds: mcq, cloze (from lesson_text), fill, rearrange, reply, translate, fix.
+"""
+import difflib
+import json
+import random
+import re
+import sys
+import time
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from utils.ollama_client import generate_json  # noqa: E402
+from lesson_text import _load, _save  # noqa: E402
+
+CJK = re.compile(r"[\u4e00-\u9fff]")
+STRIP = re.compile(r"[\s\u3000-\u303f!-/:-@\[-`{-~]")
+COUNTS = {"fill": 3, "rearrange": 2, "reply": 2, "translate": 1, "fix": 1}
+ORDER = ["mcq", "cloze", "fill", "rearrange", "reply", "translate", "fix"]
+TITLES = {"mcq": "Comprehension", "cloze": "Retell cloze", "fill": "Fill in the blank",
+          "rearrange": "Rearrange the sentence", "reply": "Complete the dialogue",
+          "translate": "Translate into Chinese", "fix": "Correct the sentence"}
+
+
+def squash(text):
+    """Comparison key for answers: NFKC, no spaces or punctuation, lower case."""
+    return STRIP.sub("", unicodedata.normalize("NFKC", str(text))).lower()
+
+
+# ------------------------------------------------------------------ generation
+
+def _words_lines(words):
+    return "\n".join(f"- {w['word']} ({w['pinyin']}): {w.get('english', '')}" for w in words)
+
+
+def _tail(feedback):
+    return ("\n\nYour previous attempt had these problems, fix them:\n- " + "\n- ".join(feedback)) if feedback else ""
+
+
+def fill_prompt(words, count, feedback=None):
+    return f"""You write exercises for an HSK 4 Mandarin learner.
+Write {count} different example sentences, one for each of these words:
+{_words_lines(words)}
+
+Reply with ONLY a JSON object: {{"items": [{{"word": "...", "zh": "...", "en": "..."}}]}}
+Rules: "zh" is one natural sentence of 8 to 25 characters that contains the word exactly as written, exactly once, with context that makes its meaning clear. Use simple HSK 3-4 vocabulary otherwise. "en" is the English translation.{_tail(feedback)}"""
+
+
+def rearrange_prompt(words, count, feedback=None):
+    return f"""You write exercises for an HSK 4 Mandarin learner.
+Write {count} natural Chinese sentences, each using one of these words:
+{_words_lines(words)}
+
+Reply with ONLY a JSON object: {{"items": [{{"chunks": ["...", "..."], "en": "..."}}]}}
+Rules: "chunks" is the sentence split into 4 to 7 pieces, in the correct order, each piece a word or short phrase of 1 to 6 characters, with no punctuation. The sentence has an unambiguous word order and is at most 20 characters in total. Use simple HSK 3-4 vocabulary otherwise. "en" is the English translation.{_tail(feedback)}"""
+
+
+def translate_prompt(words, count, feedback=None):
+    return f"""You write exercises for an HSK 4 Mandarin learner.
+Write {count} short English sentences for the learner to translate into Chinese, each needing one of these words:
+{_words_lines(words)}
+
+Reply with ONLY a JSON object: {{"items": [{{"en": "...", "zh": "...", "word": "..."}}]}}
+Rules: "zh" is the natural reference translation, at most 25 characters, using the word exactly as written. "word" is that word. Use simple HSK 3-4 vocabulary otherwise.{_tail(feedback)}"""
+
+
+def fix_prompt(words, count, feedback=None):
+    return f"""You write exercises for an HSK 4 Mandarin learner.
+Write {count} pairs of a Chinese sentence with one realistic learner mistake and its correction, each using one of these words:
+{_words_lines(words)}
+
+Reply with ONLY a JSON object: {{"items": [{{"wrong": "...", "right": "...", "why": "...", "word": "..."}}]}}
+Rules: the mistake is a single wrong word order, a wrong or missing word, or a wrong measure word. "right" is a natural sentence of at most 25 characters that contains the word exactly as written, and "wrong" differs from it only by that one mistake. "why" is one short English sentence explaining the fix.{_tail(feedback)}"""
+
+
+def check_fill(raw, names):
+    zh, en, word = (str(raw.get(k, "")).strip() for k in ("zh", "en", "word"))
+    if word not in names:
+        return None, f"the word '{word}' is not one of the given words"
+    if zh.count(word) != 1:
+        return None, f"the sentence for {word} must contain it exactly once"
+    if not CJK.search(zh) or not 6 <= len(zh) <= 35 or not en:
+        return None, f"the sentence for {word} is the wrong length or has no English"
+    return {"kind": "fill", "word": word, "zh": zh, "en": en}, None
+
+
+def check_rearrange(raw, names):
+    chunks = raw.get("chunks")
+    if not isinstance(chunks, list) or not 4 <= len(chunks) <= 7:
+        return None, "chunks must be a list of 4 to 7 pieces"
+    chunks = [str(c).strip() for c in chunks]
+    sentence = "".join(chunks)
+    if any(not c or len(c) > 8 or squash(c) != c.lower() or not CJK.search(c) for c in chunks):
+        return None, "each chunk must be 1 to 6 Chinese characters with no punctuation or spaces"
+    if len(sentence) > 24 or not any(n in sentence for n in names):
+        return None, "the sentence must be short and use one of the given words"
+    if not str(raw.get("en", "")).strip():
+        return None, "missing English translation"
+    return {"kind": "rearrange", "chunks": chunks, "zh": sentence, "en": str(raw["en"]).strip()}, None
+
+
+def check_translate(raw, names):
+    zh, en, word = (str(raw.get(k, "")).strip() for k in ("zh", "en", "word"))
+    if word not in names or word not in zh:
+        return None, "word must be one of the given words and appear in zh"
+    if not CJK.search(zh) or len(zh) > 30 or not en:
+        return None, "zh must be Chinese of at most 25 characters and en must be present"
+    return {"kind": "translate", "word": word, "zh": zh, "en": en}, None
+
+
+def check_fix(raw, names):
+    wrong, right, why, word = (str(raw.get(k, "")).strip() for k in ("wrong", "right", "why", "word"))
+    if word not in names or word not in right:
+        return None, "word must be one of the given words and appear in 'right'"
+    if not CJK.search(wrong) or not CJK.search(right) or len(right) > 30 or not why:
+        return None, "wrong and right must be Chinese sentences and why must be present"
+    if squash(wrong) == squash(right):
+        return None, "'wrong' must differ from 'right'"
+    if difflib.SequenceMatcher(None, squash(wrong), squash(right)).ratio() < 0.6:
+        return None, "'wrong' must differ from 'right' by only one small mistake"
+    return {"kind": "fix", "word": word, "wrong": wrong, "right": right, "why": why}, None
+
+
+GENERATORS = {"fill": (fill_prompt, check_fill), "rearrange": (rearrange_prompt, check_rearrange),
+              "translate": (translate_prompt, check_translate), "fix": (fix_prompt, check_fix)}
+
+
+def pick_words(pool, count, rnd):
+    pool = list(pool)
+    rnd.shuffle(pool)
+    out = pool[:count]
+    while pool and len(out) < count:  # fewer words than items: cycle
+        out.append(pool[len(out) % len(pool)])
+    return out
+
+
+def generate_batch(kind, pool, need, llm=generate_json, attempts=3, seed=""):
+    """Up to `need` valid items of one kind. Only the missing items are asked for again. A short
+    batch comes back with a warning, it is never an error."""
+    prompt_fn, check = GENERATORS[kind]
+    rnd = random.Random(f"{seed}-{kind}")
+    names = [w["word"] for w in pool]
+    items, used, feedback = [], set(), None
+    for _ in range(attempts):
+        missing = need - len(items)
+        if missing <= 0:
+            break
+        free = [w for w in pool if w["word"] not in used] or pool
+        words = pick_words(free, missing if kind == "fill" else min(len(pool), 6), rnd)
+        words = list({w["word"]: w for w in words}.values())
+        try:
+            data = llm(prompt_fn(words, missing, feedback))
+        except ValueError as e:
+            feedback = [str(e)]
+            continue
+        raw_items = data.get("items") if isinstance(data, dict) else None
+        feedback = [] if isinstance(raw_items, list) else ["reply must be a JSON object with an items list"]
+        for raw in raw_items if isinstance(raw_items, list) else []:
+            item, problem = check(raw, [w["word"] for w in words]) if isinstance(raw, dict) else (None, "item must be an object")
+            if problem:
+                feedback.append(problem)
+            elif (item.get("zh") or item.get("right")) in {i.get("zh") or i.get("right") for i in items}:
+                feedback.append("sentences must be different")
+            elif kind == "fill" and item["word"] in used:
+                feedback.append(f"{item['word']} already has a sentence")
+            elif len(items) < need:
+                items.append(item)
+                used.add(item.get("word", ""))
+    warnings = [] if len(items) >= need else [f"only {len(items)} of {need} {kind} items could be generated"]
+    return items, warnings
+
+
+def shuffle_chunks(chunks, seed):
+    rnd = random.Random(seed)
+    order = list(chunks)
+    for _ in range(20):
+        rnd.shuffle(order)
+        if order != chunks:
+            break
+    return order
+
+
+def reply_items(text_result, count, seed):
+    """Complete-the-dialogue items made in code: one turn of a dialogue is hidden."""
+    rnd = random.Random(f"{seed}-reply")
+    pools = []
+    for it in (text_result or {}).get("items", []):
+        names = [w["word"] for w in it["targets"]]
+        turns = [i for i, t in enumerate(it["dialogue"]) if i >= 1 and len(t["zh"]) >= 6]
+        good = [i for i in turns if any(n in it["dialogue"][i]["zh"] for n in names)] or turns
+        rnd.shuffle(good)
+        pools.append((it, good))
+    out = []
+    while len(out) < count and any(g for _, g in pools):
+        for it, good in pools:
+            if good and len(out) < count:
+                i = good.pop()
+                turn = it["dialogue"][i]
+                out.append({"kind": "reply", "section": it["section"], "lines": it["dialogue"], "blank": i,
+                            "zh": turn["zh"], "en": turn["en"],
+                            "words": [n for n in (w["word"] for w in it["targets"]) if n in turn["zh"]]})
+    return out
+
+
+def build_exercises(day, text_result, cache_path, date, llm=generate_json, regenerate=False, out=print):
+    """All exercises for the day, cached in the day's file. Returns {"items": [...], "warnings": [...]}."""
+    pool = [w for w in day.new_words if w["pos"]] or [w for w in day.known_words if w["pos"]]
+    key = [w["word"] for w in pool]
+    cached = {} if regenerate else _load(cache_path).get("exercises", {})
+    if cached.get("words") == key and cached.get("items"):
+        out("exercises (cached)")
+        return {"items": cached["items"], "warnings": cached.get("warnings", [])}
+    items, warnings = [], []
+    if text_result:
+        for it in text_result["items"]:
+            for n, m in enumerate(it["mcqs"], 1):
+                items.append({"kind": "mcq", "section": it["section"], "n": n, **m})
+        if text_result.get("retell"):
+            items.append({"kind": "cloze", **text_result["retell"]})
+        items += reply_items(text_result, COUNTS["reply"], f"{date}")
+    for kind in ("fill", "rearrange", "translate", "fix"):
+        if not pool:
+            break
+        out(f"{kind} ...")
+        got, warn = generate_batch(kind, pool, COUNTS[kind], llm, seed=date)
+        if kind == "rearrange":
+            for n, g in enumerate(got):
+                g["shuffled"] = shuffle_chunks(g["chunks"], f"{date}-rearrange-{n}")
+        if kind == "fill":
+            by = {w["word"]: w for w in pool}
+            for g in got:
+                g["pinyin"] = by[g["word"]]["pinyin"]
+        items += got
+        warnings += warn
+    items.sort(key=lambda i: ORDER.index(i["kind"]))
+    _save(cache_path, "exercises", {"words": key, "items": items, "warnings": warnings})
+    return {"items": items, "warnings": warnings}
+
+
+# --------------------------------------------------------------- presentation
+
+def blank_sentence(item):
+    return item["zh"].replace(item["word"], f"____（{item['pinyin']}）", 1)
+
+
+def prompt_lines(item):
+    k = item["kind"]
+    if k == "mcq":
+        lines = [item["q"]] + [f"  {l}. {o}" for l, o in zip("ABCD", item["options"])]
+        return lines, "Letter (A-D)"
+    if k == "cloze":
+        return [item["cloze"]], f"{len(item['blanks'])} words, in order, separated by spaces"
+    if k == "fill":
+        return [blank_sentence(item), f"({item['en']})"], "The missing word"
+    if k == "rearrange":
+        return [f"  {n}. {c}" for n, c in enumerate(item["shuffled"], 1)] + [f"({item['en']})"], \
+            "The numbers in order, e.g. 3 1 2 4 (or type the sentence)"
+    if k == "reply":
+        lines = [f"{t['speaker']}：{'____' if i == item['blank'] else t['zh']}" for i, t in enumerate(item["lines"])]
+        return lines + [f"Missing line, in English: {item['en']}"], "The missing line in Chinese"
+    if k == "translate":
+        return [item["en"]], "Chinese sentence"
+    return [item["wrong"], "(one mistake, rewrite the whole sentence correctly)"], "The corrected sentence"
+
+
+def expected_text(item):
+    return {"mcq": lambda i: f"{i['answer']}. {i['answer_text']}",
+            "cloze": lambda i: " ".join(b["answer"] for b in i["blanks"]),
+            "fill": lambda i: i["word"], "rearrange": lambda i: i["zh"], "reply": lambda i: i["zh"],
+            "translate": lambda i: i["zh"], "fix": lambda i: i["right"]}[item["kind"]](item)
+
+
+def show_exercises(result, out=print):
+    """Dry run: every item with its answer, nothing is asked."""
+    out("\n== Exercises (dry run, answers shown) ==")
+    for n, item in enumerate(result["items"], 1):
+        lines, _ = prompt_lines(item)
+        out(f"\n{n}. [{TITLES[item['kind']]}]")
+        for line in lines:
+            out("   " + line)
+        out(f"   answer: {expected_text(item)}" + (f"   ({item['why']})" if item["kind"] == "fix" else ""))
+    for w in result["warnings"]:
+        out(f"Warning: {w}")
+
+
+# -------------------------------------------------------------------- grading
+
+def parse_order(response, shuffled):
+    """A rearrange answer as a sentence: from numbers like '3 1 2 4', or typed Chinese. None if invalid."""
+    if CJK.search(response):
+        return response
+    digits = re.findall(r"\d", response)
+    if sorted(digits) != [str(n) for n in range(1, len(shuffled) + 1)]:
+        return None
+    return "".join(shuffled[int(d) - 1] for d in digits)
+
+
+def judge_prompt(item, answer):
+    k = item["kind"]
+    task = {"rearrange": f"Put these pieces in order to make a sentence meaning: {item.get('en')}",
+            "reply": "Write the missing line of this dialogue (its meaning in English: " + str(item.get("en")) + "):\n"
+                     + "\n".join(f"{t['speaker']}：{'____' if i == item['blank'] else t['zh']}" for i, t in enumerate(item.get("lines", []))),
+            "translate": f"Translate into Chinese: {item.get('en')}",
+            "fix": f"Correct the mistake in this sentence: {item.get('wrong')}"}[k]
+    required = item.get("word")
+    return f"""You grade a Mandarin learner's answer. Task: {task}
+Reference answer: {expected_text(item)}
+Learner's answer: {answer}
+{f"The answer must use the word {required}." if required else ""}
+Accept the answer only if it is grammatical, natural Chinese with the same meaning as the reference. Wrong or missing characters, wrong word order, extra mistakes or a different meaning are incorrect. A different but correct wording is fine.
+Reply with ONLY a JSON object: {{"correct": true, "reason": "one short sentence"}} (correct is true or false)"""
+
+
+def grade(item, response, llm=generate_json):
+    """Returns {"correct", "how", "judge", "expected", "missed"}. Exact match first; Qwen only for
+    free-text answers that differ from the key."""
+    k, response = item["kind"], response.strip()
+    result = {"correct": False, "how": "exact", "judge": None, "expected": expected_text(item), "missed": []}
+    if k == "mcq":
+        result["correct"] = response.upper()[:1] == item["answer"]
+        return result
+    if k == "cloze":
+        given = response.replace("，", " ").replace(",", " ").split()
+        wrong = [b["answer"] for i, b in enumerate(item["blanks"]) if i >= len(given) or squash(given[i]) != squash(b["answer"])]
+        result.update(correct=not wrong, missed=wrong)
+        return result
+    answer = parse_order(response, item["shuffled"]) if k == "rearrange" else response
+    if answer is None:
+        return result
+    if squash(answer) == squash(expected_text(item)):
+        result["correct"] = True
+        return result
+    if k == "fill":
+        result["missed"] = [item["word"]]
+        return result
+    word = item.get("word")
+    if not CJK.search(answer) or (word and word not in answer):
+        result["how"] = "rule"
+        result["missed"] = [word] if word and word not in answer else []
+        return result
+    result["how"] = "judge"
+    try:
+        verdict = llm(judge_prompt(item, answer))
+    except ValueError as e:
+        result["how"], result["judge"] = "judge_failed", str(e)
+        return result
+    result["judge"] = verdict
+    result["correct"] = isinstance(verdict, dict) and verdict.get("correct") is True
+    if not result["correct"] and word:
+        result["missed"] = [word]
+    return result
+
+
+# -------------------------------------------------------------------- session
+
+def log_run(path, date, run):
+    data = _load(path) or {"date": date, "runs": []}
+    data["runs"] = [r for r in data["runs"] if r["started"] != run["started"]] + [run]
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def run_session(result, log_path, date, llm=generate_json, inp=input, out=print):
+    """Ask every exercise in the terminal and grade it. Enter alone skips an item, ':q' stops.
+    The log is saved after each item, with the full judge output."""
+    run = {"started": datetime.now().isoformat(timespec="seconds"), "items": [], "finished": False}
+    items = result["items"]
+    out(f"\n== Practice: {len(items)} items. Enter skips an item, :q stops. ==")
+    stopped = False
+    try:
+        for n, item in enumerate(items, 1):
+            lines, hint = prompt_lines(item)
+            out(f"\n{n}/{len(items)} [{TITLES[item['kind']]}]")
+            for line in lines:
+                out("  " + line)
+            started = time.time()
+            response = inp(f"  {hint}\n  > ")
+            while item["kind"] == "rearrange" and response.strip() and response.strip() != ":q" \
+                    and parse_order(response, item["shuffled"]) is None:
+                response = inp(f"  Use each number 1-{len(item['shuffled'])} once, or type the sentence\n  > ")
+            if response.strip() == ":q":
+                stopped = True
+                break
+            graded = grade(item, response, llm) if response.strip() else \
+                {"correct": False, "how": "skipped", "judge": None, "expected": expected_text(item), "missed": item_words(item)}
+            if graded["correct"]:
+                out("  Correct." if graded["how"] == "exact" else f"  Accepted as an alternative: {graded['judge'].get('reason', '')}")
+                if graded["how"] != "exact":
+                    out(f"  Reference: {graded['expected']}")
+            else:
+                out(f"  Answer: {graded['expected']}")
+                if item["kind"] == "fix":
+                    out(f"  {item['why']}")
+                if graded["how"] == "judge":
+                    out(f"  Not accepted: {(graded['judge'] or {}).get('reason', '')}")
+                if graded["how"] == "judge_failed":
+                    out("  (Qwen could not judge this one, counted as wrong; see the log.)")
+            run["items"].append({"n": n, "kind": item["kind"], "section": item.get("section"),
+                                 "response": response, "seconds": round(time.time() - started, 1),
+                                 "item": item, **graded})
+            log_run(log_path, date, run)
+    except (KeyboardInterrupt, EOFError):
+        stopped = True
+    run["finished"] = not stopped
+    log_run(log_path, date, run)
+    summarize(run, out)
+    return run
+
+
+def item_words(item):
+    if item["kind"] == "cloze":
+        return [b["answer"] for b in item["blanks"]]
+    return item.get("words") or ([item["word"]] if item.get("word") else [])
+
+
+def summarize(run, out=print):
+    done = run["items"]
+    if not done:
+        out("\nNo items answered.")
+        return
+    out(f"\n== Result: {sum(i['correct'] for i in done)}/{len(done)} correct ==")
+    for kind in ORDER:
+        mine = [i for i in done if i["kind"] == kind]
+        if mine:
+            out(f"  {TITLES[kind]}: {sum(i['correct'] for i in mine)}/{len(mine)}")
+    missed = sorted({w for i in done if not i["correct"] for w in (i["missed"] or item_words(i["item"]))})
+    if missed:
+        out("  To revisit: " + " ".join(missed))
+    if not run["finished"]:
+        out("  (stopped early)")
