@@ -35,6 +35,7 @@ from utils.ollama_client import generate_json, require_ollama  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
 from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E402
 from exercises import build_exercises, run_session, show_exercises  # noqa: E402
+from anki_inject import finish_lesson, preview  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
@@ -411,6 +412,10 @@ def main():
     parser.add_argument("--limit", type=int, help="only generate cards for the first N new words")
     parser.add_argument("--regenerate", action="store_true", help="ignore cached cards for this date")
     parser.add_argument("--plan-only", action="store_true", help="skip card generation (no Ollama needed)")
+    parser.add_argument("--no-sync", action="store_true", help="do not sync with AnkiWeb at the end")
+    parser.add_argument("--anki-minutes", type=int, default=25, help="time budget for the Anki review (default 25)")
+    parser.add_argument("--set-limits", action="store_true",
+                        help="offer to set the deck's daily new/review limits so the Anki block fits the budget")
     parser.add_argument("--skip-exercises", action="store_true", help="material only, no exercises or practice")
     parser.add_argument("--no-dialogue", action="store_true", help="skip the dialogue, questions and retell")
     parser.add_argument("--slack", type=int, default=4, help="extra new words allowed to keep two texts together")
@@ -448,15 +453,33 @@ def main():
         for word, why in failed.items():
             print(f"  {word}: {why}")
     show_grammar(day.sections)
-    if args.skip_exercises:
-        return
 
-    print("\nWriting the exercises with Qwen...")
-    exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
+    run = None
+    if not args.skip_exercises:
+        print("\nWriting the exercises with Qwen...")
+        exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
+        if args.dry_run:
+            show_exercises(exercises)
+        else:
+            run = run_session(exercises, STUDY_LOGS_DIR / f"{args.date}.json", args.date)
+
+    incomplete = bool(failed) or args.limit is not None
     if args.dry_run:
-        show_exercises(exercises)
+        if incomplete:
+            print("\nAnki preview skipped: some cards are missing (failed or --limit).")
+        else:
+            preview(day, cards, args.date, anki, deck_words(), args.anki_minutes)
         return
-    run_session(exercises, STUDY_LOGS_DIR / f"{args.date}.json", args.date)
+    if incomplete:
+        print("\nNot adding anything to Anki: the day's cards are incomplete (failed cards or --limit). "
+              "Rerun without --limit, or rerun to retry the failed cards. The day is not marked done.")
+        return
+    if run is not None and not run["finished"]:
+        if input("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("Nothing added. Rerun to pick up where the cached lesson left off.")
+            return
+    finish_lesson(day, cards, args.date, anki, deck_words(), mark_done, args.anki_minutes,
+                  set_limits=args.set_limits, sync=not args.no_sync)
 
 
 if __name__ == "__main__":
