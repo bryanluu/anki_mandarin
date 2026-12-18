@@ -229,7 +229,7 @@ def test_run_session_grades_logs_and_summarises():
                             inp=lambda p: next(feed), out=shown.append)
         assert run["finished"] and len(run["items"]) == len(items)
         text = "\n".join(map(str, shown))
-        assert "Accepted as an alternative" in text and "Result:" in text and "Answer:" in text
+        assert "accepted as an alternative" in text and "Result:" in text and "Answer:" in text
         saved = json.loads(path.read_text(encoding="utf-8"))
         assert saved["date"] == "2026-12-18" and len(saved["runs"]) == 1
         tr = [i for i in saved["runs"][0]["items"] if i["kind"] == "translate"][0]

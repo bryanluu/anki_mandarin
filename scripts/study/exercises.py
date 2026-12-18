@@ -329,13 +329,33 @@ def judge_prompt(item, answer):
             "translate": f"Translate into Chinese: {item.get('en')}",
             "fix": f"Correct the mistake in this sentence: {item.get('wrong')}"}[k]
     required = item.get("word")
-    return f"""You grade a Mandarin learner's answer. Task: {task}
+    return f"""You grade a Mandarin learner's answer to an HSK 4 exercise. Be fair, like a friendly teacher.
+Task: {task}
 Reference answer: {expected_text(item)}
 Learner's answer: {answer}
 {f"The answer must use the word {required}." if required else ""}
-Accept the answer only if it is grammatical, natural Chinese with the same meaning as the reference. Wrong or missing characters, wrong word order, extra mistakes or a different meaning are incorrect. A different but correct wording is fine.
-Write the reason in English, one short sentence (you may quote Chinese words). Do not explain in Chinese.
-Reply with ONLY a JSON object: {{"correct": true, "reason": "..."}} (correct is true or false)"""
+Steps: 1) Translate the learner's answer into English as literally as you can ("reading"). 2) Compare that meaning with the task. 3) Choose a verdict:
+- "correct": natural Chinese with the same meaning as the reference. A different wording is fine.
+- "acceptable": the meaning is right and every required word is used correctly, but there is a small slip a native speaker would fix, such as a missing 了 or 的, a slightly wrong measure word, or an unnatural but understandable word order.
+- "wrong": the meaning is different, a required word is missing or misused, there is a wrong or made-up word, or the grammar is broken enough to confuse the meaning.
+Do not mark an answer wrong just because it differs from the reference or lacks 了, 的 or a measure word.
+"reason" is one short English sentence (you may quote Chinese words, never explain in Chinese). "better" is a natural corrected Chinese sentence when the verdict is acceptable or wrong, otherwise "".
+Reply with ONLY a JSON object: {{"reading": "...", "verdict": "correct", "reason": "...", "better": ""}}"""
+
+
+def parse_verdict(data):
+    """"correct", "acceptable" or "wrong" from the judge's reply, or None if it is unusable.
+    The older {"correct": true/false} shape is still understood."""
+    if not isinstance(data, dict):
+        return None
+    verdict = str(data.get("verdict", "")).strip().lower()
+    if verdict in ("correct", "acceptable", "wrong"):
+        return verdict
+    if data.get("correct") is True:
+        return "correct"
+    if data.get("correct") is False:
+        return "wrong"
+    return None
 
 
 def grade(item, response, llm=generate_json):
@@ -372,7 +392,10 @@ def grade(item, response, llm=generate_json):
         result["how"], result["judge"] = "judge_failed", str(e)
         return result
     result["judge"] = verdict
-    result["correct"] = isinstance(verdict, dict) and verdict.get("correct") is True
+    result["verdict"] = parse_verdict(verdict)
+    if result["verdict"] is None:
+        result["how"] = "judge_failed"
+    result["correct"] = result["verdict"] in ("correct", "acceptable")
     if not result["correct"] and word:
         result["missed"] = [word]
     return result
@@ -430,13 +453,20 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                 graded = grade(item, response, llm)
                 if graded["correct"] and graded["how"] == "exact":
                     out("   ✅ Correct")
+                elif graded["correct"] and graded.get("verdict") == "acceptable":
+                    out(f"   🟡 Accepted, with a small slip: {graded['judge'].get('reason', '')}")
+                    if graded["judge"].get("better"):
+                        out(f"      More natural: {graded['judge']['better']}")
+                    out(f"      Reference: {expected}")
                 elif graded["correct"]:
-                    out(f"   🟡 Accepted as an alternative: {graded['judge'].get('reason', '')}")
+                    out(f"   ✅ Correct, accepted as an alternative: {graded['judge'].get('reason', '')}")
                     out(f"      Reference: {expected}")
                 else:
                     out(f"   ❌ Answer: {expected}")
                     if graded["how"] == "judge":
                         out(f"   🤖 Not accepted: {(graded['judge'] or {}).get('reason', '')}")
+                        if (graded["judge"] or {}).get("better"):
+                            out(f"      More natural: {graded['judge']['better']}")
                     if graded["how"] == "judge_failed":
                         out("   ⚠️ Qwen could not judge this one, counted as wrong (see the log).")
                 if item["kind"] == "fix" and not graded["correct"]:

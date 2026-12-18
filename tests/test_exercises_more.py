@@ -66,6 +66,45 @@ def test_flagged_items_are_logged_but_not_counted():
         assert "Result: 1/1 correct" in text and "Flagged as bad items: 2" in text and "To revisit" not in text
 
 
+def test_parse_verdict_accepts_three_levels_and_the_old_shape():
+    assert e.parse_verdict({"verdict": "Acceptable"}) == "acceptable"
+    assert e.parse_verdict({"verdict": "wrong"}) == "wrong" and e.parse_verdict({"verdict": "correct"}) == "correct"
+    assert e.parse_verdict({"correct": True}) == "correct" and e.parse_verdict({"correct": False}) == "wrong"
+    assert e.parse_verdict({"verdict": "maybe"}) is None and e.parse_verdict({"correct": "yes"}) is None
+    assert e.parse_verdict("nope") is None
+
+
+def test_judge_prompt_asks_for_meaning_first_and_tolerates_small_slips():
+    item = dict(base.TRANS["items"][0], kind="translate")
+    prompt = e.judge_prompt(item, "我需要一些材料。")
+    for needle in ("Translate the learner's answer into English", '"acceptable"', "Do not mark an answer wrong just because",
+                   "The answer must use the word 材料", "never explain in Chinese"):
+        assert needle in prompt, needle
+
+
+def test_acceptable_counts_as_correct_and_shows_a_better_sentence():
+    item = dict(base.TRANS["items"][0], kind="translate")
+    verdict = {"reading": "She got a scholarship", "verdict": "acceptable", "reason": "Missing 了 but clear.", "better": "我拿到了材料。"}
+    g = e.grade(item, "我拿到材料", base.router(judge=verdict))
+    assert g["correct"] and g["verdict"] == "acceptable" and g["how"] == "judge" and g["missed"] == []
+    shown = []
+    feed = iter(["我拿到材料"])
+    with tempfile.TemporaryDirectory() as d:
+        run = e.run_session({"items": [item], "warnings": []}, Path(d) / "l.json", "d", base.router(judge=verdict),
+                            inp=lambda p: next(feed), out=shown.append)
+    text = "\n".join(map(str, shown))
+    assert "🟡 Accepted, with a small slip: Missing 了 but clear." in text and "More natural: 我拿到了材料。" in text
+    assert run["items"][0]["judge"]["reading"] == "She got a scholarship"  # the judge's reading is logged
+
+
+def test_wrong_verdict_is_not_correct_and_unusable_verdict_is_a_judge_failure():
+    item = dict(base.TRANS["items"][0], kind="translate")
+    g = e.grade(item, "我需要材料吗好", base.router(judge={"verdict": "wrong", "reason": "r", "better": "我需要材料。"}))
+    assert not g["correct"] and g["verdict"] == "wrong" and g["how"] == "judge" and g["missed"] == ["材料"]
+    g = e.grade(item, "我需要材料吗好", base.router(judge={"verdict": "maybe"}))
+    assert not g["correct"] and g["how"] == "judge_failed"
+
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:
