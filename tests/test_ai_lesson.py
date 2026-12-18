@@ -43,16 +43,25 @@ def test_takes_texts_until_min_new_without_splitting():
 
 
 def test_stops_before_overshooting_max():
-    s = sections([w("a1"), w("a2")], [w(f"b{i}") for i in range(10)])
+    s = sections([w("a1"), w("a2")], [w(f"b{i}") for i in range(11)])
     day = a.select_day(s, set(), [], min_new=5, max_new=8)
     assert [x.id for x in day.sections] == ["4A-L01-T1"]
     assert any("under 5" in x for x in day.warnings)
 
 
 def test_first_text_over_max_warns_but_is_taken():
-    s = sections([w(f"a{i}") for i in range(12)])
+    s = sections([w(f"a{i}") for i in range(14)])
     day = a.select_day(s, set(), [], max_new=8)
-    assert len(day.new_words) == 12 and any("over 8" in x for x in day.warnings)
+    assert len(day.new_words) == 14 and any("over 8" in x for x in day.warnings)
+
+
+def test_two_texts_may_run_over_max_by_slack_only():
+    s = sections([w(f"a{i}") for i in range(4)], [w(f"b{i}") for i in range(8)], [w("c")])
+    assert len(a.select_day(s, set(), [], min_new=5, max_new=8).sections) == 2  # 12 = 8 + 4
+    s = sections([w(f"a{i}") for i in range(4)], [w(f"b{i}") for i in range(9)])
+    assert len(a.select_day(s, set(), [], min_new=5, max_new=8).sections) == 1  # 13 > 12
+    s = sections([w("a")], [w("b")], [w("c")])
+    assert len(a.select_day(s, set(), [], min_new=9).sections) == 2  # max 2 texts
 
 
 def test_completed_and_start_section():

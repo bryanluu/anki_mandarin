@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _paths import DATA_DIR  # noqa: E402
 from utils.ollama_client import generate_json, require_ollama  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
+from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
@@ -141,11 +142,11 @@ def _fresh(section, taken):
     return out
 
 
-def select_day(sections, completed, known, min_new=5, max_new=8, max_sections=3, start=None):
+def select_day(sections, completed, known, min_new=5, max_new=8, max_sections=2, start=None, slack=4):
     """Take consecutive texts until the day has min_new new words.
 
     Texts are never split. A text is added only while the day is under min_new, the
-    day has fewer than max_sections texts, and the total stays within max_new + 2.
+    day has fewer than max_sections texts, and the total stays within max_new + slack.
     The first text is always taken, with a warning if it alone is over max_new.
     """
     ids = [s.id for s in sections]
@@ -162,12 +163,12 @@ def select_day(sections, completed, known, min_new=5, max_new=8, max_sections=3,
         if day:
             if len(day) >= max_sections or len(new) >= min_new:
                 break
-            if len(new) + len(fresh) > max_new + 2:
+            if len(new) + len(fresh) > max_new + slack:
                 break
         day.append(sec)
         new += fresh
         taken |= {normalize(w["word"]) for w in fresh}
-    if len(new) > max_new + 2:
+    if len(day) == 1 and len(new) > max_new + slack:
         warnings.append(f"{len(new)} new words from {day[0].id} alone (over {max_new})")
     if day and len(new) < min_new:
         warnings.append(f"only {len(new)} new words today (under {min_new})")
@@ -319,9 +320,12 @@ def load_cache(path):
 
 
 def save_cache(path, sections, cards):
-    Path(path).parent.mkdir(exist_ok=True)
-    Path(path).write_text(json.dumps({"sections": sections, "cards": cards}, ensure_ascii=False, indent=2),
-                          encoding="utf-8")
+    """Save the cards, keeping anything else in the day's file (such as the reading texts)."""
+    path = Path(path)
+    path.parent.mkdir(exist_ok=True)
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    data.update({"sections": sections, "cards": cards})
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def build_cards(day, cache_path, llm=generate_json, limit=None, regenerate=False, out=print):
@@ -405,6 +409,8 @@ def main():
     parser.add_argument("--limit", type=int, help="only generate cards for the first N new words")
     parser.add_argument("--regenerate", action="store_true", help="ignore cached cards for this date")
     parser.add_argument("--plan-only", action="store_true", help="skip card generation (no Ollama needed)")
+    parser.add_argument("--no-dialogue", action="store_true", help="skip the dialogue, questions and retell")
+    parser.add_argument("--slack", type=int, default=4, help="extra new words allowed to keep two texts together")
     args = parser.parse_args()
     if not args.plan_only:
         require_ollama()
@@ -415,7 +421,7 @@ def main():
         sys.exit(f"Lesson data error: {e}")
     known = deck_words()
     completed = load_progress()
-    day = select_day(sections, completed, known, args.min_new, args.max_new, start=args.section)
+    day = select_day(sections, completed, known, args.min_new, args.max_new, start=args.section, slack=args.slack)
     if not day.sections:
         sys.exit("All lesson sources are finished. Add the next book to lesson_sources.json.")
     left = remaining_new(sections, completed, known, day.sections[-1].id)
@@ -423,8 +429,11 @@ def main():
     if args.plan_only:
         return
 
-    print("\nWriting cards with Qwen...")
     cache = LESSONS_DIR / f"{args.date}.json"
+    if not args.no_dialogue:
+        print("\nWriting the dialogue with Qwen...")
+        show_reading(build_lesson_text(day, cache, args.date, regenerate=args.regenerate))
+    print("\nWriting cards with Qwen...")
     cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate)
     for w in day.new_words:
         if w["word"] in cards:
@@ -433,6 +442,7 @@ def main():
         print("\nFailed cards (rerun to retry):")
         for word, why in failed.items():
             print(f"  {word}: {why}")
+    show_grammar(day.sections)
 
 
 if __name__ == "__main__":
