@@ -1,0 +1,4395 @@
+[
+  {
+    "lesson": 1,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "在学院办公室，白家月和陈天中在办理入学手续。",
+        "grammar": {
+          "name": "任何",
+          "type": "Demonstrative Pronoun",
+          "pattern": "任何 + (N) + 都/也 + ...",
+          "examples": [
+            "你们以后任何问题都可以来找我。",
+            "明天我们8点出发，任何人也不能迟到。",
+            "学校有任何通知，我都会第一时间告诉你。"
+          ]
+        },
+        "words": [
+          {
+            "word": "签证",
+            "pinyin": "qiānzhèng",
+            "pos": [
+              "noun"
+            ],
+            "english": "visa",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "入学",
+            "pinyin": "rùxué",
+            "pos": [
+              "verb"
+            ],
+            "english": "enter a school/college",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "通知",
+            "pinyin": "tōngzhī",
+            "pos": [
+              "verb",
+              "noun"
+            ],
+            "english": "notify (sb of sth); notice",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "证件",
+            "pinyin": "zhèngjiàn",
+            "pos": [
+              "noun"
+            ],
+            "english": "papers",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "材料",
+            "pinyin": "cáiliào",
+            "pos": [
+              "noun"
+            ],
+            "english": "reference material; material",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "证",
+            "pinyin": "zhèng",
+            "pos": [
+              "noun"
+            ],
+            "english": "certificate",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "任何",
+            "pinyin": "rènhé",
+            "pos": [
+              "pronoun"
+            ],
+            "english": "any",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在大学校园，白家月和陈天中边逛边聊。",
+        "grammar": {
+          "name": "要是……，就……",
+          "type": "Hypothetical Complex Sentence",
+          "pattern": "要是……，就……",
+          "examples": [
+            "要是申请到奖学金，就能减轻不少经济压力。",
+            "你要是明天有时间，就跟我一起去爬山吧。",
+            "要是她不愿意参加比赛，我们就再问问别人。"
+          ]
+        },
+        "words": [
+          {
+            "word": "食堂",
+            "pinyin": "shítáng",
+            "pos": [
+              "noun"
+            ],
+            "english": "dining hall",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "座",
+            "pinyin": "zuò",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "for mountains, buildings, and other similar immovable objects",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "申请",
+            "pinyin": "shēnqǐng",
+            "pos": [
+              "verb"
+            ],
+            "english": "apply for",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "奖学金",
+            "pinyin": "jiǎngxuéjīn",
+            "pos": [
+              "noun"
+            ],
+            "english": "scholarship",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "表现",
+            "pinyin": "biǎoxiàn",
+            "pos": [
+              "verb"
+            ],
+            "english": "perform; behave",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "获得",
+            "pinyin": "huòdé",
+            "pos": [
+              "verb"
+            ],
+            "english": "win; obtain",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "要是",
+            "pinyin": "yàoshi",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "if; suppose",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "减轻",
+            "pinyin": "jiǎnqīng",
+            "pos": [
+              "verb"
+            ],
+            "english": "ease; lighten",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "经济",
+            "pinyin": "jīngjì",
+            "pos": [
+              "noun"
+            ],
+            "english": "financial condition; economy",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "压力",
+            "pinyin": "yālì",
+            "pos": [
+              "noun"
+            ],
+            "english": "pressure",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "加油",
+            "pinyin": "jiāyóu",
+            "pos": [
+              "verb"
+            ],
+            "english": "cheer; step up efforts",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "随着",
+          "type": "Preposition",
+          "pattern": "随着 + (change phrase/clause), ...",
+          "examples": [
+            "随着中国的发展，越来越多的外国学生来到中国的大学学习。",
+            "随着中文水平的提高，我现在能看懂中文报纸了。",
+            "随着小区的环境越来越好，来这里买房子的人也变多了。"
+          ]
+        },
+        "words": [
+          {
+            "word": "随着",
+            "pinyin": "suízhe",
+            "pos": [
+              "preposition"
+            ],
+            "english": "along with",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "课程",
+            "pinyin": "kèchéng",
+            "pos": [
+              "noun"
+            ],
+            "english": "course",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "专业",
+            "pinyin": "zhuānyè",
+            "pos": [
+              "noun",
+              "adjective"
+            ],
+            "english": "major; professional",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "本科",
+            "pinyin": "běnkē",
+            "pos": [
+              "noun"
+            ],
+            "english": "undergraduate course",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "硕士",
+            "pinyin": "shuòshì",
+            "pos": [
+              "noun"
+            ],
+            "english": "master",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "研究生",
+            "pinyin": "yánjiūshēng",
+            "pos": [
+              "noun"
+            ],
+            "english": "postgraduate; graduate",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "博士",
+            "pinyin": "bóshì",
+            "pos": [
+              "noun"
+            ],
+            "english": "doctor",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "研究",
+            "pinyin": "yánjiū",
+            "pos": [
+              "verb"
+            ],
+            "english": "study; research",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "活动",
+            "pinyin": "huódòng",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "activity; move about",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "通过",
+            "pinyin": "tōngguò",
+            "pos": [
+              "preposition",
+              "verb"
+            ],
+            "english": "through; pass",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "交流",
+            "pinyin": "jiāoliú",
+            "pos": [
+              "verb"
+            ],
+            "english": "exchange",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "适应",
+            "pinyin": "shìyìng",
+            "pos": [
+              "verb"
+            ],
+            "english": "adapt to",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "一方面……，另一方面……",
+          "type": "Coordinate Complex Sentence",
+          "pattern": "一方面……，另一方面……",
+          "examples": [
+            "来到中国留学，一方面是为了学习语言和知识，另一方面也是为将来的工作和生活做准备。",
+            "他经常在网上买东西，一方面因为便宜，另一方面因为方便。",
+            "多做运动一方面能让身体更健康，另一方面也能减轻压力。"
+          ]
+        },
+        "words": [
+          {
+            "word": "将来",
+            "pinyin": "jiānglái",
+            "pos": [
+              "noun"
+            ],
+            "english": "future",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "国际",
+            "pinyin": "guójì",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "international; world",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "当",
+            "pinyin": "dāng",
+            "pos": [
+              "verb"
+            ],
+            "english": "work as",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "教育",
+            "pinyin": "jiàoyù",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "education; educate",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "成为",
+            "pinyin": "chéngwéi",
+            "pos": [
+              "verb"
+            ],
+            "english": "become",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "教师",
+            "pinyin": "jiàoshī",
+            "pos": [
+              "noun"
+            ],
+            "english": "teacher",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "贸易",
+            "pinyin": "màoyì",
+            "pos": [
+              "noun"
+            ],
+            "english": "trade",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "方面",
+            "pinyin": "fāngmiàn",
+            "pos": [
+              "noun"
+            ],
+            "english": "aspect; respect",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "知识",
+            "pinyin": "zhīshi",
+            "pos": [
+              "noun"
+            ],
+            "english": "knowledge",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "另",
+            "pinyin": "lìng",
+            "pos": [
+              "pronoun"
+            ],
+            "english": "another; other",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 2,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "白家月想租房，李文陪白家月去看房。",
+        "grammar": {
+          "name": "×就是了",
+          "type": "Fixed Pattern",
+          "pattern": "×就是了",
+          "examples": [
+            "如果决定租了，告诉我就是了。",
+            "我一定能办到，您放心就是了。",
+            "这次考得不好没关系，下次努力就是了。"
+          ]
+        },
+        "words": [
+          {
+            "word": "房东",
+            "pinyin": "fángdōng",
+            "pos": [
+              "noun"
+            ],
+            "english": "landlord; landlady",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "出租",
+            "pinyin": "chūzū",
+            "pos": [
+              "verb"
+            ],
+            "english": "rent out",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "房租",
+            "pinyin": "fángzū",
+            "pos": [
+              "noun"
+            ],
+            "english": "house rent",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "收拾",
+            "pinyin": "shōushi",
+            "pos": [
+              "verb"
+            ],
+            "english": "tidy up; clear away",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "租",
+            "pinyin": "zū",
+            "pos": [
+              "verb"
+            ],
+            "english": "rent",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "嗯",
+            "pinyin": "ǹg",
+            "pos": [
+              "interjection"
+            ],
+            "english": "mhm; yes",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "亮",
+            "pinyin": "liàng",
+            "pos": [
+              "adjective",
+              "verb"
+            ],
+            "english": "bright; shine",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "就是",
+            "pinyin": "jiùshì",
+            "pos": [
+              "particle"
+            ],
+            "english": "usually used with “了” at the end of a sentence to give force to the statement",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在小区里，白家月和李文继续查看周围环境。",
+        "grammar": {
+          "name": "……，不过……",
+          "type": "Adversative Complex Sentence",
+          "pattern": "……，不过……",
+          "examples": [
+            "这个小区的环境真不错，不过我听说，附近有十几家公司，很多刚毕业的学生都租住在这里。",
+            "我们在动物园看见了很多动物，不过没看见大熊猫。",
+            "我刚来北京时还不太习惯这里的天气，不过很快就适应了。"
+          ]
+        },
+        "words": [
+          {
+            "word": "种",
+            "pinyin": "zhòng",
+            "pos": [
+              "verb"
+            ],
+            "english": "plant",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "周围",
+            "pinyin": "zhōuwéi",
+            "pos": [
+              "noun"
+            ],
+            "english": "surroundings",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "不过",
+            "pinyin": "búguò",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "but; however",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "毕业",
+            "pinyin": "bìyè",
+            "pos": [
+              "verb"
+            ],
+            "english": "graduate",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "恐怕",
+            "pinyin": "kǒngpà",
+            "pos": [
+              "adverb"
+            ],
+            "english": "perhaps",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "热闹",
+            "pinyin": "rènao",
+            "pos": [
+              "verb",
+              "adjective",
+              "noun"
+            ],
+            "english": "have a jolly time; bustling with noise and excitement; excitement",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "入住",
+            "pinyin": "rùzhù",
+            "pos": [
+              "verb"
+            ],
+            "english": "move into (a new house); check into (a hotel)",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": "搬进新家后，白家月很开心，写了一篇日记。",
+        "grammar": {
+          "name": "并",
+          "type": "Conjunction/Adverb",
+          "pattern": "并",
+          "examples": [
+            "房东又向我介绍了一下房子里的东西，并告诉我这些东西怎么用。",
+            "她考上了北京大学并申请到了奖学金。",
+            "我并没有答应你就租这个房子，我还要再想想。"
+          ]
+        },
+        "words": [
+          {
+            "word": "日记",
+            "pinyin": "rìjì",
+            "pos": [
+              "noun"
+            ],
+            "english": "diary",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "顺利",
+            "pinyin": "shùnlì",
+            "pos": [
+              "adjective"
+            ],
+            "english": "successful; smooth",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "并",
+            "pinyin": "bìng",
+            "pos": [
+              "conjunction",
+              "adverb"
+            ],
+            "english": "and; what's more; actually; definitely",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "客厅",
+            "pinyin": "kètīng",
+            "pos": [
+              "noun"
+            ],
+            "english": "living room",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "台",
+            "pinyin": "tái",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "for certain machinery, apparatus, etc.",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "厨房",
+            "pinyin": "chúfáng",
+            "pos": [
+              "noun"
+            ],
+            "english": "kitchen",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "平常",
+            "pinyin": "píngcháng",
+            "pos": [
+              "noun",
+              "adjective"
+            ],
+            "english": "usual days; usual; ordinary",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "基本上",
+            "pinyin": "jīběnshàng",
+            "pos": [
+              "adverb"
+            ],
+            "english": "in general; basically",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "整个",
+            "pinyin": "zhěnggè",
+            "pos": [
+              "adjective"
+            ],
+            "english": "whole",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "毛巾",
+            "pinyin": "máojīn",
+            "pos": [
+              "noun"
+            ],
+            "english": "towel",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "由于",
+          "type": "Conjunction/Preposition",
+          "pattern": "由于",
+          "examples": [
+            "在中国，由于很多刚工作的年轻人工资还不太高，所以他们一开始也不买房，都选择租房。",
+            "由于一直下大雨，所以我们决定不爬山了。",
+            "由于大家的努力，这次运动会我们班获得了第一名。"
+          ]
+        },
+        "words": [
+          {
+            "word": "建议",
+            "pinyin": "jiànyì",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "suggestion; suggest",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "查看",
+            "pinyin": "chákàn",
+            "pos": [
+              "verb"
+            ],
+            "english": "check",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "信息",
+            "pinyin": "xìnxī",
+            "pos": [
+              "noun"
+            ],
+            "english": "information; message",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "查找",
+            "pinyin": "cházhǎo",
+            "pos": [
+              "verb"
+            ],
+            "english": "look for",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "接着",
+            "pinyin": "jiēzhe",
+            "pos": [
+              "adverb",
+              "verb"
+            ],
+            "english": "after that; go on (with)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "同时",
+            "pinyin": "tóngshí",
+            "pos": [
+              "conjunction",
+              "noun"
+            ],
+            "english": "in addition; same time",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "位置",
+            "pinyin": "wèizhì",
+            "pos": [
+              "noun"
+            ],
+            "english": "location",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "价格",
+            "pinyin": "jiàgé",
+            "pos": [
+              "noun"
+            ],
+            "english": "price",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "理想",
+            "pinyin": "lǐxiǎng",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "ideal",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "由于",
+            "pinyin": "yóuyú",
+            "pos": [
+              "conjunction",
+              "preposition"
+            ],
+            "english": "because; because of",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "工资",
+            "pinyin": "gōngzī",
+            "pos": [
+              "noun"
+            ],
+            "english": "wage; salary; pay",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "感",
+            "pinyin": "gǎn",
+            "pos": [
+              "suffix"
+            ],
+            "english": "sense",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 3,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "一天，陈天中从学校出来迷路了，就向一位同学问路。",
+        "grammar": {
+          "name": "转折复句",
+          "type": "Adversative Complex Sentence",
+          "pattern": "……×是×，就是/不过……",
+          "examples": [
+            "北京大是大，不过这边的路基本上都是正南正北、正东正西的，很好找。",
+            "这个房子便宜是便宜，就是离我的公司太远了。",
+            "我们想是想了，就是没想出更好的办法。"
+          ]
+        },
+        "words": [
+          {
+            "word": "十字路口",
+            "pinyin": "shízì lùkǒu",
+            "pos": [],
+            "english": "crossroads",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "直接",
+            "pinyin": "zhíjiē",
+            "pos": [
+              "adjective"
+            ],
+            "english": "direct",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "转",
+            "pinyin": "zhuǎn",
+            "pos": [
+              "verb"
+            ],
+            "english": "turn; change",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "正好",
+            "pinyin": "zhènghǎo",
+            "pos": [
+              "adverb",
+              "adjective"
+            ],
+            "english": "coincidentally; just in time; just right/enough",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "熟悉",
+            "pinyin": "shúxi",
+            "pos": [
+              "verb"
+            ],
+            "english": "be familiar with; know well",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "正",
+            "pinyin": "zhèng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "straight",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "目的地",
+            "pinyin": "mùdìdì",
+            "pos": [
+              "noun"
+            ],
+            "english": "destination",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "中午下课后，白家月和陈天中在学校食堂相遇，两人边吃饭边聊天儿。",
+        "grammar": {
+          "name": "递进复句",
+          "type": "Progressive Complex Sentence",
+          "pattern": "不仅/不光……，还/而且……",
+          "examples": [
+            "现在我不仅会扫码结账，还会用手机在网上购物了。",
+            "王老师不光教我们说中文，而且带我们了解中国文化。",
+            "现在很多书店不仅卖书，还卖咖啡和奶茶。"
+          ]
+        },
+        "words": [
+          {
+            "word": "下载",
+            "pinyin": "xiàzài",
+            "pos": [
+              "verb"
+            ],
+            "english": "download",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "进行",
+            "pinyin": "jìnxíng",
+            "pos": [
+              "verb"
+            ],
+            "english": "carry out; conduct",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "支付",
+            "pinyin": "zhīfù",
+            "pos": [
+              "verb"
+            ],
+            "english": "pay",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "软件",
+            "pinyin": "ruǎnjiàn",
+            "pos": [
+              "noun"
+            ],
+            "english": "software",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "不仅",
+            "pinyin": "bùjǐn",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "not only...(but also...)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "扫码",
+            "pinyin": "sǎomǎ",
+            "pos": [
+              "verb"
+            ],
+            "english": "scan the QR code",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "结账",
+            "pinyin": "jiézhàng",
+            "pos": [
+              "verb"
+            ],
+            "english": "settle one's bill",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "购物",
+            "pinyin": "gòuwù",
+            "pos": [
+              "verb"
+            ],
+            "english": "do/go shopping",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "订",
+            "pinyin": "dìng",
+            "pos": [
+              "verb"
+            ],
+            "english": "order; book",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "快递",
+            "pinyin": "kuàidì",
+            "pos": [
+              "noun"
+            ],
+            "english": "express",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "甚至",
+          "type": "Conjunction",
+          "pattern": "甚至",
+          "examples": [
+            "在中国网购，不仅选择多、价格不高，而且送货很快，很多留学生甚至改变了自己的购物习惯。",
+            "高铁速度（sùdù, speed）真快，甚至还没看清楚，它就已经开过去了。",
+            "这个小区真不错，有小花园、球场，甚至还有一个超市。"
+          ]
+        },
+        "words": [
+          {
+            "word": "现金",
+            "pinyin": "xiànjīn",
+            "pos": [
+              "noun"
+            ],
+            "english": "cash",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "网购",
+            "pinyin": "wǎnggòu",
+            "pos": [
+              "verb"
+            ],
+            "english": "shop online",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "寄",
+            "pinyin": "jì",
+            "pos": [
+              "verb"
+            ],
+            "english": "send",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "等",
+            "pinyin": "děng",
+            "pos": [
+              "particle"
+            ],
+            "english": "etc.",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "货",
+            "pinyin": "huò",
+            "pos": [
+              "noun"
+            ],
+            "english": "goods",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "甚至",
+            "pinyin": "shènzhì",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "even",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "改变",
+            "pinyin": "gǎibiàn",
+            "pos": [
+              "verb"
+            ],
+            "english": "change",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "手指",
+            "pinyin": "shǒuzhǐ",
+            "pos": [
+              "noun"
+            ],
+            "english": "finger",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "乱",
+            "pinyin": "luàn",
+            "pos": [
+              "adverb",
+              "adjective"
+            ],
+            "english": "indiscriminately; messy",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "管",
+            "pinyin": "guǎn",
+            "pos": [
+              "verb"
+            ],
+            "english": "control",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "承接复句",
+          "type": "Successive Complex Sentence",
+          "pattern": "……，于是……",
+          "examples": [
+            "在提供这些信息时，我们也会担心：我的个人信息能否得到保护？于是，有人在网上说出了自己的担心。",
+            "她从小就想当医生，于是上大学时就选择了学医。",
+            "最近总感冒，于是他决定病好后就开始锻炼身体。"
+          ]
+        },
+        "words": [
+          {
+            "word": "提供",
+            "pinyin": "tígōng",
+            "pos": [
+              "verb"
+            ],
+            "english": "provide",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "身份证",
+            "pinyin": "shēnfènzhèng",
+            "pos": [
+              "noun"
+            ],
+            "english": "ID card",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "个人",
+            "pinyin": "gèrén",
+            "pos": [
+              "noun"
+            ],
+            "english": "individual (person)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "能否",
+            "pinyin": "néngfǒu",
+            "pos": [
+              "verb"
+            ],
+            "english": "whether",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "保护",
+            "pinyin": "bǎohù",
+            "pos": [
+              "verb"
+            ],
+            "english": "protect",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "于是",
+            "pinyin": "yúshì",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "so",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "密码",
+            "pinyin": "mìmǎ",
+            "pos": [
+              "noun"
+            ],
+            "english": "password",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "随便",
+            "pinyin": "suíbiàn",
+            "pos": [
+              "adjective",
+              "verb",
+              "conjunction"
+            ],
+            "english": "careless; do as one pleases; no matter",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "技术",
+            "pinyin": "jìshù",
+            "pos": [
+              "noun"
+            ],
+            "english": "technology",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "法律",
+            "pinyin": "fǎlǜ",
+            "pos": [
+              "noun"
+            ],
+            "english": "law",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "手段",
+            "pinyin": "shǒuduàn",
+            "pos": [
+              "noun"
+            ],
+            "english": "means",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "保证",
+            "pinyin": "bǎozhèng",
+            "pos": [
+              "verb",
+              "noun"
+            ],
+            "english": "ensure; assurance",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "网络",
+            "pinyin": "wǎngluò",
+            "pos": [
+              "noun"
+            ],
+            "english": "network",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 4,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "在地铁站，陈天中准备买票进站。",
+        "grammar": {
+          "name": "可能补语",
+          "type": "Complement of Potentiality",
+          "pattern": "动词+得/不+了",
+          "examples": [
+            "手机没有信号，上不了网，买不了地铁票了。",
+            "她刚才给我发信息，说她今天来不了了。",
+            "明天的足球比赛，你们班男生参加得了吗？"
+          ]
+        },
+        "words": [
+          {
+            "word": "啊",
+            "pinyin": "ā",
+            "pos": [
+              "interjection"
+            ],
+            "english": "ah; oh",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "停",
+            "pinyin": "tíng",
+            "pos": [
+              "verb"
+            ],
+            "english": "stop; park (a car)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "交",
+            "pinyin": "jiāo",
+            "pos": [
+              "verb"
+            ],
+            "english": "hand over",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "费",
+            "pinyin": "fèi",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "charges; fee; cost; expend",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "信号",
+            "pinyin": "xìnhào",
+            "pos": [
+              "noun"
+            ],
+            "english": "signal",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "感谢",
+            "pinyin": "gǎnxiè",
+            "pos": [
+              "verb"
+            ],
+            "english": "thank",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "联系",
+            "pinyin": "liánxì",
+            "pos": [
+              "verb"
+            ],
+            "english": "contact",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "方式",
+            "pinyin": "fāngshì",
+            "pos": [
+              "noun"
+            ],
+            "english": "way",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "客气",
+            "pinyin": "kèqi",
+            "pos": [
+              "verb",
+              "adjective"
+            ],
+            "english": "be polite/courteous; polite; courteous",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在楼下，白家月遇到了住在同一层的邻居。",
+        "grammar": {
+          "name": "再说",
+          "type": "Conjunction",
+          "pattern": "……，再说……",
+          "examples": [
+            "我提着这些东西就算锻炼身体了，再说邻居之间就是要互相帮助啊。",
+            "今天太晚了，别去超市了，再说外面还在下雨呢。",
+            "你就跟我们一起参加活动吧。你今天正好有时间，再说人多也更热闹。"
+          ]
+        },
+        "words": [
+          {
+            "word": "剩",
+            "pinyin": "shèng",
+            "pos": [
+              "verb"
+            ],
+            "english": "be left over",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "提",
+            "pinyin": "tí",
+            "pos": [
+              "verb"
+            ],
+            "english": "carry (in one's hand with the arm hanging down)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "袋子",
+            "pinyin": "dàizi",
+            "pos": [
+              "noun"
+            ],
+            "english": "bag",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "重",
+            "pinyin": "zhòng",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "heavy; weight",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "算",
+            "pinyin": "suàn",
+            "pos": [
+              "verb"
+            ],
+            "english": "count/regard as",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "再说",
+            "pinyin": "zàishuō",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "what's more",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "之间",
+            "pinyin": "zhījiān",
+            "pos": [
+              "noun"
+            ],
+            "english": "between",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "互相",
+            "pinyin": "hùxiāng",
+            "pos": [
+              "adverb"
+            ],
+            "english": "mutually",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "辛苦",
+            "pinyin": "xīnkǔ",
+            "pos": [
+              "verb",
+              "adjective"
+            ],
+            "english": "go to great trouble; hard",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "既……，又/也……",
+          "type": "Coordinate Complex Sentence",
+          "pattern": "既……，又/也……",
+          "examples": [
+            "她觉得这样既方便，又能锻炼身体，还能保护环境。",
+            "这家饭馆的菜既好吃，又便宜。",
+            "我很喜欢这门课程，既能提高中文水平，也能学到历史知识。"
+          ]
+        },
+        "words": [
+          {
+            "word": "出行",
+            "pinyin": "chūxíng",
+            "pos": [
+              "verb"
+            ],
+            "english": "commute; set out on a journey",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "距离",
+            "pinyin": "jùlí",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "distance; be away from",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "往往",
+            "pinyin": "wǎngwǎng",
+            "pos": [
+              "adverb"
+            ],
+            "english": "often",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "既",
+            "pinyin": "jì",
+            "pos": [
+              "adverb"
+            ],
+            "english": "as well as",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "电动车",
+            "pinyin": "diàndòngchē",
+            "pos": [
+              "noun"
+            ],
+            "english": "e-bike",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "速度",
+            "pinyin": "sùdù",
+            "pos": [
+              "noun"
+            ],
+            "english": "speed",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "充电",
+            "pinyin": "chōngdiàn",
+            "pos": [
+              "verb"
+            ],
+            "english": "charge (a battery)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "流行",
+            "pinyin": "liúxíng",
+            "pos": [
+              "verb"
+            ],
+            "english": "be popular",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "省",
+            "pinyin": "shěng",
+            "pos": [
+              "verb"
+            ],
+            "english": "save",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "力气",
+            "pinyin": "lìqi",
+            "pos": [
+              "noun"
+            ],
+            "english": "physical strength",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "来得及/来不及",
+          "type": "Set Phrases",
+          "pattern": "来得及 / 来不及",
+          "examples": [
+            "没来得及吃早饭的人在这里就能买到热包子和牛奶等。",
+            "你现在才告诉我，我来不及通知大家了。",
+            "中午12点的飞机，咱们9点出发来得及吗？"
+          ]
+        },
+        "words": [
+          {
+            "word": "乘客",
+            "pinyin": "chéngkè",
+            "pos": [
+              "noun"
+            ],
+            "english": "passenger",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "购买",
+            "pinyin": "gòumǎi",
+            "pos": [
+              "verb"
+            ],
+            "english": "buy",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "食物",
+            "pinyin": "shíwù",
+            "pos": [
+              "noun"
+            ],
+            "english": "food",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "免费",
+            "pinyin": "miǎnfèi",
+            "pos": [
+              "verb"
+            ],
+            "english": "be free of charge",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "早餐",
+            "pinyin": "zǎocān",
+            "pos": [
+              "noun"
+            ],
+            "english": "breakfast",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "来得及",
+            "pinyin": "láidejí",
+            "pos": [
+              "verb"
+            ],
+            "english": "have enough time to do sth",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "鲜花",
+            "pinyin": "xiānhuā",
+            "pos": [
+              "noun"
+            ],
+            "english": "fresh flower",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "顺便",
+            "pinyin": "shùnbiàn",
+            "pos": [
+              "adverb"
+            ],
+            "english": "in passing; at one's own convenience",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "心情",
+            "pinyin": "xīnqíng",
+            "pos": [
+              "noun"
+            ],
+            "english": "mood",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "更加",
+            "pinyin": "gèngjiā",
+            "pos": [
+              "adverb"
+            ],
+            "english": "more",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "愉快",
+            "pinyin": "yúkuài",
+            "pos": [
+              "adjective"
+            ],
+            "english": "joyful",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 5,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "在刘明和王一雪家，夫妻两人请白家月和李文吃饭。",
+        "grammar": {
+          "name": "至少",
+          "type": "范围副词 Adverb of Scope",
+          "pattern": null,
+          "examples": [
+            "家月，你来中国至少两个月了，习惯吃中餐了吗？",
+            "每年至少有两百名留学生来我校学习中文专业。",
+            "我们虽然没有见过面，但至少在网上聊过很多次，也算比较熟悉了。"
+          ]
+        },
+        "words": [
+          {
+            "word": "至少",
+            "pinyin": "zhìshǎo",
+            "pos": [
+              "adverb"
+            ],
+            "english": "at (the) least",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "中餐",
+            "pinyin": "zhōngcān",
+            "pos": [
+              "noun"
+            ],
+            "english": "Chinese meal",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "专门",
+            "pinyin": "zhuānmén",
+            "pos": [
+              "adverb",
+              "adjective"
+            ],
+            "english": "on purpose; special; specialized",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "煮",
+            "pinyin": "zhǔ",
+            "pos": [
+              "verb"
+            ],
+            "english": "boil",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "油",
+            "pinyin": "yóu",
+            "pos": [
+              "noun"
+            ],
+            "english": "oil",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "道",
+            "pinyin": "dào",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "for courses in a meal, stages in a procedure, etc.",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "熟",
+            "pinyin": "shú/shóu",
+            "pos": [
+              "adjective"
+            ],
+            "english": "cooked; familiar",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "倒",
+            "pinyin": "dào",
+            "pos": [
+              "verb"
+            ],
+            "english": "pour",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "辣椒",
+            "pinyin": "làjiāo",
+            "pos": [
+              "noun"
+            ],
+            "english": "chili pepper",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "辣",
+            "pinyin": "là",
+            "pos": [
+              "adjective"
+            ],
+            "english": "spicy",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "水煮鱼",
+            "pinyin": "Shuǐzhǔyú",
+            "pos": [],
+            "english": "Sichuan Boiled Fish in Chili Oil",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在刘明和王一雪家，夫妻两人和白家月、李文边吃边聊。",
+        "grammar": {
+          "name": "够",
+          "type": "副词/动词 Adverb/Verb",
+          "pattern": null,
+          "examples": [
+            "你的中文水平够高的，这都听懂了！",
+            "明天请家月和李文来家里吃饭，四个菜够不够？",
+            "我尝了一下，还不够甜，再加一点儿糖吧。"
+          ]
+        },
+        "words": [
+          {
+            "word": "敢",
+            "pinyin": "gǎn",
+            "pos": [
+              "verb"
+            ],
+            "english": "dare",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "肚子",
+            "pinyin": "dùzi",
+            "pos": [
+              "noun"
+            ],
+            "english": "abdomen; belly",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "相同",
+            "pinyin": "xiāngtóng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "same",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "顺序",
+            "pinyin": "shùnxù",
+            "pos": [
+              "noun"
+            ],
+            "english": "order",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "够",
+            "pinyin": "gòu",
+            "pos": [
+              "adverb",
+              "verb"
+            ],
+            "english": "really; be enough",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "不够",
+            "pinyin": "búgòu",
+            "pos": [
+              "adverb",
+              "verb"
+            ],
+            "english": "not enough; be insufficient",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "达到",
+            "pinyin": "dádào",
+            "pos": [
+              "verb"
+            ],
+            "english": "reach; achieve",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": "在餐厅里，白家月、陈天中、李文和安妮聚餐。",
+        "grammar": {
+          "name": "各×各的",
+          "type": "固定格式 Fixed Pattern",
+          "pattern": null,
+          "examples": [
+            "大家觉得还是各付各的更合适。",
+            "到了办公室，大家就开始各忙各的了。",
+            "在图书馆里，大家都很安静，各看各的书。"
+          ]
+        },
+        "words": [
+          {
+            "word": "聚",
+            "pinyin": "jù",
+            "pos": [
+              "verb"
+            ],
+            "english": "get together",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "午餐",
+            "pinyin": "wǔcān",
+            "pos": [
+              "noun"
+            ],
+            "english": "lunch",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "咸",
+            "pinyin": "xián",
+            "pos": [
+              "adjective"
+            ],
+            "english": "salty",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "凉",
+            "pinyin": "liáng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "cold; cool",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "酸",
+            "pinyin": "suān",
+            "pos": [
+              "adjective"
+            ],
+            "english": "sour; tingling",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "汤",
+            "pinyin": "tāng",
+            "pos": [
+              "noun"
+            ],
+            "english": "broth; soup",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "各",
+            "pinyin": "gè",
+            "pos": [
+              "adverb",
+              "pronoun"
+            ],
+            "english": "each",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "付",
+            "pinyin": "fù",
+            "pos": [
+              "verb"
+            ],
+            "english": "pay",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "聚餐",
+            "pinyin": "jùcān",
+            "pos": [
+              "verb"
+            ],
+            "english": "dine together",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "辣子鸡",
+            "pinyin": "Làzijī",
+            "pos": [],
+            "english": "Spicy Chicken",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "松鼠鳜鱼",
+            "pinyin": "Sōngshǔ Guìyú",
+            "pos": [],
+            "english": "Squirrel-shaped Mandarin Fish",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "红烧羊肉",
+            "pinyin": "Hóngshāo Yángròu",
+            "pos": [],
+            "english": "Braised Lamb in Brown Sauce",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "贵州",
+            "pinyin": "Guìzhōu",
+            "pos": [],
+            "english": "Guizhou (Province)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "酸汤米线",
+            "pinyin": "Suāntāng Mǐxiàn",
+            "pos": [],
+            "english": "Rice Noodles in Sour Broth",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "等",
+          "type": "介词 Preposition",
+          "pattern": null,
+          "examples": [
+            "如果聚餐时有老人，年轻人要等老人坐下后再坐。",
+            "等我写完作业，再跟你出去玩。",
+            "等我们到火车站的时候，火车已经开走了。"
+          ]
+        },
+        "words": [
+          {
+            "word": "随意",
+            "pinyin": "suíyì",
+            "pos": [
+              "adjective"
+            ],
+            "english": "as one pleases",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "正式",
+            "pinyin": "zhèngshì",
+            "pos": [
+              "adjective"
+            ],
+            "english": "formal",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "普通",
+            "pinyin": "pǔtōng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "ordinary",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "重视",
+            "pinyin": "zhòngshì",
+            "pos": [
+              "verb"
+            ],
+            "english": "attach importance to",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "座位",
+            "pinyin": "zuòwèi",
+            "pos": [
+              "noun"
+            ],
+            "english": "seat",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "安排",
+            "pinyin": "ānpái",
+            "pos": [
+              "verb"
+            ],
+            "english": "arrange",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "按照",
+            "pinyin": "ànzhào",
+            "pos": [
+              "preposition"
+            ],
+            "english": "according to",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "年龄",
+            "pinyin": "niánlíng",
+            "pos": [
+              "noun"
+            ],
+            "english": "age",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "面对",
+            "pinyin": "miànduì",
+            "pos": [
+              "verb"
+            ],
+            "english": "face",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "主人",
+            "pinyin": "zhǔrén",
+            "pos": [
+              "noun"
+            ],
+            "english": "host",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "等",
+            "pinyin": "děng",
+            "pos": [
+              "preposition"
+            ],
+            "english": "till",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "尊重",
+            "pinyin": "zūnzhòng",
+            "pos": [
+              "verb"
+            ],
+            "english": "respect",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 6,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "在家里，白家月躺在床上给李文打电话。At home, Bai Jiayue was lying in bed, on the phone with Li Wen.",
+        "grammar": {
+          "name": "厉害",
+          "type": "Adjective",
+          "pattern": "动词+得+(副词)+厉害 / 形容词+得+厉害",
+          "examples": [
+            "我还发烧，一直咳嗽，咳得很厉害。",
+            "我昨天跑步跑多了，今天腿疼得厉害。",
+            "这道菜辣得厉害，我吃了一口就不敢再吃了。"
+          ]
+        },
+        "words": [
+          {
+            "word": "咳嗽",
+            "pinyin": "késou",
+            "pos": [
+              "verb"
+            ],
+            "english": "cough",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "咳",
+            "pinyin": "ké",
+            "pos": [
+              "verb"
+            ],
+            "english": "cough",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "厉害",
+            "pinyin": "lìhai",
+            "pos": [
+              "adjective"
+            ],
+            "english": "severe",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "严重",
+            "pinyin": "yánzhòng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "serious",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "赶快",
+            "pinyin": "gǎnkuài",
+            "pos": [
+              "adverb"
+            ],
+            "english": "without delay; immediately",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "陪",
+            "pinyin": "péi",
+            "pos": [
+              "verb"
+            ],
+            "english": "accompany",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "翻译",
+            "pinyin": "fānyì",
+            "pos": [
+              "verb",
+              "noun"
+            ],
+            "english": "interpret; translate; interpreter; translator",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在医院大厅，李文帮白家月办理看病手续。In the hospital lobby, Li Wen was helping Bai Jiayue register to see a doctor.",
+        "grammar": {
+          "name": "(没)有什么(好)×的",
+          "type": "Fixed Pattern",
+          "pattern": "(没)有什么(好)×的",
+          "examples": [
+            "你跟我有什么好客气的。",
+            "这种事在网上有很多，没有什么奇怪的。",
+            "我觉得这家商场里的东西都很一般，没有什么好买的。"
+          ]
+        },
+        "words": [
+          {
+            "word": "护士",
+            "pinyin": "hùshi",
+            "pos": [
+              "noun"
+            ],
+            "english": "nurse",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "表",
+            "pinyin": "biǎo",
+            "pos": [
+              "noun"
+            ],
+            "english": "form; table",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "性别",
+            "pinyin": "xìngbié",
+            "pos": [
+              "noun"
+            ],
+            "english": "sex; gender",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "国籍",
+            "pinyin": "guójí",
+            "pos": [
+              "noun"
+            ],
+            "english": "nationality",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "家庭",
+            "pinyin": "jiātíng",
+            "pos": [
+              "noun"
+            ],
+            "english": "family",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "地址",
+            "pinyin": "dìzhǐ",
+            "pos": [
+              "noun"
+            ],
+            "english": "address",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "挂号",
+            "pinyin": "guàhào",
+            "pos": [
+              "verb"
+            ],
+            "english": "register (especially at a hospital)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "排队",
+            "pinyin": "páiduì",
+            "pos": [
+              "verb"
+            ],
+            "english": "line up",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "大厅",
+            "pinyin": "dàtīng",
+            "pos": [
+              "noun"
+            ],
+            "english": "(main) hall",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "偶尔",
+          "type": "Adverb of Frequency",
+          "pattern": null,
+          "examples": [
+            "她告诉医生，自己平时身体不错，偶尔才会生一次病。",
+            "他经常在家看电影，偶尔才去电影院看。",
+            "我一般都在学校食堂吃饭，偶尔会跟朋友一起出去吃。"
+          ]
+        },
+        "words": [
+          {
+            "word": "偶尔",
+            "pinyin": "ǒu'ěr",
+            "pos": [
+              "adverb",
+              "adjective"
+            ],
+            "english": "occasionally; occasional",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "身",
+            "pinyin": "shēn",
+            "pos": [
+              "noun",
+              "measure-word"
+            ],
+            "english": "body; (of clothes) suit",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "结果",
+            "pinyin": "jiéguǒ",
+            "pos": [
+              "noun",
+              "conjunction"
+            ],
+            "english": "result; as a result",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "性",
+            "pinyin": "xìng",
+            "pos": [
+              "suffix"
+            ],
+            "english": "used to designate a specified quality, property, scope, etc.",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "体温",
+            "pinyin": "tǐwēn",
+            "pos": [
+              "noun"
+            ],
+            "english": "(body) temperature",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "降",
+            "pinyin": "jiàng",
+            "pos": [
+              "verb"
+            ],
+            "english": "fall; drop",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "光",
+            "pinyin": "guāng",
+            "pos": [
+              "adverb"
+            ],
+            "english": "only; merely",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "打针",
+            "pinyin": "dǎzhēn",
+            "pos": [
+              "verb"
+            ],
+            "english": "give/get an injection",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "有效",
+            "pinyin": "yǒuxiào",
+            "pos": [
+              "verb"
+            ],
+            "english": "be effective",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "按时",
+            "pinyin": "ànshí",
+            "pos": [
+              "adverb"
+            ],
+            "english": "on time",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "汗",
+            "pinyin": "hàn",
+            "pos": [
+              "noun"
+            ],
+            "english": "sweat",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "醒",
+            "pinyin": "xǐng",
+            "pos": [
+              "verb"
+            ],
+            "english": "wake up",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "感觉",
+            "pinyin": "gǎnjué",
+            "pos": [
+              "verb",
+              "noun"
+            ],
+            "english": "feel; feeling",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "低",
+            "pinyin": "dī",
+            "pos": [
+              "adjective"
+            ],
+            "english": "low; below average",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "难受",
+            "pinyin": "nánshòu",
+            "pos": [
+              "adjective"
+            ],
+            "english": "uncomfortable",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "……，好……",
+          "type": "Purpose Complex Sentence",
+          "pattern": "……，好……",
+          "examples": [
+            "医生有时还会做一些检查，好给出合适的治疗方法。",
+            "你们先了解一下情况，好做出决定。",
+            "我把电话号码告诉你，以后有什么事好联系我。"
+          ]
+        },
+        "words": [
+          {
+            "word": "通",
+            "pinyin": "tōng",
+            "pos": [
+              "verb"
+            ],
+            "english": "know; understand",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "过程",
+            "pinyin": "guòchéng",
+            "pos": [
+              "noun"
+            ],
+            "english": "process",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "部",
+            "pinyin": "bù",
+            "pos": [
+              "noun"
+            ],
+            "english": "department or division",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "收费",
+            "pinyin": "shōufèi",
+            "pos": [
+              "verb"
+            ],
+            "english": "charge",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "情况",
+            "pinyin": "qíngkuàng",
+            "pos": [
+              "noun"
+            ],
+            "english": "condition; situation",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "好",
+            "pinyin": "hǎo",
+            "pos": [
+              "verb"
+            ],
+            "english": "so as to",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "治疗",
+            "pinyin": "zhìliáo",
+            "pos": [
+              "verb"
+            ],
+            "english": "treat; cure",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "步",
+            "pinyin": "bù",
+            "pos": [
+              "noun"
+            ],
+            "english": "step",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 7,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "在王一雪办公室，同事向她汇报工作。",
+        "grammar": {
+          "name": "在……方面",
+          "type": "Fixed Pattern",
+          "pattern": "在……方面",
+          "examples": [
+            "在内容方面，您觉得有需要改的吗？",
+            "在时间安排方面，你可以再想一想。",
+            "他才来中国两个月，在生活方面，还不太习惯。"
+          ]
+        },
+        "words": [
+          {
+            "word": "打扰",
+            "pinyin": "dǎrǎo",
+            "pos": [
+              "verb"
+            ],
+            "english": "bother; disturb",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "市场",
+            "pinyin": "shìchǎng",
+            "pos": [
+              "noun"
+            ],
+            "english": "market",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "调查",
+            "pinyin": "diàochá",
+            "pos": [
+              "verb"
+            ],
+            "english": "survey; inquire into",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "计划",
+            "pinyin": "jìhuà",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "plan",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "内容",
+            "pinyin": "nèiróng",
+            "pos": [
+              "noun"
+            ],
+            "english": "content",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "改",
+            "pinyin": "gǎi",
+            "pos": [
+              "verb"
+            ],
+            "english": "change; alter; correct",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "细心",
+            "pinyin": "xìxīn",
+            "pos": [
+              "adjective"
+            ],
+            "english": "careful; attentive",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "客户",
+            "pinyin": "kèhù",
+            "pos": [
+              "noun"
+            ],
+            "english": "customer",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "真正",
+            "pinyin": "zhēnzhèng",
+            "pos": [
+              "adjective",
+              "adverb"
+            ],
+            "english": "real; really",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "想法",
+            "pinyin": "xiǎngfǎ",
+            "pos": [
+              "noun"
+            ],
+            "english": "opinion; idea",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "任务",
+            "pinyin": "rènwù",
+            "pos": [
+              "noun"
+            ],
+            "english": "task",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "及时",
+            "pinyin": "jíshí",
+            "pos": [
+              "adverb",
+              "adjective"
+            ],
+            "english": "promptly; in time; timely",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在公司，同事向杨同乐征求建议。",
+        "grammar": {
+          "name": "既然……，就……",
+          "type": "Causal Complex Sentence",
+          "pattern": "既然……，就……",
+          "examples": [
+            "既然出差时间不长，就要安排好时间，多获得有用的信息。",
+            "既然大家都同意，我们就这么做吧。",
+            "既然你们已经决定了，就不要再生改了。"
+          ]
+        },
+        "words": [
+          {
+            "word": "出差",
+            "pinyin": "chūchāi",
+            "pos": [
+              "verb"
+            ],
+            "english": "go on a business trip",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "经验",
+            "pinyin": "jīngyàn",
+            "pos": [
+              "noun"
+            ],
+            "english": "experience",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "采访",
+            "pinyin": "cǎifǎng",
+            "pos": [
+              "verb"
+            ],
+            "english": "interview",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "产品",
+            "pinyin": "chǎnpǐn",
+            "pos": [
+              "noun"
+            ],
+            "english": "product",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "看法",
+            "pinyin": "kànfǎ",
+            "pos": [
+              "noun"
+            ],
+            "english": "opinion",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "提前",
+            "pinyin": "tíqián",
+            "pos": [
+              "verb"
+            ],
+            "english": "do sth in advance",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "便于",
+            "pinyin": "biànyú",
+            "pos": [
+              "verb"
+            ],
+            "english": "be convenient for",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "既然",
+            "pinyin": "jìrán",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "now that; since",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "拿……来说",
+          "type": "Fixed Pattern",
+          "pattern": "拿……来说",
+          "examples": [
+            "拿和客户交流来说，虽然她能把产品的优缺点说得很清楚，但实际效果并不理想。",
+            "现在的生活很方便。拿购物来说，人们不出门就能买到想要的东西。",
+            "在中国，南北方的生活习惯不同。拿吃饭来说，一般南方人更爱吃米饭。"
+          ]
+        },
+        "words": [
+          {
+            "word": "谈",
+            "pinyin": "tán",
+            "pos": [
+              "verb"
+            ],
+            "english": "discuss; talk",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "笔",
+            "pinyin": "bǐ",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "for sums of money, financial accounts, etc.",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "生意",
+            "pinyin": "shēngyi",
+            "pos": [
+              "noun"
+            ],
+            "english": "business; trade",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "困难",
+            "pinyin": "kùnnan",
+            "pos": [
+              "noun",
+              "adjective"
+            ],
+            "english": "difficulty; difficult",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "优点",
+            "pinyin": "yōudiǎn",
+            "pos": [
+              "noun"
+            ],
+            "english": "advantage",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "缺点",
+            "pinyin": "quēdiǎn",
+            "pos": [
+              "noun"
+            ],
+            "english": "disadvantage; weakness",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "实际",
+            "pinyin": "shíjì",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "actual; reality",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "效果",
+            "pinyin": "xiàoguǒ",
+            "pos": [
+              "noun"
+            ],
+            "english": "result; effect",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "点",
+            "pinyin": "diǎn",
+            "pos": [
+              "noun"
+            ],
+            "english": "point",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "一下",
+            "pinyin": "yíxià",
+            "pos": [
+              "adverb"
+            ],
+            "english": "all at once",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "兼语句",
+          "type": "Pivotal Sentence",
+          "pattern": "主语+使+宾语+动词短语",
+          "examples": [
+            "如果总是换工作，可能会使自己的发展受到影响。",
+            "这个新方法使工作变得更加简单了。",
+            "参加这些交流活动使留学生更快适应了大学生活。"
+          ]
+        },
+        "words": [
+          {
+            "word": "份",
+            "pinyin": "fèn",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "used to indicate portions, copies, sets, etc.",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "积累",
+            "pinyin": "jīlěi",
+            "pos": [
+              "verb"
+            ],
+            "english": "accumulate",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "使",
+            "pinyin": "shǐ",
+            "pos": [
+              "verb"
+            ],
+            "english": "cause; make",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "进入",
+            "pinyin": "jìnrù",
+            "pos": [
+              "verb"
+            ],
+            "english": "enter",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "社会",
+            "pinyin": "shèhuì",
+            "pos": [
+              "noun"
+            ],
+            "english": "society",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "管理",
+            "pinyin": "guǎnlǐ",
+            "pos": [
+              "verb"
+            ],
+            "english": "manage",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "基础",
+            "pinyin": "jīchǔ",
+            "pos": [
+              "noun"
+            ],
+            "english": "foundation",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "能力",
+            "pinyin": "nénglì",
+            "pos": [
+              "noun"
+            ],
+            "english": "ability",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "今后",
+            "pinyin": "jīnhòu",
+            "pos": [
+              "noun"
+            ],
+            "english": "in future",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 8,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "周五晚上，安妮给白家月打电话。",
+        "grammar": {
+          "name": "不管……，都/也……",
+          "type": "Conditional Complex Sentence",
+          "pattern": "不管+条件/情况/变化，（主语）+都/也+结果",
+          "examples": [
+            "不管去哪儿，能放松的地方都行。",
+            "不管有什么想法，你都要说出来，让我们知道。",
+            "不管遇到多大困难，我们也要坚持，最后一定能完成任务。"
+          ]
+        },
+        "words": [
+          {
+            "word": "紧张",
+            "pinyin": "jǐnzhāng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "tense; nervous; in short supply",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "放松",
+            "pinyin": "fàngsōng",
+            "pos": [
+              "verb"
+            ],
+            "english": "relax",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "呀",
+            "pinyin": "yā",
+            "pos": [
+              "interjection"
+            ],
+            "english": "wow",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "不管",
+            "pinyin": "búguǎn",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "no matter",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "郊区",
+            "pinyin": "jiāoqū",
+            "pos": [
+              "noun"
+            ],
+            "english": "suburbs",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "游玩",
+            "pinyin": "yóuwán",
+            "pos": [
+              "verb"
+            ],
+            "english": "go sightseeing",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "主意",
+            "pinyin": "zhǔyi",
+            "pos": [
+              "noun"
+            ],
+            "english": "idea",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "外出",
+            "pinyin": "wàichū",
+            "pos": [
+              "verb"
+            ],
+            "english": "go out",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "戴",
+            "pinyin": "dài",
+            "pos": [
+              "verb"
+            ],
+            "english": "wear; put on",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "帽子",
+            "pinyin": "màuzi",
+            "pos": [
+              "noun"
+            ],
+            "english": "cap; hat",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "长城",
+            "pinyin": "Chángchéng",
+            "pos": [],
+            "english": "Great Wall",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "周末，李文、杨同乐等人去郊区游玩。",
+        "grammar": {
+          "name": "……，否则……",
+          "type": "Hypothetical Complex Sentence",
+          "pattern": "……，否则……",
+          "examples": [
+            "还是别给自己太大压力，否则，失去健康就不值得了。",
+            "今晚早点儿睡吧，否则明天早上起不来，又该迟到了。",
+            "吃不完的菜要放进冰箱，否则很容易坏。"
+          ]
+        },
+        "words": [
+          {
+            "word": "项目",
+            "pinyin": "xiàngmù",
+            "pos": [
+              "noun"
+            ],
+            "english": "project",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "加班",
+            "pinyin": "jiābān",
+            "pos": [
+              "verb"
+            ],
+            "english": "work overtime",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "熬夜",
+            "pinyin": "áoyè",
+            "pos": [
+              "verb"
+            ],
+            "english": "stay up late",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "否则",
+            "pinyin": "fǒuzé",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "otherwise",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "失去",
+            "pinyin": "shīqù",
+            "pos": [
+              "verb"
+            ],
+            "english": "lose",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "值得",
+            "pinyin": "zhídé",
+            "pos": [
+              "verb"
+            ],
+            "english": "be worth",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "暂停",
+            "pinyin": "zàntíng",
+            "pos": [
+              "verb"
+            ],
+            "english": "suspend",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "之后",
+            "pinyin": "zhīhòu",
+            "pos": [
+              "noun"
+            ],
+            "english": "after",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "风景",
+            "pinyin": "fēngjǐng",
+            "pos": [
+              "noun"
+            ],
+            "english": "scenery",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "跟……相比",
+          "type": "Comparative Sentence",
+          "pattern": "跟……相比",
+          "examples": [
+            "跟一直加班相比，休息好了再工作，效率更高。",
+            "跟读研究生相比，我更想直接工作。",
+            "跟用现金相比，手机支付更方便些。"
+          ]
+        },
+        "words": [
+          {
+            "word": "效率",
+            "pinyin": "xiàolǜ",
+            "pos": [
+              "noun"
+            ],
+            "english": "efficiency",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "下降",
+            "pinyin": "xiàngjiàng",
+            "pos": [
+              "verb"
+            ],
+            "english": "decline; fall",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "相比",
+            "pinyin": "xiāngbǐ",
+            "pos": [
+              "verb"
+            ],
+            "english": "compare",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "因此",
+            "pinyin": "yīncǐ",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "therefore",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "提醒",
+            "pinyin": "tíxǐng",
+            "pos": [
+              "verb"
+            ],
+            "english": "remind",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "与",
+            "pinyin": "yǔ",
+            "pos": [
+              "preposition",
+              "conjunction"
+            ],
+            "english": "with; and",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "大自然",
+            "pinyin": "dàzìrán",
+            "pos": [
+              "noun"
+            ],
+            "english": "nature",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "美丽",
+            "pinyin": "měilì",
+            "pos": [
+              "adjective"
+            ],
+            "english": "beautiful",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "景色",
+            "pinyin": "jǐngsè",
+            "pos": [
+              "noun"
+            ],
+            "english": "scenery",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "有A有B",
+          "type": "Set Phrase",
+          "pattern": "有A有B",
+          "examples": [
+            "郊区有山有水，还有很多农家乐。",
+            "超市里的苹果有大有小，有红有绿，看起来都非常好吃。",
+            "春天，公园里到处都是人，有男有女，有大人有孩子，特别热闹。"
+          ]
+        },
+        "words": [
+          {
+            "word": "首都",
+            "pinyin": "shǒudū",
+            "pos": [
+              "noun"
+            ],
+            "english": "capital (of a country)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "市区",
+            "pinyin": "shìqū",
+            "pos": [
+              "noun"
+            ],
+            "english": "urban district",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "眼前",
+            "pinyin": "yǎnqián",
+            "pos": [
+              "noun"
+            ],
+            "english": "before one's eyes",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "美景",
+            "pinyin": "měijǐng",
+            "pos": [
+              "noun"
+            ],
+            "english": "beautiful scenery",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "参观",
+            "pinyin": "cānguān",
+            "pos": [
+              "verb"
+            ],
+            "english": "visit",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "景点",
+            "pinyin": "jǐngdiǎn",
+            "pos": [
+              "noun"
+            ],
+            "english": "scenic site",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "交通",
+            "pinyin": "jiāotōng",
+            "pos": [
+              "noun"
+            ],
+            "english": "traffic",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "乘坐",
+            "pinyin": "chéngzuò",
+            "pos": [
+              "verb"
+            ],
+            "english": "take; ride",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "十分",
+            "pinyin": "shífēn",
+            "pos": [
+              "adverb"
+            ],
+            "english": "very",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "实际上",
+            "pinyin": "shíjìshàng",
+            "pos": [
+              "adverb"
+            ],
+            "english": "actually",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "故宫",
+            "pinyin": "Gùgōng",
+            "pos": [],
+            "english": "Palace Museum (in Beijing)",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 9,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "在餐馆里，李文给白家月过生日。At a restaurant, Li Wen was celebrating Bai Jiayue's birthday.",
+        "grammar": {
+          "name": "紧缩复句 “不……也……”",
+          "type": "Contracted Complex Sentence",
+          "pattern": "不……也……",
+          "examples": [
+            "我不说你也懂我在想什么。",
+            "他不复习也能考出好成绩。",
+            "我很清楚他为什么生气，不问我也可以知道。"
+          ]
+        },
+        "words": [
+          {
+            "word": "祝",
+            "pinyin": "zhù",
+            "pos": [
+              "verb"
+            ],
+            "english": "wish",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "巧克力",
+            "pinyin": "qiǎokèlì",
+            "pos": [
+              "noun"
+            ],
+            "english": "chocolate",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "感动",
+            "pinyin": "gǎndòng",
+            "pos": [
+              "adjective",
+              "verb"
+            ],
+            "english": "moved; move",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "浪漫",
+            "pinyin": "làngmàn",
+            "pos": [
+              "adjective"
+            ],
+            "english": "romantic",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "幽默",
+            "pinyin": "yōumò",
+            "pos": [
+              "adjective"
+            ],
+            "english": "humorous",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "耐心",
+            "pinyin": "nàixīn",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "patient; patience",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "吸引",
+            "pinyin": "xīyǐn",
+            "pos": [
+              "verb"
+            ],
+            "english": "attract",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "当时",
+            "pinyin": "dāngshí",
+            "pos": [
+              "noun"
+            ],
+            "english": "that time",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "错过",
+            "pinyin": "cuòguò",
+            "pos": [
+              "verb"
+            ],
+            "english": "miss",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "幸运",
+            "pinyin": "xìngyùn",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "fortunate; good fortune",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在家里，王一雪和刘明谈论王一飞和杨同乐的婚姻。At home, Wang Yixue and Liu Ming were talking about Wang Yifei and Yang Tongle's marriage.",
+        "grammar": {
+          "name": "转折复句 “尽管……，但是/可是……”",
+          "type": "Adversative Complex Sentence",
+          "pattern": "尽管……，但是/可是……",
+          "examples": [
+            "他们尽管性格不同，但是有很多共同爱好。",
+            "尽管时间紧张、压力很大，但是他们还是完成了任务。",
+            "尽管她已经累了，可是还是很耐心地给女儿读睡前故事。"
+          ]
+        },
+        "words": [
+          {
+            "word": "幸福",
+            "pinyin": "xìngfú",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "happy; happiness",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "尽管",
+            "pinyin": "jǐnguǎn",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "though",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "性格",
+            "pinyin": "xìnggé",
+            "pos": [
+              "noun"
+            ],
+            "english": "character",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "共同",
+            "pinyin": "gòngtóng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "common",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "责任",
+            "pinyin": "zérèn",
+            "pos": [
+              "noun"
+            ],
+            "english": "responsibility",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "相互",
+            "pinyin": "xiānghù",
+            "pos": [
+              "adverb"
+            ],
+            "english": "each other; mutually",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "理解",
+            "pinyin": "lǐjiě",
+            "pos": [
+              "verb"
+            ],
+            "english": "understand",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "支持",
+            "pinyin": "zhīchí",
+            "pos": [
+              "verb"
+            ],
+            "english": "support",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "指示代词 “此”",
+          "type": "Demonstrative Pronoun",
+          "pattern": "此",
+          "examples": [
+            "此次出差，让两人熟悉了起来，从此成了好朋友。",
+            "此人聪明、有能力，一定能顺利完成任务。",
+            "此材料很重要，必须直接交给他。"
+          ]
+        },
+        "words": [
+          {
+            "word": "印象",
+            "pinyin": "yìnxiàng",
+            "pos": [
+              "noun"
+            ],
+            "english": "impression",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "实在",
+            "pinyin": "shízài",
+            "pos": [
+              "adjective",
+              "adverb"
+            ],
+            "english": "honest; dependable; really",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "阳光",
+            "pinyin": "yángguāng",
+            "pos": [
+              "adjective",
+              "noun"
+            ],
+            "english": "sunny; sunshine",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "负责",
+            "pinyin": "fùzé",
+            "pos": [
+              "adjective",
+              "verb"
+            ],
+            "english": "responsible; be responsible for",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "积极",
+            "pinyin": "jījí",
+            "pos": [
+              "adjective"
+            ],
+            "english": "active",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "此",
+            "pinyin": "cǐ",
+            "pos": [
+              "pronoun"
+            ],
+            "english": "this",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "从此",
+            "pinyin": "cóngcǐ",
+            "pos": [
+              "adverb"
+            ],
+            "english": "from then/now on",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "产生",
+            "pinyin": "chǎnshēng",
+            "pos": [
+              "verb"
+            ],
+            "english": "arise; produce",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "爱情",
+            "pinyin": "àiqíng",
+            "pos": [
+              "noun"
+            ],
+            "english": "love",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "间",
+            "pinyin": "jiān",
+            "pos": [
+              "noun"
+            ],
+            "english": "space between",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "友情",
+            "pinyin": "yǒuqíng",
+            "pos": [
+              "noun"
+            ],
+            "english": "friendship",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "美好",
+            "pinyin": "měihǎo",
+            "pos": [
+              "adjective"
+            ],
+            "english": "good; fine",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "时间副词 “从来”",
+          "type": "Adverb of Time",
+          "pattern": "从来",
+          "examples": [
+            "爱，从来都是相互尊重、理解与支持，不是吗？",
+            "我从来没见过这个颜色的花，它叫什么名字啊？",
+            "我从来不喜欢一个人旅游，每次都要和家人或朋友一起去。"
+          ]
+        },
+        "words": [
+          {
+            "word": "人生",
+            "pinyin": "rénshēng",
+            "pos": [
+              "noun"
+            ],
+            "english": "life",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "精彩",
+            "pinyin": "jīngcǎi",
+            "pos": [
+              "adjective"
+            ],
+            "english": "wonderful",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "感情",
+            "pinyin": "gǎnqíng",
+            "pos": [
+              "noun"
+            ],
+            "english": "affection; love",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "深",
+            "pinyin": "shēn",
+            "pos": [
+              "adjective"
+            ],
+            "english": "intimate; deep",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "经营",
+            "pinyin": "jīngyíng",
+            "pos": [
+              "verb"
+            ],
+            "english": "plan and manage",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "对方",
+            "pinyin": "duìfāng",
+            "pos": [
+              "noun"
+            ],
+            "english": "other party",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "感受",
+            "pinyin": "gǎnshòu",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "feeling; feel",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "尤其",
+            "pinyin": "yóuqí",
+            "pos": [
+              "adverb"
+            ],
+            "english": "especially",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "日子",
+            "pinyin": "rìzi",
+            "pos": [
+              "noun"
+            ],
+            "english": "life; day",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "从来",
+            "pinyin": "cónglái",
+            "pos": [
+              "adverb"
+            ],
+            "english": "always",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  },
+  {
+    "lesson": 10,
+    "sections": [
+      {
+        "text_index": 1,
+        "text_type": "dialogue",
+        "scene": "在家里，刘明和王一雪说他在网上看到的一条信息。",
+        "grammar": {
+          "name": "说什么/怎么（着）也得×",
+          "type": "Fixed Pattern",
+          "pattern": "说什么/怎么（着）也得×",
+          "examples": [
+            "更重要的是，说什么也得穿上厚一点儿的衣服。",
+            "假期还有两天就结束了，我明天说什么也得把作业做完了。",
+            "我很后悔上次没参加这个活动，这次怎么着也得去。"
+          ]
+        },
+        "words": [
+          {
+            "word": "小伙子",
+            "pinyin": "xiǎohuǒzi",
+            "pos": [
+              "noun"
+            ],
+            "english": "young fellow",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "气温",
+            "pinyin": "qìwēn",
+            "pos": [
+              "noun"
+            ],
+            "english": "temperature",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "零下",
+            "pinyin": "líng xià",
+            "pos": [],
+            "english": "below zero",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "度",
+            "pinyin": "dù",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "degree",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "冻",
+            "pinyin": "dòng",
+            "pos": [
+              "verb"
+            ],
+            "english": "feel very cold; freeze",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "后悔",
+            "pinyin": "hòuhuǐ",
+            "pos": [
+              "verb"
+            ],
+            "english": "regret",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "就是",
+            "pinyin": "jiùshì",
+            "pos": [
+              "adverb"
+            ],
+            "english": "yes; that's right",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "温度",
+            "pinyin": "wēndù",
+            "pos": [
+              "noun"
+            ],
+            "english": "temperature",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "差别",
+            "pinyin": "chābié",
+            "pos": [
+              "noun"
+            ],
+            "english": "difference",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "厚",
+            "pinyin": "hòu",
+            "pos": [
+              "adjective"
+            ],
+            "english": "thick",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 2,
+        "text_type": "dialogue",
+        "scene": "在校园里，王一飞下课后遇到陈天中和白家月。",
+        "grammar": {
+          "name": "有的是",
+          "type": "Set Phrase",
+          "pattern": "有的是",
+          "examples": [
+            "没问题，受得了了，我有的是厚衣服。",
+            "过年时，家里有的是好吃的、好喝的，孩子们特别开心。",
+            "这个市场特别大，有的是水果和菜，你想买什么菜都能买到。"
+          ]
+        },
+        "words": [
+          {
+            "word": "寒假",
+            "pinyin": "hánjià",
+            "pos": [
+              "noun"
+            ],
+            "english": "winter vacation",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "暖和",
+            "pinyin": "nuǎnhuo",
+            "pos": [
+              "adjective",
+              "verb"
+            ],
+            "english": "nice and warm; warm (up)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "低于",
+            "pinyin": "dīyú",
+            "pos": [
+              "verb"
+            ],
+            "english": "below",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "摄氏度",
+            "pinyin": "shèshìdù",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "degree Celsius",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "受不了",
+            "pinyin": "shòubuliǎo",
+            "pos": [
+              "verb"
+            ],
+            "english": "cannot stand",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "举办",
+            "pinyin": "jǔbàn",
+            "pos": [
+              "verb"
+            ],
+            "english": "hold; host",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "各种",
+            "pinyin": "gèzhǒng",
+            "pos": [
+              "pronoun"
+            ],
+            "english": "various",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "植物",
+            "pinyin": "zhíwù",
+            "pos": [
+              "noun"
+            ],
+            "english": "plant",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 3,
+        "text_type": "narrative",
+        "scene": null,
+        "grammar": {
+          "name": "而",
+          "type": "Conjunction",
+          "pattern": "而",
+          "examples": [
+            "广州基本上没有冬天，而哈尔滨的冬天一般会从十月开始，到第二年的三四月才结束。",
+            "在这个紧张而兴奋（xīngfèn, exciting）的日子里，我们都走出教室，为运动员们加油。",
+            "冬天，这个城市因为天气暖和而吸引了很多游客。"
+          ]
+        },
+        "words": [
+          {
+            "word": "公里",
+            "pinyin": "gōnglǐ",
+            "pos": [
+              "measure-word"
+            ],
+            "english": "kilometer (km)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "气候",
+            "pinyin": "qìhòu",
+            "pos": [
+              "noun"
+            ],
+            "english": "climate",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "而",
+            "pinyin": "ér",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "but; yet; and; used between an adverbial element of purpose, cause, manner, etc. and a verb to be modified",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "此外",
+            "pinyin": "cǐwài",
+            "pos": [
+              "conjunction"
+            ],
+            "english": "in addition",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "方言",
+            "pinyin": "fāngyán",
+            "pos": [
+              "noun"
+            ],
+            "english": "dialect",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "普通话",
+            "pinyin": "pǔtōnghuà",
+            "pos": [
+              "noun"
+            ],
+            "english": "putonghua (standard spoken Chinese)",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "较",
+            "pinyin": "jiào",
+            "pos": [
+              "adverb"
+            ],
+            "english": "comparatively; relatively",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "使用",
+            "pinyin": "shǐyòng",
+            "pos": [
+              "verb"
+            ],
+            "english": "use",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "引起",
+            "pinyin": "yǐnqǐ",
+            "pos": [
+              "verb"
+            ],
+            "english": "cause",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "误会",
+            "pinyin": "wùhuì",
+            "pos": [
+              "noun",
+              "verb"
+            ],
+            "english": "misunderstanding; misunderstand",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "text_index": 4,
+        "text_type": "narrative",
+        "scene": "“世界环境日”那天，刘小雪学校学生会发布了一份活动发起书。",
+        "grammar": {
+          "name": "再次",
+          "type": "Adverb of Frequency",
+          "pattern": "再次",
+          "examples": [
+            "今年的“世界环境日”，我们再次开展“绿色生活”活动。",
+            "我去年冬天去过一次哈尔滨，很喜欢那里的雪；今年冬天，我计划再次去哈尔滨看雪。",
+            "再次感谢您的支持与关心！"
+          ]
+        },
+        "words": [
+          {
+            "word": "亲爱",
+            "pinyin": "qīn'ài",
+            "pos": [
+              "adjective"
+            ],
+            "english": "dear",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "再次",
+            "pinyin": "zàicì",
+            "pos": [
+              "adverb"
+            ],
+            "english": "once more/again",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "开展",
+            "pinyin": "kāizhǎn",
+            "pos": [
+              "verb"
+            ],
+            "english": "launch",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "绿色",
+            "pinyin": "lǜsè",
+            "pos": [
+              "adjective"
+            ],
+            "english": "environment-friendly",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "环保",
+            "pinyin": "huánbǎo",
+            "pos": [
+              "noun",
+              "adjective"
+            ],
+            "english": "environmental protection; environmentally friendly",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "拒绝",
+            "pinyin": "jùjué",
+            "pos": [
+              "verb"
+            ],
+            "english": "refuse",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "浪费",
+            "pinyin": "làngfèi",
+            "pos": [
+              "verb"
+            ],
+            "english": "waste",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "节约",
+            "pinyin": "jiéyuē",
+            "pos": [
+              "verb"
+            ],
+            "english": "save; conserve",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "资源",
+            "pinyin": "zīyuán",
+            "pos": [
+              "noun"
+            ],
+            "english": "resources",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "光",
+            "pinyin": "guāng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "finished off",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "垃圾",
+            "pinyin": "lājī",
+            "pos": [
+              "noun"
+            ],
+            "english": "garbage; trash",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "分类",
+            "pinyin": "fēnlèi",
+            "pos": [
+              "verb"
+            ],
+            "english": "categorize",
+            "beyond_syllabus": false
+          },
+          {
+            "word": "日常",
+            "pinyin": "rìcháng",
+            "pos": [
+              "adjective"
+            ],
+            "english": "everyday",
+            "beyond_syllabus": false
+          }
+        ],
+        "warnings": []
+      }
+    ]
+  }
+]
