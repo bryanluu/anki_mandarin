@@ -213,7 +213,7 @@ def test_no_sync_flag_and_unseen_warning():
     fake = FakeAnki(unseen=40, stats=(20, 0, 10), due=10)
     lines = []
     k.finish_lesson(day, {"材料": card("材料", "cáiliào")}, "d", fake, [], lambda ids: None, sync=False, out=lines.append)
-    assert "sync" not in fake.calls and any("older cards may queue ahead" in x for x in lines)
+    assert "sync" not in fake.calls and any("may queue ahead of today" in x for x in lines)
 
 
 def test_preview_writes_nothing():

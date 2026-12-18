@@ -245,10 +245,10 @@ def plan_limits(stats, n_new, secs, budget_min, cfg_new, cfg_rev):
     return new_limit, allowed, stats["due"] - allowed
 
 
-def show_budget(stats, n_new, secs, budget_min, limits, out=print):
+def show_budget(stats, n_new, secs, budget_min, limits, out=print, older_unseen=None):
     r, l, n = secs
     basis = f"from {n} reviews in the last 2 weeks" if n >= MIN_SAMPLES else "defaults, not enough review history yet"
-    out(f"\n== Anki time ({budget_min} min budget) ==")
+    out(f"\n⏱️ Anki time ({budget_min} min budget)")
     out(f"  Speed: {r:.0f}s per review, {l:.0f}s per learning view ({basis})")
     out(f"  Due today: {stats['due']} reviews, {stats['learn']} learning, {n_new} new cards from this lesson")
     new_limit, rev_limit, carried = limits
@@ -256,8 +256,10 @@ def show_budget(stats, n_new, secs, budget_min, limits, out=print):
     out(f"  Estimated time with limits {new_limit} new / {rev_limit} reviews a day: about {est:.0f} min")
     if carried:
         out(f"  {carried} reviews would not fit and carry over to tomorrow.")
-    if stats["unseen"] > n_new:
-        out(f"  Warning: {stats['unseen']} unseen new cards in the deck, so older cards may queue ahead of today's {n_new}.")
+    older = stats["unseen"] - n_new if older_unseen is None else older_unseen
+    if older > 0:
+        out(f"  ⚠️ {older} older unseen new card(s) in the deck may queue ahead of today's {n_new}.")
+        out(f'     Find them in Anki with: deck:"{DECK}" is:new -tag:lesson-*')
 
 
 def apply_limits(anki, new_limit, review_limit, ask=input, out=print):
@@ -295,7 +297,7 @@ def preview(day, cards, date, anki, deck_words, budget_min, out=print):
     """Dry run: what would be added and how long the day's Anki would take. Writes nothing."""
     have = {norm(w) for w in deck_words}
     notes = build_notes(day, cards, date)
-    out(f"\n== Anki (dry run): {len(notes)} cards would be added to {DECK} ==")
+    out(f"\n🗂️ Anki (dry run): {len(notes)} cards would be added to {DECK}")
     for note, warn in notes:
         out(f"  {note['fields']['Chinese']}  [{', '.join(note['tags'])}]" + ("  (already in the deck, skipped)" if norm(note["fields"]["Chinese"]) in have else ""))
         if warn:
@@ -304,35 +306,58 @@ def preview(day, cards, date, anki, deck_words, budget_min, out=print):
     stats, secs = deck_stats(anki), review_seconds(anki)
     cfg = anki("getDeckConfig", deck=DECK)
     limits = plan_limits(stats, n_new, secs, budget_min, cfg["new"]["perDay"], cfg["rev"]["perDay"])
-    show_budget(stats, n_new, secs, budget_min, limits, out)
+    show_budget(stats, n_new, secs, budget_min, limits, out, older_unseen=stats["unseen"])
     return limits
+
+
+def add_cards(day, cards, date, anki, deck_words, mark_done, out=print):
+    """Add the new cards, read them back, and mark the day done only if they check out.
+    Returns (ok, number added, older unseen cards that were already in the deck)."""
+    older = deck_stats(anki)["unseen"]
+    out(f"\n🗂️ Adding {len(day.new_words)} new cards to Anki")
+    result = inject(day, cards, date, anki, deck_words, out)
+    problems = verify(day, cards, date, anki, result["added"])
+    for w in result["warnings"]:
+        out(f"  ⚠️ {w}")
+    if problems:
+        out("\n❌ Verification failed, the day is NOT marked done:")
+        for p in problems:
+            out(f"  {p}")
+        return False, len(result["added"]), older
+    out(f"  ✅ Verified {len(result['added'])} added, {len(result['skipped'])} skipped.")
+    mark_done([s.id for s in day.sections])
+    out("  ✅ Day marked done: " + ", ".join(s.id for s in day.sections))
+    return True, len(result["added"]), older
+
+
+def plan_anki(n_new, anki, budget_min, older_unseen, offer_limits=True, ask=input, out=print):
+    """Size the Anki review for the time left, and offer to set the daily limits (y/n).
+    Returns {"stats", "limits", "estimate"} for the instructions that follow."""
+    stats, secs = deck_stats(anki), review_seconds(anki)
+    cfg = anki("getDeckConfig", deck=DECK)
+    limits = plan_limits(stats, n_new, secs, budget_min, cfg["new"]["perDay"], cfg["rev"]["perDay"])
+    show_budget(stats, n_new, secs, budget_min, limits, out, older_unseen=older_unseen)
+    if offer_limits and apply_limits(anki, limits[0], limits[1], ask, out):
+        after = deck_stats(anki)
+        out(f"  Anki now shows {after['new']} new, {after['review']} reviews, {after['learn']} learning today.")
+        stats = after
+    shown = min(stats["review"] if offer_limits else stats["due"], limits[1])
+    return {"stats": stats, "limits": limits, "secs": secs,
+            "reviews": shown, "new": n_new, "carried": limits[2]}
+
+
+def sync_anki(anki, out=print):
+    anki("sync")
+    out("\n🔄 Synced with AnkiWeb.")
 
 
 def finish_lesson(day, cards, date, anki, deck_words, mark_done, budget_min=25, set_limits=False, sync=True,
                   ask=input, out=print):
     """Add the cards, verify them, mark the day done, size the Anki time, and sync."""
-    out(f"\n== Adding {len(day.new_words)} new cards to Anki ==")
-    result = inject(day, cards, date, anki, deck_words, out)
-    problems = verify(day, cards, date, anki, result["added"])
-    for w in result["warnings"]:
-        out(f"  Warning: {w}")
-    if problems:
-        out("\nVerification failed, the day is NOT marked done:")
-        for p in problems:
-            out(f"  {p}")
+    ok, n_new, older = add_cards(day, cards, date, anki, deck_words, mark_done, out)
+    if not ok:
         return False
-    out(f"  Verified {len(result['added'])} added, {len(result['skipped'])} skipped.")
-    mark_done([s.id for s in day.sections])
-    out("  Day marked done: " + ", ".join(s.id for s in day.sections))
-    n_new = len(result["added"])
-    stats, secs = deck_stats(anki), review_seconds(anki)
-    cfg = anki("getDeckConfig", deck=DECK)
-    limits = plan_limits(stats, n_new, secs, budget_min, cfg["new"]["perDay"], cfg["rev"]["perDay"])
-    show_budget(stats, n_new, secs, budget_min, limits, out)
-    if set_limits and apply_limits(anki, limits[0], limits[1], ask, out):
-        after = deck_stats(anki)
-        out(f"  Anki now shows {after['new']} new, {after['review']} reviews, {after['learn']} learning today.")
+    plan_anki(n_new, anki, budget_min, older, offer_limits=set_limits, ask=ask, out=out)
     if sync:
-        anki("sync")
-        out("\nSynced with AnkiWeb.")
+        sync_anki(anki, out)
     return True

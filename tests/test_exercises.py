@@ -20,7 +20,9 @@ FILL = {"items": [{"word": "材料", "zh": "我需要准备很多材料。", "en
                   {"word": "厨房", "zh": "妈妈正在厨房做饭呢。", "en": "Mum cooks."}]}
 REARR = {"items": [{"chunks": ["我", "每天", "在", "厨房", "练习"], "en": "I practise in the kitchen every day."},
                    {"chunks": ["他", "在", "食堂", "吃饭"], "en": "He eats in the canteen."}]}
-TRANS = {"items": [{"en": "I need materials.", "zh": "我需要材料。", "word": "材料"}]}
+TRANS = {"items": [{"en": "I need materials.", "zh": "我需要材料。", "word": "材料"},
+                   {"en": "He practises daily.", "zh": "他每天练习。", "word": "练习"},
+                   {"en": "The kitchen is big.", "zh": "厨房很大。", "word": "厨房"}]}
 FIX = {"items": [{"wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "why": "Time comes before place.", "word": "厨房"}]}
 
 
@@ -184,8 +186,8 @@ def test_build_exercises_order_counts_and_cache():
         res = e.build_exercises(day(), text_result(), path, "2026-12-18", llm, out=lambda *_: None)
         kinds = [i["kind"] for i in res["items"]]
         assert kinds == sorted(kinds, key=e.ORDER.index)
-        assert {k: kinds.count(k) for k in e.ORDER} == {"mcq": 2, "cloze": 1, "fill": 3, "rearrange": 2, "reply": 2,
-                                                       "translate": 1, "fix": 1}
+        assert {k: kinds.count(k) for k in e.ORDER} == {"mcq": 2, "cloze": 1, "fill": 1, "rearrange": 2, "reply": 0,
+                                                       "translate": 3, "fix": 1}
         assert all(len(i["shuffled"]) == len(i["chunks"]) for i in res["items"] if i["kind"] == "rearrange")
         n = len(llm.calls)
         again = e.build_exercises(day(), text_result(), path, "2026-12-18", llm, out=lambda *_: None)

@@ -1,0 +1,149 @@
+"""Offline tests for lesson_flow.py with scripted input. Run: python tests/test_lesson_flow.py"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "study"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exercises as e  # noqa: E402
+import lesson_flow as f  # noqa: E402
+import test_anki_inject as ta  # noqa: E402
+import test_exercises as te  # noqa: E402
+
+WORDS = te.WORDS
+
+
+def cards():
+    return {w["word"]: ta.card(w["word"], "cáiliào" if w["word"] == "材料" else "x", structure=None) for w in WORDS}
+
+
+def setup(tmp, **kw):
+    day = te.day()
+    text = te.text_result()
+    ex = e.build_exercises(day, text, Path(tmp) / "c.json", "2026-12-18", te.router(te.DEFAULT), out=lambda *_: None)
+    return day, text, ex
+
+
+class Clock:
+    def __init__(self, step=60):
+        self.t, self.step = 0.0, step
+
+    def __call__(self):
+        self.t += self.step
+        return self.t
+
+
+def run(tmp, answers, anki=None, **kw):
+    day, text, ex = setup(tmp)
+    feed = iter(answers)
+    lines, prompts = [], []
+
+    def inp(prompt=""):
+        prompts.append(prompt)
+        return next(feed, "")
+    fake = anki or ta.FakeAnki(due=30, unseen=0, stats=(0, 0, 30))
+    done = []
+    params = dict(anki=fake, deck_words=lambda: [], mark_done=done.extend, log_path=Path(tmp) / "log.json", llm=te.router(judge={"correct": True, "reason": "ok"}),
+                  inp=inp, out=lines.append, clock=Clock())
+    params.update(kw)
+    result = f.run_lesson(day, 100, "2026-12-18", text, cards(), ex, **params)
+    return result, "\n".join(map(str, lines)), prompts, fake, done
+
+
+def test_sections_come_in_order_with_pauses_and_anki_last():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, prompts, fake, done = run(d, [""] * 60)
+    marks = ["🎓  HSK 4 lesson", "📖  Reading 1/1", "🆕  New words", "✏️  Practice", "Adding 4 new cards",
+             "🔄 Synced", "Time to start the day's Anki review"]
+    pos = [out.index(x) for x in marks]
+    assert pos == sorted(pos), pos
+    assert sum("Press Enter" in p for p in prompts) >= 5
+    assert done == ["4A-L01-T1"] and fake.calls[-1] == "sync"
+    assert "⏲️ Set a timer for" in out and "Press Enter when you have finished the review" in "".join(prompts)
+
+
+def test_reading_asks_questions_before_showing_english():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, *_ = run(d, [""] * 60)
+    assert out.index("🧠 1/2 · Comprehension") < out.index("💬 English") < out.index("🆕 1/4")
+
+
+def test_grading_uses_the_requested_emojis():
+    with tempfile.TemporaryDirectory() as d:
+        day, text, ex = setup(d)
+        first, second = [i for i in ex["items"] if i["kind"] == "mcq"]
+        right, wrong = first["answer"], "D" if second["answer"] != "D" else "C"
+        _, out, *_ = run(d, ["", right, wrong])  # intro Enter, then the two reading questions
+    assert "✅ Correct" in out and "❌ Answer:" in out
+
+
+def test_timing_is_recorded_and_anki_minutes_follow_the_lesson():
+    with tempfile.TemporaryDirectory() as d:
+        result, out, *_ = run(d, [""] * 60, clock=Clock(step=120), session_minutes=55)
+        secs = result["timing"]["seconds"]
+        assert set(secs) >= {"intro", "reading", "words", "practice", "anki"} and all(v > 0 for v in secs.values())
+        saved = json.loads((Path(d) / "log.json").read_text(encoding="utf-8"))
+        assert saved["runs"][0]["timing"]["session_minutes"] == 55
+    lesson_min = sum(v for k, v in secs.items() if k != "anki") / 60
+    assert f"so today's Anki review gets {max(10, min(40, round(55 - lesson_min)))} min" in out
+    assert "⏱️ Time" in out and "(plan " in out
+
+
+def test_anki_minutes_override_and_clamps():
+    p = f.Pacer(clock=Clock(step=60))
+    p.start("reading")
+    p.stop()
+    assert f.anki_minutes_left(p, 55) == 40 and f.anki_minutes_left(p, 55, override=12) == 12
+    p.seconds["reading"] = 3000
+    assert f.anki_minutes_left(p, 55) == 10  # never less than the minimum
+
+
+def test_stop_early_asks_before_adding_and_no_means_nothing_is_written():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, prompts, fake, done = run(d, ["", ":q", "n"])  # intro, quit at the reading question, decline
+    assert "Lesson stopped" in out and "Add the cards to Anki" in "".join(prompts)
+    assert "addNote" not in fake.calls and done == []
+
+
+def test_stop_early_yes_adds_cards():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, _, fake, done = run(d, ["", ":q", "y"] + [""] * 5)
+    assert "addNote" in fake.calls and done == ["4A-L01-T1"]
+
+
+def test_incomplete_day_adds_nothing():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, _, fake, done = run(d, [""] * 60, complete=False)
+    assert "addNote" not in fake.calls and done == [] and "incomplete" in out
+
+
+def test_no_pause_and_no_sync_and_no_limits():
+    with tempfile.TemporaryDirectory() as d:
+        _, out, prompts, fake, _ = run(d, [""] * 40, pause=False, sync=False, offer_limits=False)
+    assert not any("Press Enter to continue" in p for p in prompts) and "sync" not in fake.calls
+    assert "Sync skipped" in out and "saveDeckConfig" not in fake.calls
+
+
+def test_limits_are_offered_with_a_yes_no_prompt_by_default():
+    with tempfile.TemporaryDirectory() as d:
+        fake = ta.FakeAnki(due=400, unseen=0, stats=(0, 0, 200), cfg=(20, 200))
+        _, out, prompts, fake, _ = run(d, [""] * 60, anki=fake)
+    assert any("Set daily limits" in p for p in prompts) and "carry over to tomorrow" in out
+
+
+def test_failed_readings_do_not_crash():
+    with tempfile.TemporaryDirectory() as d:
+        day = te.day()
+        ex = {"items": [], "warnings": []}
+        lines = []
+        f.run_lesson(day, 0, "d", None, cards(), ex, anki=ta.FakeAnki(), deck_words=lambda: [], mark_done=lambda ids: None,
+                     log_path=Path(d) / "l.json", llm=te.router(), inp=lambda p="": "", out=lines.append, clock=Clock())
+        assert "No readings today" in "\n".join(lines)
+
+
+if __name__ == "__main__":
+    names = [n for n in list(globals()) if n.startswith("test_")]
+    for n in names:
+        globals()[n]()
+    print(f"{len(names)} passed")

@@ -22,7 +22,8 @@ from lesson_text import _load, _save  # noqa: E402
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
 STRIP = re.compile(r"[\s\u3000-\u303f!-/:-@\[-`{-~]")
-COUNTS = {"fill": 3, "rearrange": 2, "reply": 2, "translate": 1, "fix": 1}
+COUNTS = {"fill": 1, "rearrange": 2, "reply": 0, "translate": 3, "fix": 1}
+PROMPT_VERSION = 3  # bump when prompts change, so cached exercises are rebuilt
 ORDER = ["mcq", "cloze", "fill", "rearrange", "reply", "translate", "fix"]
 TITLES = {"mcq": "Comprehension", "cloze": "Retell cloze", "fill": "Fill in the blank",
           "rearrange": "Rearrange the sentence", "reply": "Complete the dialogue",
@@ -230,7 +231,8 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
     pool = [w for w in day.new_words if w["pos"]] or [w for w in day.known_words if w["pos"]]
     key = [w["word"] for w in pool]
     cached = {} if regenerate else _load(cache_path).get("exercises", {})
-    if cached.get("words") == key and cached.get("items"):
+    stamp = {"counts": COUNTS, "version": PROMPT_VERSION, "dialogue": bool(text_result)}
+    if cached.get("words") == key and cached.get("stamp") == stamp and cached.get("items"):
         out("exercises (cached)")
         return {"items": cached["items"], "warnings": cached.get("warnings", [])}
     items, warnings = [], []
@@ -243,8 +245,8 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
             items.append({"kind": "cloze", **text_result["retell"]})
         items += reply_items(text_result, COUNTS["reply"], f"{date}")
     for kind in ("fill", "rearrange", "translate", "fix"):
-        if not pool:
-            break
+        if not pool or not COUNTS[kind]:
+            continue
         out(f"{kind} ...")
         got, warn = generate_batch(kind, pool, COUNTS[kind], llm, seed=date)
         if kind == "rearrange":
@@ -257,7 +259,7 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
         items += got
         warnings += warn
     items.sort(key=lambda i: ORDER.index(i["kind"]))
-    _save(cache_path, "exercises", {"words": key, "items": items, "warnings": warnings})
+    _save(cache_path, "exercises", {"words": key, "stamp": stamp, "items": items, "warnings": warnings})
     return {"items": items, "warnings": warnings}
 
 
@@ -332,7 +334,8 @@ Reference answer: {expected_text(item)}
 Learner's answer: {answer}
 {f"The answer must use the word {required}." if required else ""}
 Accept the answer only if it is grammatical, natural Chinese with the same meaning as the reference. Wrong or missing characters, wrong word order, extra mistakes or a different meaning are incorrect. A different but correct wording is fine.
-Reply with ONLY a JSON object: {{"correct": true, "reason": "one short sentence"}} (correct is true or false)"""
+Write the reason in English, one short sentence (you may quote Chinese words). Do not explain in Chinese.
+Reply with ONLY a JSON object: {{"correct": true, "reason": "..."}} (correct is true or false)"""
 
 
 def grade(item, response, llm=generate_json):
@@ -377,6 +380,9 @@ def grade(item, response, llm=generate_json):
 
 # -------------------------------------------------------------------- session
 
+EMOJI = {"mcq": "🧠", "cloze": "🧩", "fill": "✏️", "rearrange": "🔀", "reply": "💬", "translate": "🌐", "fix": "🔧"}
+
+
 def log_run(path, date, run):
     data = _load(path) or {"date": date, "runs": []}
     data["runs"] = [r for r in data["runs"] if r["started"] != run["started"]] + [run]
@@ -384,59 +390,8 @@ def log_run(path, date, run):
     Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def run_session(result, log_path, date, llm=generate_json, inp=input, out=print):
-    """Ask every exercise in the terminal and grade it. Enter alone skips an item, ':q' stops.
-    The log is saved after each item, with the full judge output."""
-    run = {"started": datetime.now().isoformat(timespec="seconds"), "items": [], "finished": False}
-    items = result["items"]
-    out(f"\n== Practice: {len(items)} items. Enter skips, ! flags a bad item, :q stops. ==")
-    stopped = False
-    try:
-        for n, item in enumerate(items, 1):
-            lines, hint = prompt_lines(item)
-            out(f"\n{n}/{len(items)} [{TITLES[item['kind']]}]")
-            for line in lines:
-                out("  " + line)
-            started = time.time()
-            response = inp(f"  {hint}\n  > ")
-            while item["kind"] == "rearrange" and response.strip() and response.strip() not in (":q", "!") \
-                    and parse_order(response, item["shuffled"]) is None:
-                response = inp(f"  Use each number 1-{len(item['shuffled'])} once, or type the sentence\n  > ")
-            if response.strip() == ":q":
-                stopped = True
-                break
-            if response.strip() == "!":
-                graded = {"correct": False, "how": "flagged", "judge": None, "expected": expected_text(item), "missed": []}
-                out(f"  Flagged as a bad item, not counted. (Answer was: {graded['expected']})")
-                run["items"].append({"n": n, "kind": item["kind"], "section": item.get("section"),
-                                     "response": response, "seconds": round(time.time() - started, 1),
-                                     "item": item, **graded})
-                log_run(log_path, date, run)
-                continue
-            graded = grade(item, response, llm) if response.strip() else \
-                {"correct": False, "how": "skipped", "judge": None, "expected": expected_text(item), "missed": item_words(item)}
-            if graded["correct"]:
-                out("  Correct." if graded["how"] == "exact" else f"  Accepted as an alternative: {graded['judge'].get('reason', '')}")
-                if graded["how"] != "exact":
-                    out(f"  Reference: {graded['expected']}")
-            else:
-                out(f"  Answer: {graded['expected']}")
-                if item["kind"] == "fix":
-                    out(f"  {item['why']}")
-                if graded["how"] == "judge":
-                    out(f"  Not accepted: {(graded['judge'] or {}).get('reason', '')}")
-                if graded["how"] == "judge_failed":
-                    out("  (Qwen could not judge this one, counted as wrong; see the log.)")
-            run["items"].append({"n": n, "kind": item["kind"], "section": item.get("section"),
-                                 "response": response, "seconds": round(time.time() - started, 1),
-                                 "item": item, **graded})
-            log_run(log_path, date, run)
-    except (KeyboardInterrupt, EOFError):
-        stopped = True
-    run["finished"] = not stopped
-    log_run(log_path, date, run)
-    summarize(run, out)
-    return run
+def new_run():
+    return {"started": datetime.now().isoformat(timespec="seconds"), "items": [], "finished": False}
 
 
 def item_words(item):
@@ -445,21 +400,89 @@ def item_words(item):
     return item.get("words") or ([item["word"]] if item.get("word") else [])
 
 
+def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print):
+    """Ask the items one by one and grade them, adding each result to `run` and saving the log
+    after every item. Enter skips an item and ! flags a bad one. Returns True if every item was
+    asked, False if you stopped (:q, Ctrl-C or the input ended)."""
+    total = len(items)
+    try:
+        for i, item in enumerate(items, 1):
+            lines, hint = prompt_lines(item)
+            out(f"\n{EMOJI[item['kind']]} {i}/{total} · {TITLES[item['kind']]}")
+            for line in lines:
+                out("   " + line)
+            started = time.time()
+            response = inp(f"   {hint}\n   ▶ ")
+            while item["kind"] == "rearrange" and response.strip() and response.strip() not in (":q", "!") \
+                    and parse_order(response, item["shuffled"]) is None:
+                response = inp(f"   Use each number 1-{len(item['shuffled'])} once, or type the sentence\n   ▶ ")
+            if response.strip() == ":q":
+                return False
+            expected = expected_text(item)
+            if response.strip() == "!":
+                graded = {"correct": False, "how": "flagged", "judge": None, "expected": expected, "missed": []}
+                out(f"   🚩 Flagged as a bad item, not counted. (Answer was: {expected})")
+            elif not response.strip():
+                graded = {"correct": False, "how": "skipped", "judge": None, "expected": expected,
+                          "missed": item_words(item)}
+                out(f"   ⏭️ Skipped. Answer: {expected}")
+            else:
+                graded = grade(item, response, llm)
+                if graded["correct"] and graded["how"] == "exact":
+                    out("   ✅ Correct")
+                elif graded["correct"]:
+                    out(f"   🟡 Accepted as an alternative: {graded['judge'].get('reason', '')}")
+                    out(f"      Reference: {expected}")
+                else:
+                    out(f"   ❌ Answer: {expected}")
+                    if graded["how"] == "judge":
+                        out(f"   🤖 Not accepted: {(graded['judge'] or {}).get('reason', '')}")
+                    if graded["how"] == "judge_failed":
+                        out("   ⚠️ Qwen could not judge this one, counted as wrong (see the log).")
+                if item["kind"] == "fix" and not graded["correct"]:
+                    out(f"   💡 {item['why']}")
+            run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
+                                 "response": response, "seconds": round(time.time() - started, 1),
+                                 "item": item, **graded})
+            log_run(log_path, date, run)
+    except (KeyboardInterrupt, EOFError):
+        return False
+    return True
+
+
+def finish_run(run, log_path, date, finished, out=print):
+    run["finished"] = finished
+    log_run(log_path, date, run)
+    summarize(run, out)
+
+
+def run_session(result, log_path, date, llm=generate_json, inp=input, out=print):
+    """Ask every item in one go (used by tests and simple runs). The lesson itself uses ask_items
+    section by section."""
+    run = new_run()
+    out(f"\n🏁 Practice: {len(result['items'])} items. Enter skips, ! flags a bad item, :q stops.")
+    finished = ask_items(result["items"], run, log_path, date, llm, inp, out)
+    finish_run(run, log_path, date, finished, out)
+    return run
+
+
 def summarize(run, out=print):
     flagged = sum(i["how"] == "flagged" for i in run["items"])
     done = [i for i in run["items"] if i["how"] != "flagged"]
     if not done:
         out("\nNo items answered.")
         return
-    out(f"\n== Result: {sum(i['correct'] for i in done)}/{len(done)} correct ==")
+    out(f"\n🎯 Result: {sum(i['correct'] for i in done)}/{len(done)} correct")
     for kind in ORDER:
         mine = [i for i in done if i["kind"] == kind]
         if mine:
-            out(f"  {TITLES[kind]}: {sum(i['correct'] for i in mine)}/{len(mine)}")
+            right = sum(i["correct"] for i in mine)
+            mark = "✅" if right == len(mine) else "❌" if right == 0 else "🟡"
+            out(f"   {mark} {TITLES[kind]}: {right}/{len(mine)}")
     missed = sorted({w for i in done if not i["correct"] for w in (i["missed"] or item_words(i["item"]))})
     if missed:
-        out("  To revisit: " + " ".join(missed))
+        out("   🔁 To revisit: " + " ".join(missed))
     if flagged:
-        out(f"  Flagged as bad items: {flagged} (not counted)")
+        out(f"   🚩 Flagged as bad items: {flagged} (not counted)")
     if not run["finished"]:
-        out("  (stopped early)")
+        out("   ⏹️ (stopped early)")

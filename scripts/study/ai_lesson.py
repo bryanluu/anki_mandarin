@@ -34,8 +34,9 @@ from _paths import DATA_DIR  # noqa: E402
 from utils.ollama_client import generate_json, require_ollama  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
 from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E402
-from exercises import build_exercises, run_session, show_exercises  # noqa: E402
-from anki_inject import finish_lesson, preview  # noqa: E402
+from exercises import build_exercises, show_exercises  # noqa: E402
+from anki_inject import preview  # noqa: E402
+from lesson_flow import run_lesson  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
@@ -404,21 +405,22 @@ def show_plan(day, left, target_date):
 
 def main():
     parser = argparse.ArgumentParser(description="AI-assisted daily HSK 4 lesson")
-    parser.add_argument("--dry-run", action="store_true", help="print everything with answers instead of starting the practice")
+    parser.add_argument("--dry-run", action="store_true", help="print everything with answers instead of running the lesson")
     parser.add_argument("--section", help="start from this section id, e.g. 4A-L03-T2")
     parser.add_argument("--date", default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
     parser.add_argument("--min-new", type=int, default=5)
     parser.add_argument("--max-new", type=int, default=8)
-    parser.add_argument("--limit", type=int, help="only generate cards for the first N new words")
-    parser.add_argument("--regenerate", action="store_true", help="ignore cached cards for this date")
-    parser.add_argument("--plan-only", action="store_true", help="skip card generation (no Ollama needed)")
-    parser.add_argument("--no-sync", action="store_true", help="do not sync with AnkiWeb at the end")
-    parser.add_argument("--anki-minutes", type=int, default=25, help="time budget for the Anki review (default 25)")
-    parser.add_argument("--set-limits", action="store_true",
-                        help="offer to set the deck's daily new/review limits so the Anki block fits the budget")
-    parser.add_argument("--skip-exercises", action="store_true", help="material only, no exercises or practice")
+    parser.add_argument("--limit", type=int, help="only generate cards for the first N new words (testing; nothing is added to Anki)")
+    parser.add_argument("--regenerate", action="store_true", help="ignore cached material for this date")
+    parser.add_argument("--plan-only", action="store_true", help="skip all generation (no Ollama needed)")
     parser.add_argument("--no-dialogue", action="store_true", help="skip the dialogue, questions and retell")
     parser.add_argument("--slack", type=int, default=4, help="extra new words allowed to keep two texts together")
+    parser.add_argument("--skip-exercises", action="store_true", help="material only, no exercises")
+    parser.add_argument("--no-sync", action="store_true", help="do not sync with AnkiWeb after adding the cards")
+    parser.add_argument("--session-minutes", type=int, default=55, help="whole session length; Anki gets what the lesson leaves")
+    parser.add_argument("--anki-minutes", type=int, help="fixed Anki time instead of what the lesson leaves")
+    parser.add_argument("--no-limits", action="store_true", help="do not offer to set the deck's daily limits")
+    parser.add_argument("--no-pause", action="store_true", help="no Enter-to-continue pauses")
     args = parser.parse_args()
     if not args.plan_only:
         require_ollama()
@@ -433,53 +435,48 @@ def main():
     if not day.sections:
         sys.exit("All lesson sources are finished. Add the next book to lesson_sources.json.")
     left = remaining_new(sections, completed, known, day.sections[-1].id)
-    show_plan(day, left, args.date)
+    if args.dry_run or args.plan_only:
+        show_plan(day, left, args.date)
     if args.plan_only:
         return
 
     cache = LESSONS_DIR / f"{args.date}.json"
+    print("\n⏳ Generating today's lesson with Qwen. This takes a few minutes the first time; "
+          "everything is saved, so a rerun is quick.\n")
     text_result = None
     if not args.no_dialogue:
-        print("\nWriting the dialogue with Qwen...")
         text_result = build_lesson_text(day, cache, args.date, regenerate=args.regenerate)
-        show_reading(text_result, answers=args.dry_run)
-    print("\nWriting cards with Qwen...")
     cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate)
-    for w in day.new_words:
-        if w["word"] in cards:
-            show_card(cards[w["word"]])
-    if failed:
-        print("\nFailed cards (rerun to retry):")
-        for word, why in failed.items():
-            print(f"  {word}: {why}")
-    show_grammar(day.sections)
-
-    run = None
+    exercises = None
     if not args.skip_exercises:
-        print("\nWriting the exercises with Qwen...")
         exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
-        if args.dry_run:
-            show_exercises(exercises)
-        else:
-            run = run_session(exercises, STUDY_LOGS_DIR / f"{args.date}.json", args.date)
+    complete = not failed and args.limit is None
+    for key, why in ((text_result or {}).get("failed") or {}).items():
+        print(f"⚠️ {key} could not be generated (rerun to retry): {why}")
+    for word, why in failed.items():
+        print(f"⚠️ card for {word} could not be generated (rerun to retry): {why}")
+    print("\n✅ Lesson ready.")
 
-    incomplete = bool(failed) or args.limit is not None
     if args.dry_run:
-        if incomplete:
-            print("\nAnki preview skipped: some cards are missing (failed or --limit).")
+        if text_result:
+            show_reading(text_result, answers=True)
+        for w in day.new_words:
+            if w["word"] in cards:
+                show_card(cards[w["word"]])
+        show_grammar(day.sections)
+        if exercises:
+            show_exercises(exercises)
+        if complete:
+            preview(day, cards, args.date, anki, deck_words(), args.anki_minutes or 25)
         else:
-            preview(day, cards, args.date, anki, deck_words(), args.anki_minutes)
+            print("\nAnki preview skipped: some cards are missing (failed or --limit).")
         return
-    if incomplete:
-        print("\nNot adding anything to Anki: the day's cards are incomplete (failed cards or --limit). "
-              "Rerun without --limit, or rerun to retry the failed cards. The day is not marked done.")
-        return
-    if run is not None and not run["finished"]:
-        if input("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ").strip().lower() not in ("y", "yes"):
-            print("Nothing added. Rerun to pick up where the cached lesson left off.")
-            return
-    finish_lesson(day, cards, args.date, anki, deck_words(), mark_done, args.anki_minutes,
-                  set_limits=args.set_limits, sync=not args.no_sync)
+
+    run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
+               mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
+               session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
+               offer_limits=not args.no_limits, sync=not args.no_sync, complete=complete,
+               pause=not args.no_pause)
 
 
 if __name__ == "__main__":
