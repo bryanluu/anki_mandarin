@@ -123,6 +123,18 @@ def test_generate_json_retries_on_bad_json():
         oc.generate = original
 
 
+def test_generate_json_passes_temperature_only_when_given():
+    seen = []
+    original = oc.generate
+    oc.generate = lambda prompt, timeout=oc.TIMEOUT, **kw: seen.append(kw) or '{"ok": 1}'
+    try:
+        oc.generate_json("p")
+        oc.generate_json("p", temperature=0.1)
+    finally:
+        oc.generate = original
+    assert seen == [{}, {"temperature": 0.1}]
+
+
 if __name__ == "__main__":
     names = [n for n in dir() if n.startswith("test_")]
     for n in names:

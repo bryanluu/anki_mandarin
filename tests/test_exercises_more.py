@@ -105,6 +105,31 @@ def test_wrong_verdict_is_not_correct_and_unusable_verdict_is_a_judge_failure():
     assert not g["correct"] and g["how"] == "judge_failed"
 
 
+def test_judge_prompt_calls_out_word_order_as_wrong():
+    item = dict(base.TRANS["items"][0], kind="translate")
+    prompt = e.judge_prompt(item, "他练习每天。")
+    assert "unnatural but understandable word order" not in prompt
+    for needle in ("the word order breaks Chinese grammar", "他练习每天", "厨房是大"):
+        assert needle in prompt, needle
+
+
+def test_real_judge_runs_at_low_temperature_but_fake_llms_are_used_as_given():
+    item = dict(base.TRANS["items"][0], kind="translate")
+    calls = []
+    original = e.generate_json
+    e.generate_json = lambda prompt, retries=2, temperature=None: calls.append(temperature) or {"verdict": "wrong", "reason": "x"}
+    try:
+        g = e.grade(item, "我要准备材料。", llm=e.generate_json)  # what the session passes in
+        assert g["verdict"] == "wrong" and calls == [e.JUDGE_TEMPERATURE] and e.JUDGE_TEMPERATURE <= 0.2
+        e.grade(item, "我要准备材料。")
+        assert calls == [e.JUDGE_TEMPERATURE] * 2
+    finally:
+        e.generate_json = original
+    own = []
+    e.grade(item, "我要准备材料。", llm=lambda p: own.append(p) or {"verdict": "correct"})
+    assert len(own) == 1  # a custom llm gets only the prompt
+
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:

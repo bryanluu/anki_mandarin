@@ -26,9 +26,9 @@ def require_ollama():
                  "This script runs on the Framework only.")
 
 
-def generate(prompt, timeout=TIMEOUT):
+def generate(prompt, timeout=TIMEOUT, temperature=0.4):
     payload = {"model": OLLAMA_MODEL, "prompt": prompt, "stream": False, "format": "json",
-               "options": {"temperature": 0.4}}
+               "options": {"temperature": temperature}}
     response = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
     response.raise_for_status()
     return response.json()["response"].strip()
@@ -41,11 +41,13 @@ def extract_json(text):
     return text[start:end + 1] if start != -1 and end > start else text
 
 
-def generate_json(prompt, retries=2):
-    """Ask for a JSON object; on bad JSON, ask again. Raises ValueError if it never parses."""
+def generate_json(prompt, retries=2, temperature=None):
+    """Ask for a JSON object; on bad JSON, ask again. Raises ValueError if it never parses.
+    A temperature (0 = most repeatable) is passed on only when given."""
     ask = prompt
+    extra = {} if temperature is None else {"temperature": temperature}
     for _ in range(retries + 1):
-        raw = generate(ask)
+        raw = generate(ask, **extra)
         try:
             return json.loads(extract_json(raw))
         except ValueError:
