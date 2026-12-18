@@ -59,7 +59,7 @@ Write {count} natural Chinese sentences, each using one of these words:
 {_words_lines(words)}
 
 Reply with ONLY a JSON object: {{"items": [{{"chunks": ["...", "..."], "en": "..."}}]}}
-Rules: "chunks" is the sentence split into 4 to 7 pieces, in the correct order, each piece a word or short phrase of 1 to 6 characters, with no punctuation. The sentence has an unambiguous word order and is at most 20 characters in total. Use simple HSK 3-4 vocabulary otherwise. "en" is the English translation.{_tail(feedback)}"""
+Rules: each sentence is ONE simple clause in the plain order subject, time, place, verb, object, so that only one word order sounds natural (for example 我 / 明天 / 在家 / 看 / 电影). Do not write two clauses or exclamations. "chunks" is the sentence split into 4 to 7 pieces, in the correct order, each piece a word or short phrase of 1 to 6 characters, with no punctuation. It is at most 20 characters in total. Use simple HSK 3-4 vocabulary otherwise. "en" is the English translation.{_tail(feedback)}"""
 
 
 def translate_prompt(words, count, feedback=None):
@@ -77,7 +77,7 @@ Write {count} pairs of a Chinese sentence with one realistic learner mistake and
 {_words_lines(words)}
 
 Reply with ONLY a JSON object: {{"items": [{{"wrong": "...", "right": "...", "why": "...", "word": "..."}}]}}
-Rules: the mistake is a single wrong word order, a wrong or missing word, or a wrong measure word. "right" is a natural sentence of at most 25 characters that contains the word exactly as written, and "wrong" differs from it only by that one mistake. "why" is one short English sentence explaining the fix.{_tail(feedback)}"""
+Rules: the mistake is a single wrong word order, a wrong or missing word, or a wrong measure word. "right" is a natural sentence of at most 25 characters that contains the word exactly as written, and "wrong" differs from it only by that one mistake. "why" is one short English sentence explaining the fix. Both sentences must be things a native speaker could say in daily life, so avoid fixed expressions and interjections.{_tail(feedback)}"""
 
 
 def check_fill(raw, names):
@@ -146,6 +146,7 @@ def generate_batch(kind, pool, need, llm=generate_json, attempts=3, seed=""):
     batch comes back with a warning, it is never an error."""
     prompt_fn, check = GENERATORS[kind]
     rnd = random.Random(f"{seed}-{kind}")
+    pool = [w for w in pool if len(w["word"]) >= 2] or pool  # single characters hide inside compounds
     names = [w["word"] for w in pool]
     items, used, feedback = [], set(), None
     for _ in range(attempts):
@@ -168,6 +169,8 @@ def generate_batch(kind, pool, need, llm=generate_json, attempts=3, seed=""):
                 feedback.append(problem)
             elif (item.get("zh") or item.get("right")) in {i.get("zh") or i.get("right") for i in items}:
                 feedback.append("sentences must be different")
+            elif kind == "fix" and not verify_fix(item, llm):
+                feedback.append(f"'{item['right']}' is not a natural sentence, or '{item['wrong']}' is not clearly wrong")
             elif kind == "fill" and item["word"] in used:
                 feedback.append(f"{item['word']} already has a sentence")
             elif len(items) < need:
@@ -175,6 +178,19 @@ def generate_batch(kind, pool, need, llm=generate_json, attempts=3, seed=""):
                 used.add(item.get("word", ""))
     warnings = [] if len(items) >= need else [f"only {len(items)} of {need} {kind} items could be generated"]
     return items, warnings
+
+
+def verify_fix(item, llm):
+    """A second look at an error-correction item. Only an explicit no rejects it."""
+    try:
+        data = llm(f"""You check Mandarin exercises.
+Sentence A: {item['wrong']}
+Sentence B: {item['right']}
+Is B a natural, correct sentence a native speaker would say, and is A clearly wrong because of a mistake?
+Reply with ONLY a JSON object: {{"b_natural": true, "a_wrong": true}} (each true or false)""")
+    except ValueError:
+        return True
+    return not (isinstance(data, dict) and (data.get("b_natural") is False or data.get("a_wrong") is False))
 
 
 def shuffle_chunks(chunks, seed):
@@ -220,7 +236,8 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
     items, warnings = [], []
     if text_result:
         for it in text_result["items"]:
-            for n, m in enumerate(it["mcqs"], 1):
+            per = 2 if len(text_result["items"]) == 1 else 1  # keep two-text days short
+            for n, m in enumerate(it["mcqs"][:per], 1):
                 items.append({"kind": "mcq", "section": it["section"], "n": n, **m})
         if text_result.get("retell"):
             items.append({"kind": "cloze", **text_result["retell"]})
@@ -372,7 +389,7 @@ def run_session(result, log_path, date, llm=generate_json, inp=input, out=print)
     The log is saved after each item, with the full judge output."""
     run = {"started": datetime.now().isoformat(timespec="seconds"), "items": [], "finished": False}
     items = result["items"]
-    out(f"\n== Practice: {len(items)} items. Enter skips an item, :q stops. ==")
+    out(f"\n== Practice: {len(items)} items. Enter skips, ! flags a bad item, :q stops. ==")
     stopped = False
     try:
         for n, item in enumerate(items, 1):
@@ -382,12 +399,20 @@ def run_session(result, log_path, date, llm=generate_json, inp=input, out=print)
                 out("  " + line)
             started = time.time()
             response = inp(f"  {hint}\n  > ")
-            while item["kind"] == "rearrange" and response.strip() and response.strip() != ":q" \
+            while item["kind"] == "rearrange" and response.strip() and response.strip() not in (":q", "!") \
                     and parse_order(response, item["shuffled"]) is None:
                 response = inp(f"  Use each number 1-{len(item['shuffled'])} once, or type the sentence\n  > ")
             if response.strip() == ":q":
                 stopped = True
                 break
+            if response.strip() == "!":
+                graded = {"correct": False, "how": "flagged", "judge": None, "expected": expected_text(item), "missed": []}
+                out(f"  Flagged as a bad item, not counted. (Answer was: {graded['expected']})")
+                run["items"].append({"n": n, "kind": item["kind"], "section": item.get("section"),
+                                     "response": response, "seconds": round(time.time() - started, 1),
+                                     "item": item, **graded})
+                log_run(log_path, date, run)
+                continue
             graded = grade(item, response, llm) if response.strip() else \
                 {"correct": False, "how": "skipped", "judge": None, "expected": expected_text(item), "missed": item_words(item)}
             if graded["correct"]:
@@ -421,7 +446,8 @@ def item_words(item):
 
 
 def summarize(run, out=print):
-    done = run["items"]
+    flagged = sum(i["how"] == "flagged" for i in run["items"])
+    done = [i for i in run["items"] if i["how"] != "flagged"]
     if not done:
         out("\nNo items answered.")
         return
@@ -433,5 +459,7 @@ def summarize(run, out=print):
     missed = sorted({w for i in done if not i["correct"] for w in (i["missed"] or item_words(i["item"]))})
     if missed:
         out("  To revisit: " + " ".join(missed))
+    if flagged:
+        out(f"  Flagged as bad items: {flagged} (not counted)")
     if not run["finished"]:
         out("  (stopped early)")
