@@ -1,0 +1,55 @@
+{
+  "metadata": {
+    "source": "New HSK Course 4A — Abbreviations of Parts of Speech, p. 120",
+    "notes": [
+      "status: match   = english label maps directly to an existing Anki tag (normalized for space/hyphen).",
+      "status: mapped  = english label differs from an existing Anki tag name but maps to it.",
+      "status: combo   = one textbook category maps to multiple Anki tags.",
+      "status: new     = no existing Anki tag; suggested_anki_tag proposed.",
+      "Existing Anki-only POS-ish tags (not textbook categories): expression, grammar.",
+      "Non-POS Anki tags, not part of this mapping: spoken, written, formal, HSK3, HSK4, extraneous.",
+      "abbrev_map maps textbook abbreviations -> Anki tag list, for parsing 生词 (New Words) sections."
+    ],
+    "existing_anki_pos_tags": [
+      "noun", "verb", "adjective", "adverb", "measure-word",
+      "expression", "conjunction", "preposition", "pronoun",
+      "number", "grammar", "interjection"
+    ]
+  },
+  "categories": [
+    {"english": "noun",                "abbrev": "n.",      "anki_tags": ["noun"],                        "status": "match"},
+    {"english": "verb",                "abbrev": "v.",      "anki_tags": ["verb"],                        "status": "match"},
+    {"english": "adjective",           "abbrev": "adj.",    "anki_tags": ["adjective"],                   "status": "match"},
+    {"english": "pronoun",             "abbrev": "pron.",   "anki_tags": ["pronoun"],                     "status": "match"},
+    {"english": "adverb",              "abbrev": "adv.",    "anki_tags": ["adverb"],                      "status": "match"},
+    {"english": "preposition",         "abbrev": "prep.",   "anki_tags": ["preposition"],                 "status": "match"},
+    {"english": "conjunction",         "abbrev": "conj.",   "anki_tags": ["conjunction"],                 "status": "match"},
+    {"english": "particle",            "abbrev": "part.",   "anki_tags": [],                              "status": "new", "suggested_anki_tag": "particle"},
+    {"english": "numeral",             "abbrev": "num.",    "anki_tags": ["number"],                      "status": "mapped"},
+    {"english": "measure word",        "abbrev": "m.",      "anki_tags": ["measure-word"],                "status": "match"},
+    {"english": "numeral-measure word","abbrev": "num.-m.", "anki_tags": ["number", "measure-word"],      "status": "combo"},
+    {"english": "interjection",        "abbrev": "int.",    "anki_tags": ["interjection"],                "status": "match"},
+    {"english": "onomatopoeia",        "abbrev": "onom.",   "anki_tags": [],                              "status": "new", "suggested_anki_tag": "onomatopoeia"},
+    {"english": "modal verb",          "abbrev": "mod.",    "anki_tags": [],                              "status": "new", "suggested_anki_tag": "modal-verb", "note": "Alternative: map to verb."},
+    {"english": "prefix",              "abbrev": "pref.",   "anki_tags": [],                              "status": "new", "suggested_anki_tag": "prefix"},
+    {"english": "suffix",              "abbrev": "suf.",    "anki_tags": [],                              "status": "new", "suggested_anki_tag": "suffix"}
+  ],
+  "abbrev_map": {
+    "n.":     ["noun"],
+    "v.":     ["verb"],
+    "adj.":   ["adjective"],
+    "pron.":  ["pronoun"],
+    "adv.":   ["adverb"],
+    "prep.":  ["preposition"],
+    "conj.":  ["conjunction"],
+    "part.":  ["particle"],
+    "num.":   ["number"],
+    "m.":     ["measure-word"],
+    "num.-m.":["number", "measure-word"],
+    "int.":   ["interjection"],
+    "onom.":  ["onomatopoeia"],
+    "mod.":   ["modal-verb"],
+    "pref.":  ["prefix"],
+    "suf.":   ["suffix"]
+  }
+}
