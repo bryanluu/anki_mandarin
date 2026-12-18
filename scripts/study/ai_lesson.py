@@ -3,11 +3,13 @@
 Script: ai_lesson.py
 Purpose: AI-assisted daily HSK 4 study session (Framework only, needs Ollama).
 
-Build status: step 1 of 6. Loads the textbook lessons, reads your deck, and picks
-today's texts and new words. Read-only: nothing is written to Anki or to disk yet.
+Build status: step 2 of 6. Picks today's texts and new words, then has Qwen write each
+new word's card content (checked against the textbook). Nothing is added to Anki yet.
 
 Usage:
     python scripts/study/ai_lesson.py --dry-run
+    python scripts/study/ai_lesson.py --dry-run --limit 3      # quick test
+    python scripts/study/ai_lesson.py --plan-only              # no Ollama needed
     python scripts/study/ai_lesson.py --section 4A-L03-T2 --min-new 5 --max-new 8
 
 Lesson sources are listed in data/reference/lesson_sources.json, in order:
@@ -29,12 +31,16 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _paths import DATA_DIR  # noqa: E402
+from utils.ollama_client import generate_json, require_ollama  # noqa: E402
+from utils.pos_labels import LABELS  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
 REFERENCE_DIR = DATA_DIR / "reference"
 SOURCES_FILE = REFERENCE_DIR / "lesson_sources.json"
 PROGRESS_FILE = DATA_DIR / "progress.json"
+LESSONS_DIR = DATA_DIR / "lessons"
+CONTEXT_TAGS = {"spoken", "written", "formal"}
 DEFAULT_SOURCES = [{"id": "4A", "path": "hsk4_lessons_enriched.json"}]
 
 
@@ -94,7 +100,8 @@ def parse_lessons(source_id, lessons, path="<memory>"):
                 id=f"{source_id}-L{int(lesson['lesson']):02d}-T{sec['text_index']}",
                 lesson=int(lesson["lesson"]), text=sec["text_index"],
                 text_type=sec.get("text_type", ""), scene=sec.get("scene", ""),
-                grammar=sec.get("grammar") or {}, words=sec["words"]))
+                grammar=sec.get("grammar") or {},
+                words=[{**w, "pos": [x for x in w["pos"] if x in LABELS]} for w in sec["words"]]))
     return sections
 
 
@@ -189,6 +196,165 @@ def remaining_new(sections, completed, known, after):
     return count
 
 
+# ------------------------------------------------------------- card generation
+
+class CardError(Exception):
+    pass
+
+
+def pinyin_key(text):
+    """Pinyin without tones, spaces or case, for comparing spellings."""
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    return "".join(c for c in decomposed if c.isalpha() and not unicodedata.combining(c))
+
+
+def _has_cjk(text):
+    return any("\u4e00" <= c <= "\u9fff" for c in text)
+
+
+def word_prompt(w, feedback=None):
+    pos = ", ".join(w["pos"])
+    prompt = f"""You are writing a flashcard for an HSK 4 Mandarin learner.
+Word: {w['word']} ({w['pinyin']}). Part(s) of speech: {pos}. Textbook gloss: "{w.get('english', '')}".
+
+Reply with ONLY a JSON object shaped like this:
+{{"pinyin": "zhèng jiàn",
+ "meanings": [{{"pos": "noun", "gloss": "papers; documents"}}],
+ "structure": null,
+ "examples": [{{"zh": "...", "en": "..."}}, {{"zh": "...", "en": "..."}}],
+ "note": null,
+ "context": []}}
+
+Rules:
+- pinyin: tone marks, one space between syllables.
+- meanings: exactly one entry per part of speech listed above, in that order, using these exact pos names. Each gloss is plain English, at most 6 words.
+- structure: a short grammar pattern if the word has a typical one (e.g. "V + 得 + adj"), otherwise null.
+- examples: exactly two natural sentences in different situations. Each must contain {w['word']} exactly as written, use simple HSK 3-4 vocabulary, and be at most 20 characters.
+- note: one short usage tip, or null.
+- context: any of "spoken", "written", "formal" only if clearly true, otherwise []."""
+    if feedback:
+        prompt += "\n\nYour previous attempt had these problems, fix them:\n- " + "\n- ".join(feedback)
+    return prompt
+
+
+def validate_card(card, w):
+    """Return a list of problems (empty if the card is acceptable)."""
+    problems = []
+    if not isinstance(card, dict):
+        return ["reply is not a JSON object"]
+    if pinyin_key(str(card.get("pinyin", ""))) != pinyin_key(w["pinyin"]):
+        problems.append(f"pinyin must be {w['pinyin']}")
+    meanings = card.get("meanings")
+    if not isinstance(meanings, list) or {m.get("pos") for m in meanings if isinstance(m, dict)} != set(w["pos"]):
+        problems.append(f"meanings must cover exactly these pos: {', '.join(w['pos'])}")
+    else:
+        for m in meanings:
+            gloss = str(m.get("gloss", "")).strip()
+            if not gloss or len(gloss) > 60:
+                problems.append(f"gloss for {m.get('pos')} is empty or too long")
+    examples = card.get("examples")
+    if not isinstance(examples, list) or len(examples) != 2:
+        problems.append("examples must have exactly two items")
+    else:
+        for e in examples:
+            zh, en = str(e.get("zh", "")), str(e.get("en", "")).strip()
+            if w["word"] not in zh:
+                problems.append(f"example does not contain {w['word']}: {zh}")
+            elif not _has_cjk(zh) or len(zh) > 30:
+                problems.append(f"example is not a short Chinese sentence: {zh}")
+            if not en:
+                problems.append("example is missing its English translation")
+    for key in ("structure", "note"):
+        if card.get(key) is not None and (not isinstance(card[key], str) or len(card[key]) > 200):
+            problems.append(f"{key} must be null or a short string")
+    if not set(card.get("context") or []) <= CONTEXT_TAGS:
+        problems.append("context may only contain spoken, written, formal")
+    return problems
+
+
+def normalize_card(card, w):
+    """Clean, textbook-ordered version of a validated card."""
+    by_pos = {m["pos"]: m["gloss"].strip() for m in card["meanings"]}
+    return {
+        "word": w["word"], "pinyin": " ".join(card["pinyin"].split()), "pos": list(w["pos"]),
+        "meanings": [{"pos": p, "gloss": by_pos[p]} for p in w["pos"]],
+        "structure": (card.get("structure") or "").strip() or None,
+        "examples": [{"zh": e["zh"].strip(), "en": e["en"].strip()} for e in card["examples"]],
+        "note": (card.get("note") or "").strip() or None,
+        "context": [c for c in (card.get("context") or [])],
+    }
+
+
+def generate_card(w, llm=generate_json, attempts=3):
+    """Ask Qwen for a card; retry with the problems listed. Raises CardError if it never passes."""
+    feedback, problems = None, []
+    for _ in range(attempts):
+        try:
+            card = llm(word_prompt(w, feedback))
+        except ValueError as e:
+            problems = [str(e)]
+            feedback = None
+            continue
+        problems = validate_card(card, w)
+        if not problems:
+            return normalize_card(card, w)
+        feedback = problems
+    raise CardError("; ".join(problems))
+
+
+def data_meaning(card):
+    """Clean meaning text for data-meaning (no POS labels)."""
+    return "; ".join(m["gloss"] for m in card["meanings"])
+
+
+def header_text(card):
+    meanings = "; ".join(f"{LABELS[m['pos']]}: {m['gloss']}" for m in card["meanings"])
+    return f"{card['pinyin']} [{meanings}]"
+
+
+def load_cache(path):
+    if Path(path).exists():
+        return json.loads(Path(path).read_text(encoding="utf-8")).get("cards", {})
+    return {}
+
+
+def save_cache(path, sections, cards):
+    Path(path).parent.mkdir(exist_ok=True)
+    Path(path).write_text(json.dumps({"sections": sections, "cards": cards}, ensure_ascii=False, indent=2),
+                          encoding="utf-8")
+
+
+def build_cards(day, cache_path, llm=generate_json, limit=None, regenerate=False, out=print):
+    """Generate a card for each new word. Cached words are reused; progress is saved per word."""
+    cards = {} if regenerate else load_cache(cache_path)
+    failed = {}
+    words = day.new_words[:limit] if limit else day.new_words
+    for i, w in enumerate(words, 1):
+        if w["word"] in cards:
+            out(f"[{i}/{len(words)}] {w['word']} (cached)")
+            continue
+        out(f"[{i}/{len(words)}] {w['word']} ...")
+        try:
+            cards[w["word"]] = generate_card(w, llm)
+        except CardError as e:
+            failed[w["word"]] = str(e)
+            continue
+        save_cache(cache_path, [s.id for s in day.sections], cards)
+    return cards, failed
+
+
+def show_card(card):
+    print(f"\n{card['word']}  {header_text(card)}")
+    if card["structure"]:
+        print(f"  structure: {card['structure']}")
+    for n, e in enumerate(card["examples"], 1):
+        print(f"  {n}. {e['zh']} ({e['en']})")
+    if card["note"]:
+        print(f"  note: {card['note']}")
+    if card["context"]:
+        print(f"  context: {', '.join(card['context'])}")
+
+
 # ----------------------------------------------------------------------- Anki
 
 def anki(action, **params):
@@ -236,7 +402,12 @@ def main():
     parser.add_argument("--date", default=date.today().isoformat(), help="YYYY-MM-DD (default today)")
     parser.add_argument("--min-new", type=int, default=5)
     parser.add_argument("--max-new", type=int, default=8)
+    parser.add_argument("--limit", type=int, help="only generate cards for the first N new words")
+    parser.add_argument("--regenerate", action="store_true", help="ignore cached cards for this date")
+    parser.add_argument("--plan-only", action="store_true", help="skip card generation (no Ollama needed)")
     args = parser.parse_args()
+    if not args.plan_only:
+        require_ollama()
 
     try:
         sections = load_sources()
@@ -249,6 +420,19 @@ def main():
         sys.exit("All lesson sources are finished. Add the next book to lesson_sources.json.")
     left = remaining_new(sections, completed, known, day.sections[-1].id)
     show_plan(day, left, args.date)
+    if args.plan_only:
+        return
+
+    print("\nWriting cards with Qwen...")
+    cache = LESSONS_DIR / f"{args.date}.json"
+    cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate)
+    for w in day.new_words:
+        if w["word"] in cards:
+            show_card(cards[w["word"]])
+    if failed:
+        print("\nFailed cards (rerun to retry):")
+        for word, why in failed.items():
+            print(f"  {word}: {why}")
 
 
 if __name__ == "__main__":
