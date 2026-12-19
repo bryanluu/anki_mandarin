@@ -188,7 +188,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         practice = [i for i in items if i["kind"] != "mcq"]
         if practice:
             pacer.start("practice")
-            header(out, "✏️", "Practice", f"{len(practice)} items · Enter skips · ! flags a bad item · ?word looks a word up · :q stops")
+            header(out, "✏️", "Practice", f"{len(practice)} items · Enter skips · ! flags a bad item · ?word looks a word up · ? alone shows the pinyin of blanks · :q stops")
             if not ask(practice):
                 raise Quit
     except (Quit, KeyboardInterrupt, EOFError):

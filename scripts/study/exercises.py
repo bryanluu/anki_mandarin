@@ -281,19 +281,32 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
 
 # --------------------------------------------------------------- presentation
 
-def blank_sentence(item):
-    return item["zh"].replace(item["word"], f"____（{item['pinyin']}）", 1)
+HINT_KINDS = ("fill", "cloze")  # a bare ? shows or hides the pinyin of their blanks
+BLANK_PINYIN = re.compile(r"____（[^）]*）")
 
 
-def prompt_lines(item):
+def blank_sentence(item, pinyin=False):
+    return item["zh"].replace(item["word"], f"____（{item['pinyin']}）" if pinyin else "____", 1)
+
+
+def blank_cloze(item, pinyin=False):
+    """The retell with its blanks. It is stored with the pinyin, which is removed here unless asked for."""
+    if pinyin:
+        return item["cloze"]
+    return BLANK_PINYIN.sub("____", item["cloze"]).replace("________", "____ ____")  # keep neighbours apart
+
+
+def prompt_lines(item, pinyin=False):
+    """(lines to show, what to type). The pinyin of the blanks is only there when `pinyin` is set."""
     k = item["kind"]
+    toggle = f" (? {'hides' if pinyin else 'shows'} the pinyin)"
     if k == "mcq":
         lines = [item["q"]] + [f"  {l}. {o}" for l, o in zip("ABCD", item["options"])]
         return lines, "Letter (A-D)"
     if k == "cloze":
-        return [item["cloze"]], f"{len(item['blanks'])} words, in order, separated by spaces"
+        return [blank_cloze(item, pinyin)], f"{len(item['blanks'])} words, in order, separated by spaces" + toggle
     if k == "fill":
-        return [blank_sentence(item), f"({item['en']})"], "The missing word"
+        return [blank_sentence(item, pinyin), f"({item['en']})"], "The missing word" + toggle
     if k == "rearrange":
         return [f"  {n}. {c}" for n, c in enumerate(item["shuffled"], 1)] + [f"({item['en']})"], \
             "The numbers in order, e.g. 3 1 2 4 (or type the sentence)"
@@ -462,7 +475,8 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
     """Ask the items one by one and grade them, adding each result to `run` and saving the log
     after every item. Enter skips an item and ! flags a bad one. Returns True if every item was
     asked, False if you stopped (:q, Ctrl-C or the input ended). With a `lookup`, typing an unknown
-    word (or ?word) looks it up and asks the same item again."""
+    word (or ?word) looks it up and asks the same item again. A bare ? shows or hides the pinyin of
+    the blanks (fill and cloze); whether it was used is logged as `pinyin_hint`."""
     from lookup import lookup_query  # noqa: PLC0415
     total = len(items)
     try:
@@ -475,7 +489,18 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             if lookup and item["kind"] == "mcq":
                 hint += ", or type a word you don't know"
             response = inp(f"   {hint}\n   ▶ ")
-            while lookup and (query := lookup_query(response, item)) is not None:
+            pinyin = hinted = False
+            while (query := lookup_query(response, item)) is not None:
+                if not query and item["kind"] in HINT_KINDS:
+                    pinyin, hinted = not pinyin, True
+                    lines, hint = prompt_lines(item, pinyin)
+                    out("")
+                    for line in lines:
+                        out("   " + line)
+                    response = inp(f"   {hint}\n   ▶ ")
+                    continue
+                if not lookup:
+                    break
                 lookup(query, item)
                 response = inp(f"   ↩️ Back to the question: {hint}\n   ▶ ")
             while item["kind"] == "rearrange" and response.strip() and response.strip() not in (":q", "!") \
@@ -523,7 +548,8 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                     out(f"   💡 {item['why']}")
             run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
                                  "response": response, "seconds": round(time.time() - started, 1),
-                                 "item": item, **graded})
+                                 "item": item, **graded,
+                                 **({"pinyin_hint": hinted} if item["kind"] in HINT_KINDS else {})})
             log_run(log_path, date, run)
     except (KeyboardInterrupt, EOFError):
         return False
