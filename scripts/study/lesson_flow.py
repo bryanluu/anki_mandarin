@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.pos_labels import LABELS  # noqa: E402
 from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
-from exercises import ask_items, finish_run, log_run, new_run  # noqa: E402
+from exercises import ask_items, finish_run, log_run, new_run, text_items  # noqa: E402
 from lookup import Lookup  # noqa: E402
 from anki_inject import norm  # noqa: E402
 from prompts import STOP, Prompt  # noqa: E402
@@ -195,11 +195,49 @@ def anki_minutes_left(pacer, session_minutes, override=None):
 def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_words, mark_done, log_path,
                llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
                offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
-               lesson_words=None, make_card=None, max_reviews=None, warmup=None, screen=None):
-    """Run the whole guided lesson. Returns the run record, with timing. `screen` is the full-screen app."""
+               lesson_words=None, make_card=None, max_reviews=None, warmup=None, screen=None, material=None,
+               warmup_items=None):
+    """Run the whole guided lesson. Returns the run record, with timing. `screen` is the full-screen app.
+    With `material` (a Generation) each part is fetched when its section begins, waiting for it if it is
+    still being written; `warmup_items` is then how many warm-up items to plan for."""
     pacer = Pacer(inp, out, clock, pause, screen)
     run = new_run()
-    items = (exercises or {}).get("items", [])
+    material = material or {}
+
+    def fetch(key, value, show=None):
+        """This section's material: the value given, or what was written in the background."""
+        if key not in material:
+            return value
+        pacer.stop()  # waiting is not study time
+        pacer.show(show or key)
+        while True:
+            job = material.jobs[key]
+            if not job.finished.is_set():
+                began = time.time()
+                if screen:
+                    screen.loading(job)
+                found = material.wait(key, lambda: bool(screen and screen.stopping))
+                if screen:
+                    screen.loading(None)
+                run["waited_seconds"] = round(run.get("waited_seconds", 0) + time.time() - began, 1)
+                if not found:
+                    screen.stopping = False
+                    raise Quit
+            if not job.problems or job.accepted:
+                return job.result
+            for problem in job.problems:
+                out(f"   ⚠️ {problem}")
+            reply = inp(Prompt(f"\n   ⏎ Press Enter to try again, or s to go on without ({job.title}) ",
+                               f"{job.title}: some parts are missing. Try again?",
+                               [("Enter", "try again"), ("s", "go on without"), STOP])).strip().lower()
+            if reply == ":q":
+                raise Quit
+            if reply == "s":
+                job.accepted = True
+                return job.result
+            if not screen:
+                out("   ⏳ Trying again ...")
+            material.retry(key)
 
     lookup = Lookup(anki, llm, lesson_words, [w["word"] for w in day.new_words], date, run, inp, out,
                     make_card=make_card, default_section=day.sections[0].id)
@@ -207,16 +245,22 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     def ask(batch):
         return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
 
-    plan = plan_minutes(session_minutes, len((warmup or {}).get("items", [])))
+    plan = plan_minutes(session_minutes, len((warmup or {}).get("items", [])) if warmup_items is None else warmup_items)
     if screen:
         screen.plan(plan, session_minutes)
     finished = True
     try:
         intro(day, left, date, plan, session_minutes, pacer, out)
-        warm_up(warmup, ask, pacer, out)
+        warm_up(fetch("warmup", warmup), ask, pacer, out)
+        text_result = fetch("reading", text_result)
+        items = (exercises or {}).get("items", []) if "practice" not in material else text_items(text_result)
         reading(text_result, items, ask, pacer, out)
+        cards, complete = fetch("words", (cards, complete)) or ({}, False)
         word_cards(day, cards, pacer, out)
         grammar(day, pacer, out)
+        if "practice" in material:  # the cloze comes with the text, the rest was written apart
+            written = (fetch("practice", None) or {}).get("items", [])
+            items = [i for i in items if i["kind"] == "cloze"] + [i for i in written if i["kind"] not in ("mcq", "cloze")]
         practice = [i for i in items if i["kind"] != "mcq"]
         if practice:
             pacer.start("practice")
@@ -230,17 +274,26 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     pacer.show("finish")
     finish_run(run, log_path, date, finished, out)
 
-    add = complete
-    if not complete:
-        out("\n⚠️ Not adding anything to Anki: today's cards are incomplete (failed cards or --limit). "
-            "Rerun without --limit, or rerun to retry. The day is not marked done.")
-    elif not finished:
+    unwritten = "words" in material and not material.jobs["words"].finished.is_set()
+    if "words" in material and not unwritten:
+        cards, complete = material.jobs["words"].result or ({}, False)
+    add = complete or unwritten
+    if add and not finished:
         try:
             add = inp(Prompt("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ",
                              "You stopped early. Add the cards to Anki and mark the day done anyway?",
                              [("y", "yes"), ("Enter", "no")])).strip().lower() in ("y", "yes")
         except EOFError:
             add = False
+        if add and unwritten:
+            try:
+                cards, complete = fetch("words", None, show="finish") or ({}, False)
+            except (Quit, KeyboardInterrupt):
+                add = complete = False
+    if not complete and (add or finished or not unwritten):
+        add = False
+        out("\n⚠️ Not adding anything to Anki: today's cards are incomplete (failed cards or --limit). "
+            "Rerun without --limit, or rerun to retry. The day is not marked done.")
     lookups_done = False
     if add:
         minutes = anki_minutes_left(pacer, session_minutes, anki_minutes)

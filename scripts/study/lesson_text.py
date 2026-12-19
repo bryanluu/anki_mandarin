@@ -259,11 +259,19 @@ def _load(path):
     return json.loads(Path(path).read_text(encoding="utf-8")) if Path(path).exists() else {}
 
 
+def write_json(path, data):
+    """Write the file in one go: leaving in the middle keeps the old one instead of half a new one."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    part.replace(path)
+
+
 def _save(path, key, value):
     data = _load(path)
     data[key] = value
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(path, data)
 
 
 def build_lesson_text(day, cache_path, date, llm=generate_json, regenerate=False, out=print):

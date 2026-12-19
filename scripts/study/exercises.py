@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.ollama_client import generate_json  # noqa: E402
-from lesson_text import _load, _save  # noqa: E402
+from lesson_text import _load, _save, write_json  # noqa: E402
 from prompts import STOP, Prompt, indent  # noqa: E402
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
@@ -243,6 +243,17 @@ def claims_no_mistake(response):
     return squash(response) in {squash(x) for x in NO_CHANGE}  # Enter is always "skip", so it is not here
 
 
+def text_items(text_result):
+    """The items that come with the readings: comprehension questions and the retell cloze."""
+    items, texts = [], (text_result or {}).get("items", [])
+    for it in texts:
+        per = 2 if len(texts) == 1 else 1  # keep two-text days short
+        items += [{"kind": "mcq", "section": it["section"], "n": n, **m} for n, m in enumerate(it["mcqs"][:per], 1)]
+    if (text_result or {}).get("retell"):
+        items.append({"kind": "cloze", **text_result["retell"]})
+    return items
+
+
 def build_exercises(day, text_result, cache_path, date, llm=generate_json, regenerate=False, out=print):
     """All exercises for the day, cached in the day's file. Returns {"items": [...], "warnings": [...]}."""
     pool = [w for w in day.new_words if w["pos"]] or [w for w in day.known_words if w["pos"]]
@@ -252,14 +263,8 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
     if cached.get("words") == key and cached.get("stamp") == stamp and cached.get("items"):
         out("exercises (cached)")
         return {"items": with_clean(cached["items"], date), "warnings": cached.get("warnings", [])}
-    items, warnings = [], []
+    items, warnings = text_items(text_result), []
     if text_result:
-        for it in text_result["items"]:
-            per = 2 if len(text_result["items"]) == 1 else 1  # keep two-text days short
-            for n, m in enumerate(it["mcqs"][:per], 1):
-                items.append({"kind": "mcq", "section": it["section"], "n": n, **m})
-        if text_result.get("retell"):
-            items.append({"kind": "cloze", **text_result["retell"]})
         items += reply_items(text_result, COUNTS["reply"], f"{date}")
     for kind in ("fill", "rearrange", "translate", "fix"):
         if not pool or not COUNTS[kind]:
@@ -478,8 +483,7 @@ EMOJI = {"mcq": "🧠", "cloze": "🧩", "fill": "✏️", "rearrange": "🔀", 
 def log_run(path, date, run):
     data = _load(path) or {"date": date, "runs": []}
     data["runs"] = [r for r in data["runs"] if r["started"] != run["started"]] + [run]
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(path, data)
 
 
 def new_run():

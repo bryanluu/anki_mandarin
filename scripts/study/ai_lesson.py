@@ -34,12 +34,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _paths import DATA_DIR  # noqa: E402
 from utils.ollama_client import generate_json, require_ollama  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
-from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E402
-from exercises import build_exercises, show_exercises  # noqa: E402
+from lesson_text import build_lesson_text, show_grammar, show_reading, write_json  # noqa: E402
+from exercises import COUNTS, GENERATORS, build_exercises, show_exercises  # noqa: E402
 from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
-from prompts import STOP, Prompt  # noqa: E402
-from warmup import build_queue, build_warmup, due_items, load_logs  # noqa: E402
+from generation import Generation  # noqa: E402
+from warmup import build_queue, build_warmup, due_items, fresh_target, load_logs  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
@@ -329,10 +329,9 @@ def load_cache(path):
 def save_cache(path, sections, cards):
     """Save the cards, keeping anything else in the day's file (such as the reading texts)."""
     path = Path(path)
-    path.parent.mkdir(exist_ok=True)
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     data.update({"sections": sections, "cards": cards})
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(path, data)
 
 
 def build_cards(day, cache_path, llm=generate_json, limit=None, regenerate=False, out=print):
@@ -418,7 +417,7 @@ def logged_anki_minutes(path):
     return None
 
 
-def full_screen(plain=False):
+def full_screen(plain=False, material=None):
     """The full-screen app, or None when it was not asked for or cannot run here."""
     if plain or not (sys.stdin.isatty() and sys.stdout.isatty()) or os.environ.get("TERM", "dumb") == "dumb":
         return None
@@ -427,7 +426,7 @@ def full_screen(plain=False):
     except ImportError as e:
         print(f"⚠️ No full-screen app ({e}). Install it with: pip install --user prompt_toolkit")
         return None
-    return StudyApp()
+    return StudyApp(material=material)
 
 
 def main():
@@ -488,29 +487,44 @@ def main():
                                                 "english": w.get("english", ""), "section": s.id})
     cache = LESSONS_DIR / f"{args.date}.json"
 
-    def generate():
-        """Everything Qwen writes for the day: (text_result, cards, exercises, warmup, problems, complete)."""
+    chosen = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date)[0] if with_warmup else []
+    material = Generation()
+
+    def write_warmup(out):
+        return build_warmup(STUDY_LOGS_DIR, cache, args.date, lesson_words, regenerate=args.regenerate, out=out), []
+
+    def write_reading(out):
+        result = build_lesson_text(day, cache, args.date, regenerate=args.regenerate, out=out)
+        return result, [f"{key} could not be generated: {why}" for key, why in (result.get("failed") or {}).items()]
+
+    def write_cards(out):
+        cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate, out=out)
+        return (cards, not failed and args.limit is None), [f"card for {w} could not be generated: {why}" for w, why in failed.items()]
+
+    def write_practice(out):
+        text_result = material.jobs["reading"].result if "reading" in material else None
+        return build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate, out=out), []
+
+    if chosen:
+        material.add("warmup", "🔥", "Warm-up", write_warmup, sum(bool(e["fresh"] and fresh_target(e["original"])) for e in chosen))
+    if not args.no_dialogue:
+        material.add("reading", "📖", "Reading", write_reading, len(day.sections) + 1)
+    material.add("words", "🆕", "New words", write_cards, len(day.new_words[:args.limit]))
+    if not args.skip_exercises:
+        material.add("practice", "✏️", "Practice", write_practice, sum(1 for n in (COUNTS[k] for k in GENERATORS) if n))
+
+    def write_everything():
+        """Dry run and plain mode: nothing is shown until all of it is there."""
         print("\n⏳ Generating today's lesson with Qwen. This takes a few minutes the first time; "
               "everything is saved, so a rerun is quick.\n")
-        text_result = exercises = warmup = None
-        if not args.no_dialogue:
-            text_result = build_lesson_text(day, cache, args.date, regenerate=args.regenerate)
-        cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate)
-        if not args.skip_exercises:
-            exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
-        if with_warmup:
-            warmup = build_warmup(STUDY_LOGS_DIR, cache, args.date, lesson_words, regenerate=args.regenerate)
-        problems = [f"{key} could not be generated (rerun to retry): {why}"
-                    for key, why in ((text_result or {}).get("failed") or {}).items()]
-        problems += [f"card for {word} could not be generated (rerun to retry): {why}" for word, why in failed.items()]
-        problems += (warmup or {}).get("warnings", [])
-        for problem in problems:
-            print(f"⚠️ {problem}")
+        material.out = print
+        material.start().wait_all()
         print("\n✅ Lesson ready.")
-        return text_result, cards, exercises, warmup, problems, not failed and args.limit is None
 
     if args.dry_run:
-        text_result, cards, exercises, warmup, _, complete = generate()
+        write_everything()
+        text_result, exercises, warmup = (material.jobs[k].result if k in material else None for k in ("reading", "practice", "warmup"))
+        cards, complete = material.jobs["words"].result or ({}, False)
         if warmup and warmup["items"]:
             waiting = f", {warmup['waiting']} more waiting" if warmup["waiting"] else ""
             show_exercises({"items": warmup["items"], "warnings": []}, title=f"Warm-up: {len(warmup['items'])} items{waiting}")
@@ -529,20 +543,18 @@ def main():
         return
 
     def lesson(app=None):
-        text_result, cards, exercises, warmup, problems, complete = generate()
-        if app and problems:  # the lesson opens the next section at once, so let them be read first
-            reply = app.inp(Prompt("\n   ⏎ Press Enter to go on without these ", "Some parts are missing, see above. Go on without them?",
-                                   [("Enter", "go on"), STOP]))
-            if reply.strip() == ":q":
-                return None
         ui = {"inp": app.inp, "out": app.out, "screen": app} if app else {}
-        return run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
+        return run_lesson(day, left, args.date, None, {}, None, anki=anki, deck_words=deck_words,
                           lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,
                           mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
                           session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
-                          offer_limits=not args.no_limits, sync=not args.no_sync, complete=complete,
-                          pause=not args.no_pause, warmup=warmup, **ui)
-    app = full_screen(args.plain)
+                          offer_limits=not args.no_limits, sync=not args.no_sync, material=material,
+                          pause=not args.no_pause, warmup_items=len(chosen), **ui)
+    app = full_screen(args.plain, material)
+    if app:
+        material.start()  # in the background: each section waits for its own part
+    else:
+        write_everything()
     try:
         app.run(lesson) if app else lesson()
     except KeyboardInterrupt:

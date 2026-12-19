@@ -15,6 +15,7 @@ from prompt_toolkit.input import DummyInput, create_pipe_input  # noqa: E402
 from prompt_toolkit.output import DummyOutput  # noqa: E402
 
 import ai_lesson as a  # noqa: E402
+import generation as g  # noqa: E402
 import lesson_flow as f  # noqa: E402
 import test_lesson_flow as tf  # noqa: E402
 import test_warmup as tw  # noqa: E402
@@ -44,12 +45,12 @@ def until(check, what="the app"):
     raise AssertionError(f"timed out waiting for {what}")
 
 
-def drive(lesson, user, columns=80, rows=24):
+def drive(lesson, user, columns=80, rows=24, material=None):
     """Run lesson(app) with user(app, press, answer) typing in another thread.
     Returns (app, printed on exit, what run() raised)."""
     failed, raised, printed = [], None, io.StringIO()
     with create_pipe_input() as keys, contextlib.redirect_stdout(printed):
-        app = tui.StudyApp(keys, Screen(columns, rows))
+        app = tui.StudyApp(keys, Screen(columns, rows), material=material)
         app.sent, send = [], app._answer
         app._answer = lambda reply: (app.sent.append(reply), send(reply))
 
@@ -162,15 +163,15 @@ def test_look_back_scroll_and_enter_returns_without_answering():
     def user(app, press, answer):
         until(lambda: app.prompt)
         press("abc")
-        press(CTRL_P, lambda: app.viewed.key == "prepare")
-        assert app.viewed.top == 0 and "Looking back at Preparing" in text(app._ask_rows())
+        press(CTRL_P, lambda: app.viewed.key == "intro")
+        assert app.viewed.top == 0 and "Looking back at Intro" in text(app._ask_rows())
         press(PGDN, lambda: app.viewed.top > 0)
         press(PGUP, lambda: app.viewed.top == 0)
         press("\x06", lambda: app.viewed.top > 0)  # Ctrl-F and Ctrl-B, for keyboards without PgUp/PgDn
         press("\x02", lambda: app.viewed.top == 0)
         press(ENTER, lambda: app.viewed.key == "reading")
         assert app.prompt and not got
-        press(CTRL_P, lambda: app.viewed.key == "prepare")
+        press(CTRL_P, lambda: app.viewed.key == "intro")
         press(ESC, lambda: app.viewed.key == "reading")
         answer("d")
     drive(lesson, user)
@@ -329,23 +330,93 @@ def test_stop_shows_both_keys_and_late_time_stands_out():
     assert ("class:tab.late", "8/6 min") in app._tabs()
 
 
-def test_preparing_shows_prints_and_leaves_the_lesson_clock_alone():
-    now = [0.0]
+def written_by(go):
+    """A Generation whose reading is ready once the event `go` is set, and whose words are never reached before."""
+    material = g.Generation()
+
+    def reading(out):
+        out("[T1] dialogue ...")
+        go.wait(5)
+        return "the text", []
+    material.add("reading", "📖", "Reading", reading, 2)
+    material.add("words", "🆕", "New words", lambda out: ("cards", []), 3)
+    return material
+
+
+def test_loading_screen_shows_progress_and_does_not_count_as_study_time():
+    go, now = threading.Event(), [0.0]
+    material = written_by(go)
 
     def lesson(app):
         app.clock = lambda: now[0]
-        print("[1/2] 材料 ...")
-        now[0] = 600
-        app.plan({"intro": 1}, 55)
-        app.section("intro")
-        app.out("hello")
+        app.plan({"reading": 6}, 55)
+        app.section("reading")
+        app.loading(material.jobs["reading"])
+        material.wait("reading")
+        app.loading(None)
+        app.out("here it is")
         app.inp(ASK)
 
     def user(app, press, answer):
+        until(lambda: app.waiting and material.log)
+        now[0] = 600
+        assert app.on_screen() is app.material_view and "still writing this section (0/2)" in app._busy_text()
+        assert "⏳ 0/5" in text(app._tabs()) and app._times() == ("0/6 min", "total 0/55")
+        go.set()
         until(lambda: app.prompt)
-        assert app.sections["prepare"].lines == ["[1/2] 材料 ..."] and app._times() == ("0/1 min", "total 0/55")
+        assert app.on_screen() is app.current and app._times() == ("0/6 min", "total 0/55")
         answer("")
-    drive(lesson, user)
+    drive(lesson, user, material=material.start())
+
+
+def test_tab_opens_and_closes_the_overview_anywhere():
+    go = threading.Event()
+    material, got = written_by(go), []
+
+    def lesson(app):
+        app.out("hello")
+        got.append(app.inp(ASK))
+
+    def user(app, press, answer):
+        until(lambda: app.prompt and material.log)
+        assert "Tab" in text(app._bar_rows()[-1]) or "Tab" in text(app._bar_rows()[-2])
+        press("ab\t", lambda: app.viewed is app.material_view)
+        shown = app.section_text()
+        assert "📦  Lesson material   being written" in shown and "⏳ Reading" in shown and "[T1] dialogue ..." in shown
+        assert "waiting" in shown and "Tab or Esc" in text(app._ask_rows())
+        press("\t", lambda: app.viewed is app.current)
+        press("\t", lambda: app.viewed is app.material_view)
+        press(CTRL_P, lambda: app.viewed is app.current)
+        press("\t", lambda: app.viewed is app.material_view)
+        press(ENTER, lambda: app.viewed is app.current)
+        go.set()
+        until(lambda: not material.busy())
+        assert "⏳" not in text(app._tabs()) and "all written" in "\n".join(app.material_view.content())
+        answer("c")
+    drive(lesson, user, material=material.start())
+    assert got == ["abc"]
+
+
+def test_ctrl_c_gets_out_of_the_loading_screen():
+    go = threading.Event()
+    material, asked = written_by(go), []
+
+    def lesson(app):
+        with tempfile.TemporaryDirectory() as d:
+            day, *_ = tf.setup(d)
+            return f.run_lesson(day, 9, "2026-12-19", None, {}, None, anki=tf.ta.FakeAnki(), deck_words=lambda: [],
+                                mark_done=asked.append, log_path=Path(d) / "l.json", llm=None, inp=app.inp, out=app.out,
+                                screen=app, material=material, warmup_items=0)
+
+    def user(app, press, answer):
+        answer("")  # the intro
+        until(lambda: app.waiting)
+        press(CTRL_C, lambda: app.prompt is not None)
+        assert "You stopped early" in app.prompt
+        answer("n")
+    app, printed, raised = drive(lesson, user, material=material.start())
+    go.set()
+    assert raised is None and not app.result["finished"] and asked == [] and "incomplete" not in printed
 
 
 def test_plain_mode_without_a_terminal_or_when_asked():

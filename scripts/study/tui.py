@@ -28,10 +28,11 @@ from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 from lesson_flow import PLAN
 from prompts import STOP, Prompt
 
-SECTIONS = [("prepare", "⏳", "Preparing")] + [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
+SECTIONS = [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
 APP_KEYS = [("↑/↓", "scroll"), ("^B/^F", "page up/down"), ("^P/^N", "sections"), ("^Y", "copy"), ("^T", "text view")]
+MATERIAL_KEY = ("Tab", "what Qwen is writing")
 # Each section's colour, for its tab and its title
-COLOURS = {"prepare": "#585858", "intro": "#005f87", "warmup": "#af5f00", "reading": "#005faf", "words": "#00875f",
+COLOURS = {"material": "#585858", "intro": "#005f87", "warmup": "#af5f00", "reading": "#005faf", "words": "#00875f",
            "grammar": "#5f5faf", "practice": "#875faf", "finish": "#5f8700", "anki": "#5f5f87"}
 STYLE = Style.from_dict({
     "tabs": "bg:#303030 #a8a8a8", "tab.done": "#87d787", "tab.item": "bold #ffffff", "tab.late": "bold #ffaf5f",
@@ -43,7 +44,7 @@ STYLE = Style.from_dict({
     "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
     **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
-LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "💡": "class:quiet",
+LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "⏳": "class:busy", "·": "class:quiet", "█": "class:good", "░": "class:good", "💡": "class:quiet",
                "🧐": "class:quiet"}
 BAND = re.compile(r"\S  \S")          # a section title: "📖  Reading 1/1"
 COUNT = re.compile(r"(?<=^. )\d+/\d+")  # a question title: "🌐 2/4 · Translate"
@@ -183,20 +184,36 @@ class Section:
         self.unread = 0     # first line added since the last answer
         self.top = None     # first row on screen once you have scrolled, None: placed automatically
 
+    def content(self):
+        return list(self.lines)
+
     def rows(self, width):
         """(rows, the row at which the unread lines start)."""
         rows, unread = [], 0
-        for n, line in enumerate(list(self.lines)):
+        content = self.content()
+        for n, line in enumerate(content):
             if n == self.unread:
                 unread = len(rows)
             rows += [(line, *cut) for cut in cuts(line, width)]
-        return rows, unread if self.unread < len(self.lines) else len(rows)
+        return rows, unread if self.unread < len(content) else len(rows)
 
     def first_row(self, width, height):
         """Show the end, unless what is new is taller than the screen: then start where it begins."""
         rows, unread = self.rows(width)
         last = max(0, len(rows) - height)
         return min(last, unread if self.top is None else self.top), last, rows
+
+
+class MaterialView(Section):
+    """What Qwen is writing in the background. Tab opens it."""
+
+    def __init__(self, material):
+        super().__init__("material", "📦", "Lesson material")
+        self.material = material
+
+    def content(self):
+        ready = "all written" if not self.material.busy() else "being written"
+        return [clean(x) for x in (f"{self.emoji}  {self.title}   {ready}", "", *self.material.describe())]
 
 
 class Body(UIControl):
@@ -207,7 +224,7 @@ class Body(UIControl):
 
     def create_content(self, width, height):
         self.width, self.height = width, height = max(1, width), max(1, height or 1)
-        first, last, rows = self.app.viewed.first_row(width, height)
+        first, last, rows = self.app.on_screen().first_row(width, height)
         self.below = last - first
         shown = rows[first:first + height]
         return UIContent(get_line=lambda i: self.draw(*shown[i]), line_count=len(shown), show_cursor=False)
@@ -215,7 +232,7 @@ class Body(UIControl):
     def draw(self, line, pad, start, end):
         if BAND.match(line):  # a section title, as a band across the screen
             text = pad + line[start:end]
-            return [(f"class:section.{self.app.viewed.key}", text + " " * (self.width - get_cwidth(text)))]
+            return [(f"class:section.{self.app.on_screen().key}", text + " " * (self.width - get_cwidth(text)))]
         return [("", pad), *join(line[start:end], paint(line)[start:end])]
 
 
@@ -242,10 +259,10 @@ class Capture:
 # ------------------------------------------------------------------------- app
 
 class StudyApp:
-    def __init__(self, input=None, output=None, clock=time.monotonic):
+    def __init__(self, input=None, output=None, clock=time.monotonic, material=None):
         self.clock = clock
         self.sections = {k: Section(k, e, t) for k, e, t in SECTIONS}
-        self.current = self.viewed = self.sections["prepare"]
+        self.current = self.viewed = self.sections["intro"]
         self.plan_minutes, self.session_minutes = {}, None
         self.began = self.entered = clock()
         self.progress = None            # (3, 7) while asking question 3 of 7
@@ -256,10 +273,15 @@ class StudyApp:
         self.note = ""                  # a short message in the answer area, gone at the next key
         self.transcript, self.error, self.result = [], None, None
         self.terminal = sys.stdout
+        self.material = material        # a Generation, or None when everything was given
+        self.material_view = MaterialView(material) if material else None
+        self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
         self.app = Application(layout=self._layout(), key_bindings=self._keys(), style=STYLE, full_screen=True,
                                mouse_support=False, input=input, output=output or create_output())
+        if material:
+            material.on_change = self.app.invalidate
 
     # -- what the lesson calls, from its own thread
     def out(self, text=""):
@@ -308,6 +330,16 @@ class StudyApp:
             new.unread, new.top = len(new.lines), None
         self.app.invalidate()
 
+    def loading(self, job):
+        """The section waits for this job, or, with None, no longer. Waiting does not count as study time."""
+        if job:
+            self.wait_began, self.waiting = self.clock(), job
+            self.material_view.top = 0
+        elif self.waiting:
+            waited = self.clock() - self.wait_began
+            self.began, self.entered, self.waiting = self.began + waited, self.entered + waited, None
+        self.app.invalidate()
+
     # -- running
     def run(self, lesson):
         """Run lesson(self) with the screen on. Returns its result, or raises what it raised."""
@@ -349,7 +381,7 @@ class StudyApp:
         import asyncio  # noqa: PLC0415
         shown = None
         while True:
-            now = (self._times(), self._busy_text())
+            now = (self._times(), self._busy_text(), self._material_clock())
             if now != shown:
                 shown = now
                 self.app.invalidate()
@@ -386,7 +418,21 @@ class StudyApp:
     def visible_sections(self):
         return [s for s in self.sections.values() if s.lines or s is self.current]
 
+    def on_screen(self):
+        """The viewed section, or the overview while the section is still empty because it is being written."""
+        if self.waiting and self.viewed is self.current and not self.current.lines:
+            return self.material_view
+        return self.viewed
+
+    def toggle_material(self):
+        if self.material_view:
+            self.viewed = self.current if self.viewed is self.material_view else self.material_view
+            self.material_view.top = 0
+
     def look(self, step):
+        if self.viewed is self.material_view:
+            self.viewed = self.current
+            return
         near = self.visible_sections()
         at = near.index(self.viewed) + step
         if 0 <= at < len(near):
@@ -395,11 +441,11 @@ class StudyApp:
                 self.viewed.top = 0
 
     def scroll(self, rows):
-        first, last, _ = self.viewed.first_row(self.body.width, self.body.height)
-        self.viewed.top = max(0, min(last, first + rows))
+        first, last, _ = self.on_screen().first_row(self.body.width, self.body.height)
+        self.on_screen().top = max(0, min(last, first + rows))
 
     def section_text(self):
-        return original("\n".join(self.viewed.lines)).strip("\n")
+        return original("\n".join(self.viewed.content())).strip("\n")
 
     def copy(self):
         """Send the section to the terminal's clipboard (OSC 52). Whether the terminal took it is unknown."""
@@ -423,7 +469,7 @@ class StudyApp:
         return self.app.output.get_size().columns
 
     def _times(self):
-        now = self.clock()
+        now = self.wait_began if self.waiting else self.clock()
         spent = int((self.current.seconds + now - self.entered) / 60)
         planned = self.plan_minutes.get(self.current.key)
         section = f"{spent}/{planned} min" if planned else f"{spent} min"
@@ -447,7 +493,10 @@ class StudyApp:
                 left.append(("class:tabs", f" {s.emoji} "))
         room = self._width() - fragment_list_width(left)
         time_used = ("class:tab.late" if late else "class:tabs", section)
-        right = [[("class:tab.item", item)]] * bool(item) + [[time_used], [("class:tabs", total)]]
+        written = []
+        if self.material and self.material.busy():
+            written = [[("class:busy", "⏳ {}/{}".format(*self.material.progress()))]]
+        right = written + [[("class:tab.item", item)]] * bool(item) + [[time_used], [("class:tabs", total)]]
         while right:  # on a narrow screen the total goes first, then everything
             pieces = [piece for n, part in enumerate(right) for piece in [("class:tabs", " · ")] * bool(n) + part]
             if fragment_list_width(pieces) + 2 <= room:
@@ -455,13 +504,18 @@ class StudyApp:
             right.pop() if len(right) > 1 else right.clear()
         return left + [("class:tabs", " " * room)]
 
+    def _material_clock(self):
+        """Changes every second while the overview is open and something is being written."""
+        return int(self.clock()) if self.viewed is self.material_view and self.material and self.material.busy() else 0
+
     def _busy_text(self):
         if self.prompt is not None:
             return ""
         if self.stopping:
             return "⏳ Stopping after this step. Ctrl-C again leaves right now."
-        if self.current.key == "prepare":  # no question yet, only Qwen writing
-            return f"⏳ Qwen is writing the lesson... {int(self.clock() - self.busy_since)} s"
+        if self.waiting:
+            done = f"{self.waiting.done()}/{self.waiting.steps}"
+            return f"⏳ Qwen is still writing this section ({done}). It opens by itself... {int(self.clock() - self.wait_began)} s"
         asked = self.last_prompt is not None and ("!", "bad item") in self.last_prompt.actions
         waited = int(self.clock() - self.busy_since)
         return ("⏳ Checking your answer..." if asked else "⏳ Working...") + (f" {waited} s" if waited >= 2 else "")
@@ -470,6 +524,8 @@ class StudyApp:
         width, prompt = self._width() - 1, self.prompt
         if self.note:
             text, style = self.note, "class:note"
+        elif self.viewed is self.material_view:
+            text, style = f"Tab or Esc returns to {self.current.title}.", "class:note"
         elif self.viewed is not self.current:
             text, style = f"Looking back at {self.viewed.title}. Esc returns to {self.current.title}.", "class:note"
         elif prompt is None:
@@ -485,7 +541,8 @@ class StudyApp:
         back = self.viewed is not self.current
         actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
         actions = [("^C or :q", "stop") if pair == STOP else pair for pair in actions]
-        return pack(actions, self._width()) + pack(APP_KEYS, self._width())
+        keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material)
+        return pack(actions, self._width()) + pack(keys, self._width())
 
     def _layout(self):
         def rows(get):
@@ -524,6 +581,7 @@ class StudyApp:
         bind("c-p")(lambda: self.look(-1))
         bind("c-n")(lambda: self.look(1))
         bind("c-y")(self.copy)
+        bind("tab")(self.toggle_material)
         bind("c-t")(self.text_view)
 
         @bind("escape", eager=True)  # at once, instead of waiting for an Alt combination
