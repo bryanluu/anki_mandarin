@@ -67,7 +67,7 @@ def test_headers_keep_the_count_but_not_the_keys():
     f.header(out.append, "✏️", "Practice", "7 items", "Enter skips · :q stops")
     f.header(out.append, "📐", "Grammar")
     assert "7 items · Enter skips · :q stops" in out[0] and "7 items" in out[0].short and "Enter" not in out[0].short
-    assert out[1] == out[1].short
+    assert f.RULE in out[1] and out[1].short == "\n📐  Grammar"
 
 
 if __name__ == "__main__":

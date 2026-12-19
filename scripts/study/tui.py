@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from functools import lru_cache
+from itertools import groupby
 
 from prompt_toolkit.application import Application, run_in_terminal
 from prompt_toolkit.buffer import Buffer
@@ -29,16 +30,34 @@ from prompts import STOP, Prompt
 
 SECTIONS = [("prepare", "⏳", "Preparing")] + [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
 APP_KEYS = [("↑/↓", "scroll"), ("^B/^F", "page up/down"), ("^P/^N", "sections"), ("^Y", "copy"), ("^T", "text view")]
-STYLE = Style.from_dict({"tabs": "bg:#303030 #a8a8a8", "tab.now": "bold #ffffff", "tab.view": "bold #ffd75f",
-                         "ask": "bold", "busy": "#d7af5f", "mark": "#5fafff bold", "note": "#ffd75f",
-                         "bar": "bg:#303030 #a8a8a8", "bar.key": "bold #ffffff", "line": "#585858",
-                         "good": "#87d787", "slip": "#ffd75f", "bad": "#ff8787", "title": "bold #87d7ff", "rule": "#5f87af",
-                         "quiet": "#a8a8a8"})
+# Each section's colour, for its tab and its title
+COLOURS = {"prepare": "#585858", "intro": "#005f87", "warmup": "#af5f00", "reading": "#005faf", "words": "#00875f",
+           "grammar": "#5f5faf", "practice": "#875faf", "finish": "#5f8700", "anki": "#5f5f87"}
+STYLE = Style.from_dict({
+    "tabs": "bg:#303030 #a8a8a8", "tab.done": "#87d787", "tab.item": "bold #ffffff", "tab.late": "bold #ffaf5f",
+    "ask": "bold #87d7ff", "busy": "#d7af5f", "note": "#ffd75f", "line": "#585858",
+    "bar": "bg:#303030 #a8a8a8", "bar.key": "bg:#4e4e4e bold #ffffff", "bar.stop": "bg:#870000 bold #ffffff",
+    "good": "#87d787", "slip": "#ffd75f", "bad": "bold #ff8787", "quiet": "#a8a8a8", "title": "bold #87d7ff",
+    "count": "bold #ffd75f", "mark": "bg:#1c3a5f bold #afd7ff", "blank": "bg:#ffd75f bold #000000", "pinyin": "#ffafd7",
+    "key": "bold #ffd75f", "word": "bold #ffffff", "right": "bold #87d787",
+    "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
+    **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
 LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "💡": "class:quiet",
-               "━": "class:rule", "🧐": "class:quiet"}
-TITLE = re.compile(r"\S+  \S|\S+ \d+/\d+( |$)")  # "📖  Reading 1/1" or "🌐 2/4 · Translate"
-
+               "🧐": "class:quiet"}
+BAND = re.compile(r"\S  \S")          # a section title: "📖  Reading 1/1"
+COUNT = re.compile(r"(?<=^. )\d+/\d+")  # a question title: "🌐 2/4 · Translate"
+BLANK = re.compile(r"_{4}")
+TONES = "āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ"
+PINYIN = re.compile(rf"[A-Za-zü{TONES}]*[{TONES}][A-Za-zü'{TONES}]*")
+READING = re.compile(rf"[\u4e00-\u9fff]   ([A-Za-zü' {TONES}]+)$")  # after a word: also syllables without a tone
+ENGLISH = re.compile(r"\([^()]*[A-Za-z]{2}[^()]*\)")
+SPEAKER = re.compile(r"^   ([^\s：]{1,6}：)")
+CHOICE = re.compile(r"^ +([A-D]|\d)\. ")
+WORD = re.compile(r"^   ([\u4e00-\u9fff]+)  ")
+SOLUTION = re.compile(r"^   .*?(?:Answer|Reference|More natural): (.+)")
+CHINESE = re.compile(r"[\u4e00-\u9fff]+")
+SPEAKERS = {}  # name -> its colour number, in the order they first speak
 
 # ------------------------------------------------------------------------ text
 
@@ -49,12 +68,14 @@ STAND_INS = {}  # "✏️" -> the one character that holds its place while the s
 def stand_in(match):
     """prompt_toolkit counts ✏️ (✏ plus an invisible "draw as emoji" mark) as one cell, but tmux and
     most terminals draw two, which would shift the rest of the row. So it is laid out as a private
-    character that is two cells wide, and drawn as the emoji."""
+    character that is two cells wide, and drawn as the emoji.
+    Both cells are blanked first: tmux draws ✏ in one cell and then widens it, and if an old emoji began
+    in the second cell, what is left of it makes the next write erase the new one."""
     emoji = match.group(0)
     if emoji not in STAND_INS:
         char = STAND_INS[emoji] = chr(0xE000 + len(STAND_INS))
-        _CHAR_SIZES_CACHE[char] = _CHAR_SIZES_CACHE[emoji] = 2
-        Char.display_mappings[char] = emoji
+        drawn = Char.display_mappings[char] = "  \b\b" + emoji
+        _CHAR_SIZES_CACHE[char] = _CHAR_SIZES_CACHE[drawn] = 2
     return STAND_INS[emoji]
 
 
@@ -71,27 +92,72 @@ def original(text):
 
 
 @lru_cache(maxsize=4096)
-def wrap(line, width):
-    """The line cut into rows of at most `width` cells. English breaks at spaces, Chinese anywhere, and
-    the following rows keep the line's indent."""
+def cuts(line, width):
+    """Where to cut the line into rows of at most `width` cells: (indent to add, start, end) per row.
+    English breaks at spaces, Chinese anywhere, and the following rows keep the line's indent."""
     indent = line[:len(line) - len(line.lstrip(" "))]
     if len(indent) > width // 2:
         indent = ""
-    rows, row, used, space = [], "", 0, 0  # space: where the row could be cut
-    for ch in line:
+    rows, pad, start, used, space = [], "", 0, 0, 0  # space: where the row could be cut
+    for i, ch in enumerate(line):
         size = get_cwidth(ch)
-        if used + size > width and row.strip():
-            cut = space if ch != " " and ch.isascii() and row[-1:].isascii() and row[:space].strip() else len(row)
-            rows.append(row[:cut].rstrip())
-            row = indent + row[cut:].lstrip()
-            used, space = get_cwidth(row), 0
+        if used + size > width and line[start:i].strip():
+            in_word = ch != " " and ch.isascii() and line[i - 1].isascii()
+            cut = space if in_word and line[start:space].strip() else i
+            rows.append((pad, start, start + len(line[start:cut].rstrip())))
+            pad, start = indent, cut + (len(line[cut:i]) - len(line[cut:i].lstrip()))
+            if ch == " ":
+                start = i + 1
+            used, space = len(pad) + get_cwidth(line[start:i]), start
             if ch == " ":
                 continue
-        row += ch
         used += size
         if ch == " " or size == 2:
-            space = len(row)
-    return tuple(rows + [row])
+            space = i + 1
+    return tuple(rows + [(pad, start, len(line))])
+
+
+def wrap(line, width):
+    """The line's rows as text."""
+    return tuple(pad + line[start:end] for pad, start, end in cuts(line, width))
+
+
+@lru_cache(maxsize=4096)
+def paint(line):
+    """One style per character: the line's own colour, with the parts that matter picked out."""
+    start = original(line.lstrip(" "))[:1]
+    emoji = line[:1] and get_cwidth(line[0]) == 2 and not CHINESE.match(line) and not line[0].isalnum()
+    base = LINE_STYLES.get(start) or ("class:title" if emoji and start not in "，。！？：；（）" else "")
+    styles = [base] * len(line)
+
+    def mark(pattern, style, group=0):
+        for m in pattern.finditer(line):
+            styles[m.start(group):m.end(group)] = [style] * (m.end(group) - m.start(group))
+    if base == "class:mark":  # your own answer stays as it is
+        indent = len(line) - len(line.lstrip(" "))
+        return [""] * indent + styles[indent:]
+    if base in ("class:quiet", "class:slip"):
+        mark(CHINESE, "class:word")
+    mark(WORD, "class:word", 1)
+    mark(ENGLISH, "class:quiet")
+    mark(PINYIN, "class:pinyin")
+    mark(READING, "class:pinyin", 1)
+    mark(COUNT, "class:count")
+    mark(CHOICE, "class:key", 1)
+    speaker = SPEAKER.match(line)
+    if speaker:
+        mark(SPEAKER, f"class:who{SPEAKERS.setdefault(speaker.group(1), len(SPEAKERS)) % 4}", 1)
+    mark(SOLUTION, "class:right", 1)
+    mark(BLANK, "class:blank")
+    return styles
+
+
+def join(chars, styles):
+    """Characters and their styles as (style, text) pieces."""
+    pieces = []
+    for style, group in groupby(zip(styles, chars), key=lambda pair: pair[0]):
+        pieces.append((style, "".join(ch for _, ch in group)))
+    return pieces
 
 
 def pack(pairs, width, sep=" · "):
@@ -105,7 +171,7 @@ def pack(pairs, width, sep=" · "):
         if row:
             row.append(("class:bar", sep))
             used += len(sep)
-        row += [("class:bar.key", key), ("class:bar", " " + meaning)]
+        row += [("class:bar.stop" if meaning == "stop" else "class:bar.key", key), ("class:bar", " " + meaning)]
         used += size
     return rows + [row]
 
@@ -123,7 +189,7 @@ class Section:
         for n, line in enumerate(list(self.lines)):
             if n == self.unread:
                 unread = len(rows)
-            rows += [(line, r) for r in wrap(line, width)]
+            rows += [(line, *cut) for cut in cuts(line, width)]
         return rows, unread if self.unread < len(self.lines) else len(rows)
 
     def first_row(self, width, height):
@@ -144,8 +210,13 @@ class Body(UIControl):
         first, last, rows = self.app.viewed.first_row(width, height)
         self.below = last - first
         shown = rows[first:first + height]
-        return UIContent(get_line=lambda i: [(self.app.line_style(shown[i][0]), shown[i][1])], line_count=len(shown),
-                         show_cursor=False)
+        return UIContent(get_line=lambda i: self.draw(*shown[i]), line_count=len(shown), show_cursor=False)
+
+    def draw(self, line, pad, start, end):
+        if BAND.match(line):  # a section title, as a band across the screen
+            text = pad + line[start:end]
+            return [(f"class:section.{self.app.viewed.key}", text + " " * (self.width - get_cwidth(text)))]
+        return [("", pad), *join(line[start:end], paint(line)[start:end])]
 
 
 class Capture:
@@ -348,11 +419,6 @@ class StudyApp:
         run_in_terminal(show)
 
     # -- drawing
-    def line_style(self, line):
-        start = original(line.lstrip(" "))
-        style = LINE_STYLES.get(start[:1])
-        return style or ("class:title" if TITLE.match(line) and not start[:1].isalnum() else "")
-
     def _width(self):
         return self.app.output.get_size().columns
 
@@ -367,25 +433,27 @@ class StudyApp:
     def _tabs(self):
         section, total = self._times()
         item = f"{self.progress[0]}/{self.progress[1]}" if self.progress else ""
-        right = " · ".join(x for x in (item, section, total) if x) + " "
-        left = [("class:tabs", " ")]
-        keys = list(self.sections)
+        planned = self.plan_minutes.get(self.current.key)
+        late = planned and int(section.split("/")[0]) > planned
+        left, keys = [], list(self.sections)
         for s in self.sections.values():
-            if s is self.current or s is self.viewed:
-                left.append(("class:tab.now" if s is self.viewed else "class:tab.view", f"{s.emoji} {s.title}"))
+            if s is self.viewed:
+                left.append((f"class:section.{s.key}", f" {s.emoji} {s.title} "))
+            elif s is self.current:
+                left.append(("class:tab.late", f" {s.emoji} {s.title} "))
             elif s.lines:
-                left.append(("class:tabs", f"{s.emoji}✓"))
+                left += [("class:tabs", f" {s.emoji}"), ("class:tab.done", "✓ ")]
             elif keys.index(s.key) > keys.index(self.current.key) and self.plan_minutes.get(s.key, s.key == "finish"):
-                left.append(("class:tabs", s.emoji))
-            else:
-                continue
-            left.append(("class:tabs", "  "))
+                left.append(("class:tabs", f" {s.emoji} "))
         room = self._width() - fragment_list_width(left)
-        if room < get_cwidth(right):  # narrow screen: the section's own time matters most
-            right = (f"{item} · {section} " if item else section + " ")
-        if room < get_cwidth(right):
-            right = ""
-        return left + [("class:tabs", " " * (room - get_cwidth(right)) + right)]
+        time_used = ("class:tab.late" if late else "class:tabs", section)
+        right = [[("class:tab.item", item)]] * bool(item) + [[time_used], [("class:tabs", total)]]
+        while right:  # on a narrow screen the total goes first, then everything
+            pieces = [piece for n, part in enumerate(right) for piece in [("class:tabs", " · ")] * bool(n) + part]
+            if fragment_list_width(pieces) + 2 <= room:
+                return left + [("class:tabs", " " * (room - fragment_list_width(pieces) - 1)), *pieces, ("class:tabs", " ")]
+            right.pop() if len(right) > 1 else right.clear()
+        return left + [("class:tabs", " " * room)]
 
     def _busy_text(self):
         if self.prompt is not None:
@@ -416,6 +484,7 @@ class StudyApp:
     def _bar_rows(self):
         back = self.viewed is not self.current
         actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
+        actions = [("^C or :q", "stop") if pair == STOP else pair for pair in actions]
         return pack(actions, self._width()) + pack(APP_KEYS, self._width())
 
     def _layout(self):
@@ -432,7 +501,7 @@ class StudyApp:
             Window(self.body),
             Window(height=1, char="─", style="class:line"),
             Window(**rows(self._ask_rows)),
-            VSplit([Window(FormattedTextControl([("class:mark", "▶ ")]), width=2, dont_extend_width=True), entry]),
+            VSplit([Window(FormattedTextControl([("class:ask", "▶ ")]), width=2, dont_extend_width=True), entry]),
             Window(**rows(self._bar_rows), style="class:bar"),
         ]), focused_element=entry)
 

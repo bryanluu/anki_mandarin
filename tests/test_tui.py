@@ -106,11 +106,11 @@ def test_emoji_take_two_cells_and_are_drawn_and_copied_whole():
         laid_out = tui.clean(f"{emoji} Practice")
         assert tui.get_cwidth(laid_out) == 11 and tui.original(laid_out) == f"{emoji} Practice"
         drawn = tui.Char(laid_out[0])
-        assert (drawn.char, drawn.width) == (emoji, 2)
+        assert (drawn.char, drawn.width) == ("  \b\b" + emoji, 2)
     app = tui.StudyApp(DummyInput(), Screen())
     app.out("✏️ 1/2 · Fill")
     assert app.section_text() == "✏️ 1/2 · Fill"
-    assert app.line_style(tui.clean("  ⚠️ careful")) == "class:slip"
+    assert set(tui.paint(tui.clean("  ⚠️ careful"))) == {"class:slip"}
 
 
 def test_bar_never_splits_an_option():
@@ -280,13 +280,53 @@ def test_whole_lesson_on_a_small_and_a_normal_screen():
             assert all("Enter skips" not in line for s in app.sections.values() for line in s.lines)
 
 
+def looks(line):
+    """{style: the text drawn in it} for one line."""
+    line, got = tui.clean(line), {}
+    for style, piece in tui.join(line, tui.paint(line)):
+        got[style.removeprefix("class:")] = got.get(style.removeprefix("class:"), "") + tui.original(piece)
+    return got
+
+
 def test_line_colours():
+    assert looks("   ✅ Correct") == {"good": "   ✅ Correct"} and looks("   ▶ 好 A：") == {"": "   ", "mark": "▶ 好 A："}
+    assert looks("   ❌ Answer: 对，好。") == {"bad": "   ❌ Answer: ", "right": "对，好。"}
+    assert looks("      More natural: 好。")["right"] == "好。" and looks("   ⏭️ Skipped. Answer: 好")["right"] == "好"
+    assert looks("   🧐 Not accepted: use 就 here")["word"] == "就"
+    assert looks("✏️ 2/4 · Fill in") == {"title": "✏️  · Fill in", "count": "2/4"}
+    assert looks("   我需要____（cáiliào）。") == {"": "   我需要（）。", "blank": "____", "pinyin": "cáiliào"}
+    assert looks("🆕 1/4   随着   suí zhe")["pinyin"] == "suí zhe"
+    assert looks("   (I need it.)") == {"": "   ", "quiet": "(I need it.)"}
+    assert looks("     A. 去图书馆") == {"": "     . 去图书馆", "key": "A"}
+    assert looks("   材料  cáiliào  noun") == {"": "       noun", "word": "材料", "pinyin": "cáiliào"}
+    assert looks("他在____练习。") == {"": "他在练习。", "blank": "____"} and looks("") == {}
+    first, second = (next(k for k in looks(x) if k) for x in ("   白家月：你好", "   陈天中：你好"))
+    assert first != second and first.startswith("who") and looks("   白家月：再见")[first] == "白家月："
+
+
+def test_colours_survive_wrapping_and_titles_fill_the_row():
+    app = tui.StudyApp(DummyInput(), Screen(20, 24))
+    app.section("reading")
+    app.out("📖  Reading\n   我明天想去图书馆学习____（hànyǔ）。")
+    rows = [app.body.create_content(20, 10).get_line(i) for i in range(3)]
+    assert rows[0][0][0] == "class:section.reading" and tui.get_cwidth(text(rows[0])) == 20
+    assert all(tui.get_cwidth(text(r)) <= 20 for r in rows)
+    assert ("class:blank", "____") in rows[1] + rows[2] and ("class:pinyin", "hànyǔ") in rows[2]
+
+
+def test_stop_shows_both_keys_and_late_time_stands_out():
     app = tui.StudyApp(DummyInput(), Screen())
-    looks = {"   ✅ Correct": "good", "   🟡 Accepted": "slip", "   ❌ Answer: 好": "bad", "   ▶ 好": "mark", "━━━": "rule",
-             "📖  Reading 1/1   4A": "title", "🌐 2/4 · Translate": "title", "   我需要材料。": "", "   A：你好": "", "": "",
-             "  added: 材料": "", "A  b": ""}
-    for line, look in looks.items():
-        assert app.line_style(line) == (f"class:{look}" if look else ""), line
+    app.prompt = ASK
+    assert "^C or :q stop" in text(app._bar_rows()[0])
+    now = 0.0
+    app.clock = lambda: now
+    app.entered = now
+    app.plan({"warmup": 6}, 55)
+    app.section("warmup")
+    app.clock = lambda: now + 6.5 * 60
+    assert ("class:tabs", "6/6 min") in app._tabs()
+    app.clock = lambda: now + 8 * 60
+    assert ("class:tab.late", "8/6 min") in app._tabs()
 
 
 def test_preparing_shows_prints_and_leaves_the_lesson_clock_alone():

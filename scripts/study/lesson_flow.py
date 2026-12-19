@@ -66,11 +66,12 @@ class Pacer:
 
 
 def header(out, emoji, title, note="", keys=""):
-    """A section title. `keys` is the reminder of what can be typed, which the app has in its bottom bar."""
+    """A section title. `keys` is the reminder of what can be typed, which the app has in its bottom bar.
+    The app also draws the title as a coloured band, so it gets no lines around it."""
     def text(*notes):
         note = " · ".join(n for n in notes if n)
-        return f"\n{RULE}\n{emoji}  {title}" + (f"   {note}" if note else "") + f"\n{RULE}"
-    out(Prompt(text(note, keys), text(note)))
+        return f"{emoji}  {title}" + (f"   {note}" if note else "")
+    out(Prompt(f"\n{RULE}\n{text(note, keys)}\n{RULE}", f"\n{text(note)}"))
 
 
 def plan_minutes(session_minutes=SESSION_MINUTES, warmup_items=0):
