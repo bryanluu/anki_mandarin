@@ -19,15 +19,16 @@ from prompt_toolkit.formatted_text import fragment_list_width
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import BufferControl, FormattedTextControl, HSplit, Layout, UIContent, UIControl, VSplit, Window
 from prompt_toolkit.layout.dimension import Dimension
+from prompt_toolkit.layout.screen import Char
 from prompt_toolkit.output import create_output
 from prompt_toolkit.styles import Style
-from prompt_toolkit.utils import get_cwidth
+from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 
 from lesson_flow import PLAN
 from prompts import STOP, Prompt
 
 SECTIONS = [("prepare", "⏳", "Preparing")] + [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
-APP_KEYS = [("PgUp/PgDn", "scroll"), ("^P/^N", "sections"), ("^Y", "copy"), ("^T", "text view")]
+APP_KEYS = [("↑/↓", "scroll"), ("^B/^F", "page up/down"), ("^P/^N", "sections"), ("^Y", "copy"), ("^T", "text view")]
 STYLE = Style.from_dict({"tabs": "bg:#303030 #a8a8a8", "tab.now": "bold #ffffff", "tab.view": "bold #ffd75f",
                          "ask": "bold", "busy": "#d7af5f", "mark": "#5fafff bold", "note": "#ffd75f",
                          "bar": "bg:#303030 #a8a8a8", "bar.key": "bold #ffffff", "line": "#585858",
@@ -41,10 +42,32 @@ TITLE = re.compile(r"\S+  \S|\S+ \d+/\d+( |$)")  # "📖  Reading 1/1" or "🌐 
 
 # ------------------------------------------------------------------------ text
 
+EMOJI = re.compile("(.)\ufe0f")
+STAND_INS = {}  # "✏️" -> the one character that holds its place while the screen is laid out
+
+
+def stand_in(match):
+    """prompt_toolkit counts ✏️ (✏ plus an invisible "draw as emoji" mark) as one cell, but tmux and
+    most terminals draw two, which would shift the rest of the row. So it is laid out as a private
+    character that is two cells wide, and drawn as the emoji."""
+    emoji = match.group(0)
+    if emoji not in STAND_INS:
+        char = STAND_INS[emoji] = chr(0xE000 + len(STAND_INS))
+        _CHAR_SIZES_CACHE[char] = _CHAR_SIZES_CACHE[emoji] = 2
+        Char.display_mappings[char] = emoji
+    return STAND_INS[emoji]
+
+
 def clean(text):
-    """Text as the screen draws it. Emoji variation selectors go, since terminals disagree about how
-    wide ✏️ is, and one wrong width shifts the rest of the line."""
-    return text.replace("\ufe0f", "").replace("\t", "    ").replace("\r", "")
+    """Text as the screen lays it out."""
+    return EMOJI.sub(stand_in, text).replace("\t", "    ").replace("\r", "")
+
+
+def original(text):
+    """The laid out text with its emoji back, for copying."""
+    for emoji, char in STAND_INS.items():
+        text = text.replace(char, emoji)
+    return text
 
 
 @lru_cache(maxsize=4096)
@@ -305,7 +328,7 @@ class StudyApp:
         self.viewed.top = max(0, min(last, first + rows))
 
     def section_text(self):
-        return "\n".join(self.viewed.lines).strip("\n")
+        return original("\n".join(self.viewed.lines)).strip("\n")
 
     def copy(self):
         """Send the section to the terminal's clipboard (OSC 52). Whether the terminal took it is unknown."""
@@ -326,7 +349,7 @@ class StudyApp:
 
     # -- drawing
     def line_style(self, line):
-        start = line.lstrip(" ")
+        start = original(line.lstrip(" "))
         style = LINE_STYLES.get(start[:1])
         return style or ("class:title" if TITLE.match(line) and not start[:1].isalnum() else "")
 
@@ -425,8 +448,8 @@ class StudyApp:
                     kb.add(name, **how)(run)
             return wrapper
         bind("c-c", "<sigint>")(self._stop)
-        bind("pageup")(lambda: self.scroll(-max(1, self.body.height - 2)))
-        bind("pagedown")(lambda: self.scroll(max(1, self.body.height - 2)))
+        bind("pageup", "c-b")(lambda: self.scroll(-max(1, self.body.height - 2)))
+        bind("pagedown", "c-f")(lambda: self.scroll(max(1, self.body.height - 2)))
         bind("up")(lambda: self.scroll(-1))
         bind("down")(lambda: self.scroll(1))
         bind("c-p")(lambda: self.look(-1))

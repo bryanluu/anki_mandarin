@@ -98,7 +98,19 @@ def test_wrap_chinese_english_indent_and_zero_width():
             rows = tui.wrap(line, width)
             assert all(tui.get_cwidth(r) <= width for r in rows), (width, rows)
             assert "".join("".join(rows).split()) == "".join(line.split())
-    assert tui.clean("✏️ a\tb") == "✏ a    b"
+    assert tui.original(tui.clean("a\tb")) == "a    b"
+
+
+def test_emoji_take_two_cells_and_are_drawn_and_copied_whole():
+    for emoji in ("✏️", "🗂️", "⚠️", "⏱️"):
+        laid_out = tui.clean(f"{emoji} Practice")
+        assert tui.get_cwidth(laid_out) == 11 and tui.original(laid_out) == f"{emoji} Practice"
+        drawn = tui.Char(laid_out[0])
+        assert (drawn.char, drawn.width) == (emoji, 2)
+    app = tui.StudyApp(DummyInput(), Screen())
+    app.out("✏️ 1/2 · Fill")
+    assert app.section_text() == "✏️ 1/2 · Fill"
+    assert app.line_style(tui.clean("  ⚠️ careful")) == "class:slip"
 
 
 def test_bar_never_splits_an_option():
@@ -134,7 +146,7 @@ def test_answers_reach_the_lesson_and_hints_stay_out_of_the_text():
     app, printed, raised = drive(lesson, user)
     assert got == ["我需要材料", ""] and raised is None and app.result == "result"
     shown = app.sections["practice"].lines
-    assert shown == ["✏ 1/2 · Fill", "   ▶ 我需要材料"]
+    assert [tui.original(x) for x in shown] == ["✏️ 1/2 · Fill", "   ▶ 我需要材料"]
     assert "✏️ 1/2 · Fill" in printed and "▶ 我需要材料" in printed and "(? helps)" in printed
 
 
@@ -154,6 +166,8 @@ def test_look_back_scroll_and_enter_returns_without_answering():
         assert app.viewed.top == 0 and "Looking back at Preparing" in text(app._ask_rows())
         press(PGDN, lambda: app.viewed.top > 0)
         press(PGUP, lambda: app.viewed.top == 0)
+        press("\x06", lambda: app.viewed.top > 0)  # Ctrl-F and Ctrl-B, for keyboards without PgUp/PgDn
+        press("\x02", lambda: app.viewed.top == 0)
         press(ENTER, lambda: app.viewed.key == "reading")
         assert app.prompt and not got
         press(CTRL_P, lambda: app.viewed.key == "prepare")
