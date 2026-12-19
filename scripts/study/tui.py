@@ -36,7 +36,7 @@ STYLE = Style.from_dict({"tabs": "bg:#303030 #a8a8a8", "tab.now": "bold #ffffff"
                          "quiet": "#a8a8a8"})
 # How a line looks, by how it starts (after the indent)
 LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "💡": "class:quiet",
-               "━": "class:rule", "🤖": "class:quiet"}
+               "━": "class:rule", "🦉": "class:quiet"}
 TITLE = re.compile(r"\S+  \S|\S+ \d+/\d+( |$)")  # "📖  Reading 1/1" or "🌐 2/4 · Translate"
 
 
