@@ -35,7 +35,7 @@ from utils.ollama_client import generate_json, require_ollama  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
 from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E402
 from exercises import build_exercises, show_exercises  # noqa: E402
-from anki_inject import preview  # noqa: E402
+from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
@@ -403,6 +403,18 @@ def show_plan(day, left, target_date):
           f"roughly {math.ceil(left / mid)} more days.")
 
 
+def logged_anki_minutes(path):
+    """The Anki minutes the day's last lesson planned (from its study log), or None."""
+    try:
+        runs = json.loads(Path(path).read_text(encoding="utf-8")).get("runs", [])
+    except (OSError, ValueError):
+        return None
+    for run in reversed(runs):
+        if run.get("anki_minutes_planned"):
+            return run["anki_minutes_planned"]
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description="AI-assisted daily HSK 4 lesson")
     parser.add_argument("--dry-run", action="store_true", help="print everything with answers instead of running the lesson")
@@ -422,7 +434,14 @@ def main():
     parser.add_argument("--no-limits", action="store_true", help="do not offer to set the deck's daily limits")
     parser.add_argument("--max-reviews", type=int, help="highest daily review limit to propose (default: your current setting)")
     parser.add_argument("--no-pause", action="store_true", help="no Enter-to-continue pauses")
+    parser.add_argument("--limits-only", action="store_true",
+                        help="only size and offer the deck's daily limits for the cards now in the deck, then sync")
     args = parser.parse_args()
+    if args.limits_only:  # no lesson, no Ollama
+        minutes = args.anki_minutes or logged_anki_minutes(STUDY_LOGS_DIR / f"{args.date}.json") or 30
+        print(f"Using {minutes} min for Anki" + ("" if args.anki_minutes else " (from this day's lesson; --anki-minutes sets it)"))
+        limits_only(anki, minutes, max_reviews=args.max_reviews, sync=not args.no_sync)
+        return
     if not args.plan_only:
         require_ollama()
 

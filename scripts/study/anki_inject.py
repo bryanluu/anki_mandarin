@@ -363,6 +363,18 @@ def sync_anki(anki, out=print):
     out("\n🔄 Synced with AnkiWeb.")
 
 
+def limits_only(anki, budget_min, ask=input, out=print, max_reviews=None, sync=True):
+    """Just the limits step, for after the fact: size the daily limits for the new cards now in the
+    deck (older unseen ones plus the lessons' cards), offer them with a y/N prompt, then sync."""
+    query = f'deck:"{DECK}" is:new'
+    total = len(anki("findCards", query=query))
+    older = len(anki("findCards", query=query + " -tag:lesson-*"))
+    out(f"📦 {total} new cards in the deck, {older} of them not from a lesson.")
+    plan_anki(total - older, anki, budget_min, older, offer_limits=True, ask=ask, out=out, max_reviews=max_reviews)
+    if sync:
+        sync_anki(anki, out)
+
+
 def finish_lesson(day, cards, date, anki, deck_words, mark_done, budget_min=25, set_limits=False, sync=True,
                   ask=input, out=print, max_reviews=None):
     """Add the cards, verify them, mark the day done, size the Anki time, and sync."""
