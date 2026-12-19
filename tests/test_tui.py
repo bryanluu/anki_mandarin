@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "study"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prompt_toolkit.data_structures import Size  # noqa: E402
-from prompt_toolkit.input import create_pipe_input  # noqa: E402
+from prompt_toolkit.input import DummyInput, create_pipe_input  # noqa: E402
 from prompt_toolkit.output import DummyOutput  # noqa: E402
 
 import ai_lesson as a  # noqa: E402
@@ -150,13 +150,13 @@ def test_look_back_scroll_and_enter_returns_without_answering():
     def user(app, press, answer):
         until(lambda: app.prompt)
         press("abc")
-        press(CTRL_P, lambda: app.viewed.key == "intro")
-        assert app.viewed.top == 0 and "Looking back at Intro" in text(app._ask_rows())
+        press(CTRL_P, lambda: app.viewed.key == "prepare")
+        assert app.viewed.top == 0 and "Looking back at Preparing" in text(app._ask_rows())
         press(PGDN, lambda: app.viewed.top > 0)
         press(PGUP, lambda: app.viewed.top == 0)
         press(ENTER, lambda: app.viewed.key == "reading")
         assert app.prompt and not got
-        press(CTRL_P, lambda: app.viewed.key == "intro")
+        press(CTRL_P, lambda: app.viewed.key == "prepare")
         press(ESC, lambda: app.viewed.key == "reading")
         answer("d")
     drive(lesson, user)
@@ -264,6 +264,34 @@ def test_whole_lesson_on_a_small_and_a_normal_screen():
             assert seen == ["intro", "warmup", "reading", "words", "practice", "finish", "anki"], seen
             assert "Press Enter to start" in printed and app.progress is None
             assert all("Enter skips" not in line for s in app.sections.values() for line in s.lines)
+
+
+def test_line_colours():
+    app = tui.StudyApp(DummyInput(), Screen())
+    looks = {"   ✅ Correct": "good", "   🟡 Accepted": "slip", "   ❌ Answer: 好": "bad", "   ▶ 好": "mark", "━━━": "rule",
+             "📖  Reading 1/1   4A": "title", "🌐 2/4 · Translate": "title", "   我需要材料。": "", "   A：你好": "", "": "",
+             "  added: 材料": "", "A  b": ""}
+    for line, look in looks.items():
+        assert app.line_style(line) == (f"class:{look}" if look else ""), line
+
+
+def test_preparing_shows_prints_and_leaves_the_lesson_clock_alone():
+    now = [0.0]
+
+    def lesson(app):
+        app.clock = lambda: now[0]
+        print("[1/2] 材料 ...")
+        now[0] = 600
+        app.plan({"intro": 1}, 55)
+        app.section("intro")
+        app.out("hello")
+        app.inp(ASK)
+
+    def user(app, press, answer):
+        until(lambda: app.prompt)
+        assert app.sections["prepare"].lines == ["[1/2] 材料 ..."] and app._times() == ("0/1 min", "total 0/55")
+        answer("")
+    drive(lesson, user)
 
 
 def test_plain_mode_without_a_terminal_or_when_asked():

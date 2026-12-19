@@ -38,6 +38,7 @@ from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E
 from exercises import build_exercises, show_exercises  # noqa: E402
 from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
+from prompts import STOP, Prompt  # noqa: E402
 from warmup import build_queue, build_warmup, due_items, load_logs  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
@@ -486,28 +487,30 @@ def main():
             lesson_words.setdefault(w["word"], {"word": w["word"], "pinyin": w["pinyin"], "pos": list(w["pos"]),
                                                 "english": w.get("english", ""), "section": s.id})
     cache = LESSONS_DIR / f"{args.date}.json"
-    print("\n⏳ Generating today's lesson with Qwen. This takes a few minutes the first time; "
-          "everything is saved, so a rerun is quick.\n")
-    text_result = None
-    if not args.no_dialogue:
-        text_result = build_lesson_text(day, cache, args.date, regenerate=args.regenerate)
-    cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate)
-    exercises = None
-    if not args.skip_exercises:
-        exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
-    warmup = None
-    if with_warmup:
-        warmup = build_warmup(STUDY_LOGS_DIR, cache, args.date, lesson_words, regenerate=args.regenerate)
-        for warning in warmup["warnings"]:
-            print(f"⚠️ {warning}")
-    complete = not failed and args.limit is None
-    for key, why in ((text_result or {}).get("failed") or {}).items():
-        print(f"⚠️ {key} could not be generated (rerun to retry): {why}")
-    for word, why in failed.items():
-        print(f"⚠️ card for {word} could not be generated (rerun to retry): {why}")
-    print("\n✅ Lesson ready.")
+
+    def generate():
+        """Everything Qwen writes for the day: (text_result, cards, exercises, warmup, problems, complete)."""
+        print("\n⏳ Generating today's lesson with Qwen. This takes a few minutes the first time; "
+              "everything is saved, so a rerun is quick.\n")
+        text_result = exercises = warmup = None
+        if not args.no_dialogue:
+            text_result = build_lesson_text(day, cache, args.date, regenerate=args.regenerate)
+        cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate)
+        if not args.skip_exercises:
+            exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
+        if with_warmup:
+            warmup = build_warmup(STUDY_LOGS_DIR, cache, args.date, lesson_words, regenerate=args.regenerate)
+        problems = [f"{key} could not be generated (rerun to retry): {why}"
+                    for key, why in ((text_result or {}).get("failed") or {}).items()]
+        problems += [f"card for {word} could not be generated (rerun to retry): {why}" for word, why in failed.items()]
+        problems += (warmup or {}).get("warnings", [])
+        for problem in problems:
+            print(f"⚠️ {problem}")
+        print("\n✅ Lesson ready.")
+        return text_result, cards, exercises, warmup, problems, not failed and args.limit is None
 
     if args.dry_run:
+        text_result, cards, exercises, warmup, _, complete = generate()
         if warmup and warmup["items"]:
             waiting = f", {warmup['waiting']} more waiting" if warmup["waiting"] else ""
             show_exercises({"items": warmup["items"], "warnings": []}, title=f"Warm-up: {len(warmup['items'])} items{waiting}")
@@ -526,6 +529,12 @@ def main():
         return
 
     def lesson(app=None):
+        text_result, cards, exercises, warmup, problems, complete = generate()
+        if app and problems:  # the lesson opens the next section at once, so let them be read first
+            reply = app.inp(Prompt("\n   ⏎ Press Enter to go on without these ", "Some parts are missing, see above. Go on without them?",
+                                   [("Enter", "go on"), STOP]))
+            if reply.strip() == ":q":
+                return None
         ui = {"inp": app.inp, "out": app.out, "screen": app} if app else {}
         return run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
                           lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,

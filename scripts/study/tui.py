@@ -7,6 +7,7 @@ exit (also after a crash), so it ends up in the scrollback for copying.
 """
 import base64
 import queue
+import re
 import sys
 import threading
 import time
@@ -25,11 +26,17 @@ from prompt_toolkit.utils import get_cwidth
 from lesson_flow import PLAN
 from prompts import STOP, Prompt
 
-SECTIONS = [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
+SECTIONS = [("prepare", "⏳", "Preparing")] + [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
 APP_KEYS = [("PgUp/PgDn", "scroll"), ("^P/^N", "sections"), ("^Y", "copy"), ("^T", "text view")]
 STYLE = Style.from_dict({"tabs": "bg:#303030 #a8a8a8", "tab.now": "bold #ffffff", "tab.view": "bold #ffd75f",
                          "ask": "bold", "busy": "#d7af5f", "mark": "#5fafff bold", "note": "#ffd75f",
-                         "bar": "bg:#303030 #a8a8a8", "bar.key": "bold #ffffff", "line": "#585858"})
+                         "bar": "bg:#303030 #a8a8a8", "bar.key": "bold #ffffff", "line": "#585858",
+                         "good": "#87d787", "slip": "#ffd75f", "bad": "#ff8787", "title": "bold #87d7ff", "rule": "#5f87af",
+                         "quiet": "#a8a8a8"})
+# How a line looks, by how it starts (after the indent)
+LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "💡": "class:quiet",
+               "━": "class:rule", "🤖": "class:quiet"}
+TITLE = re.compile(r"\S+  \S|\S+ \d+/\d+( |$)")  # "📖  Reading 1/1" or "🌐 2/4 · Translate"
 
 
 # ------------------------------------------------------------------------ text
@@ -144,7 +151,7 @@ class StudyApp:
     def __init__(self, input=None, output=None, clock=time.monotonic):
         self.clock = clock
         self.sections = {k: Section(k, e, t) for k, e, t in SECTIONS}
-        self.current = self.viewed = self.sections["intro"]
+        self.current = self.viewed = self.sections["prepare"]
         self.plan_minutes, self.session_minutes = {}, None
         self.began = self.entered = clock()
         self.progress = None            # (3, 7) while asking question 3 of 7
@@ -319,7 +326,9 @@ class StudyApp:
 
     # -- drawing
     def line_style(self, line):
-        return "class:mark" if line.startswith("   ▶ ") else ""
+        start = line.lstrip(" ")
+        style = LINE_STYLES.get(start[:1])
+        return style or ("class:title" if TITLE.match(line) and not start[:1].isalnum() else "")
 
     def _width(self):
         return self.app.output.get_size().columns
@@ -360,6 +369,8 @@ class StudyApp:
             return ""
         if self.stopping:
             return "⏳ Stopping after this step. Ctrl-C again leaves right now."
+        if self.current.key == "prepare":  # no question yet, only Qwen writing
+            return f"⏳ Qwen is writing the lesson... {int(self.clock() - self.busy_since)} s"
         asked = self.last_prompt is not None and ("!", "bad item") in self.last_prompt.actions
         waited = int(self.clock() - self.busy_since)
         return ("⏳ Checking your answer..." if asked else "⏳ Working...") + (f" {waited} s" if waited >= 2 else "")
