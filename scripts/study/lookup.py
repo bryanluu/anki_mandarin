@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.ollama_client import generate_json  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
+from prompts import Prompt  # noqa: E402
 from anki_inject import DECK, MODEL, card_html, card_tags, norm, space_pinyin  # noqa: E402
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
@@ -244,7 +245,8 @@ class Lookup:
         for n, w in enumerate(found["words"], 1):
             self.out(f"      {n}. {w['word']}  {w['pinyin']}  {w['gloss']}")
         try:
-            picked = self.inp("      Look up and keep any of these? Numbers (e.g. 1 3), or Enter for none\n      ▶ ")
+            picked = self.inp(Prompt("      Look up and keep any of these? Numbers (e.g. 1 3), or Enter for none\n      ▶ ",
+                                     "Look up and keep any of these?", [("1 3", "pick by number"), ("Enter", "none")]))
         except EOFError:
             return
         for n in re.findall(r"\d+", picked):
@@ -331,7 +333,8 @@ class Lookup:
         for n, e in enumerate(todo, 1):
             out(f"   {n}. {e['word']}  {e['pinyin']}  {e['gloss']}")
         try:
-            answer = self.inp("   Add which to Anki? Numbers (e.g. 1 3), all, or Enter for none\n   ▶ ").strip().lower()
+            answer = self.inp(Prompt("   Add which to Anki? Numbers (e.g. 1 3), all, or Enter for none\n   ▶ ", "Add which to Anki?",
+                                     [("1 3", "pick by number"), ("all", "add all"), ("Enter", "none")])).strip().lower()
         except (EOFError, KeyboardInterrupt):
             return []
         if answer in ("all", "a", "y", "yes"):

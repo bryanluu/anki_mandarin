@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.ollama_client import generate_json  # noqa: E402
 from lesson_text import _load, _save  # noqa: E402
+from prompts import STOP, Prompt, indent  # noqa: E402
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
 STRIP = re.compile(r"[\s\u3000-\u303f!-/:-@\[-`{-~]")
@@ -299,14 +300,16 @@ def blank_cloze(item, pinyin=False):
 def prompt_lines(item, pinyin=False):
     """(lines to show, what to type). The pinyin of the blanks is only there when `pinyin` is set."""
     k = item["kind"]
-    toggle = f" (? {'hides' if pinyin else 'shows'} the pinyin)"
+
+    def with_toggle(hint):
+        return Prompt(f"{hint} (? {'hides' if pinyin else 'shows'} the pinyin)", hint)
     if k == "mcq":
         lines = [item["q"]] + [f"  {l}. {o}" for l, o in zip("ABCD", item["options"])]
         return lines, "Letter (A-D)"
     if k == "cloze":
-        return [blank_cloze(item, pinyin)], f"{len(item['blanks'])} words, in order, separated by spaces" + toggle
+        return [blank_cloze(item, pinyin)], with_toggle(f"{len(item['blanks'])} words, in order, separated by spaces")
     if k == "fill":
-        return [blank_sentence(item, pinyin), f"({item['en']})"], "The missing word" + toggle
+        return [blank_sentence(item, pinyin), f"({item['en']})"], with_toggle("The missing word")
     if k == "rearrange":
         return [f"  {n}. {c}" for n, c in enumerate(item["shuffled"], 1)] + [f"({item['en']})"], \
             "The numbers in order, e.g. 3 1 2 4 (or type the sentence)"
@@ -316,8 +319,26 @@ def prompt_lines(item, pinyin=False):
     if k == "translate":
         return [item["en"]], "Chinese sentence"
     shown = item["right"] if item.get("clean") else item["wrong"]
-    return [shown, "(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)"], \
-        "The corrected sentence, or ok if nothing needs fixing"
+    return [shown, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
+                          "(it may have one mistake)")], \
+        Prompt("The corrected sentence, or ok if nothing needs fixing", "The corrected sentence")
+
+
+def item_actions(item, pinyin=False, lookup=True):
+    """What can be typed at this question besides the answer, for the app's bottom bar."""
+    actions = [("Enter", "skip")]
+    if item["kind"] in HINT_KINDS:
+        actions.append(("?", "hide pinyin" if pinyin else "show pinyin"))
+    if item["kind"] == "fix":
+        actions.append(("ok", "already correct"))
+    if lookup:
+        actions.append(("word" if item["kind"] == "mcq" else "?word", "look up"))
+    return (*actions, ("!", "bad item"), STOP)
+
+
+def answer_prompt(item, hint, pinyin=False, lookup=True, before=""):
+    """The prompt for an answer: in plain mode the hint and, on the next line, the ▶ marker."""
+    return Prompt(f"   {before}{hint}\n   ▶ ", before + getattr(hint, "short", hint), item_actions(item, pinyin, lookup))
 
 
 def expected_text(item):
@@ -484,28 +505,28 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             lines, hint = prompt_lines(item)
             out(f"\n{EMOJI[item['kind']]} {i}/{total} · {TITLES[item['kind']]}")
             for line in lines:
-                out("   " + line)
+                out(indent(line))
             started = time.time()
             if lookup and item["kind"] == "mcq":
-                hint += ", or type a word you don't know"
-            response = inp(f"   {hint}\n   ▶ ")
+                hint = Prompt(hint + ", or type a word you don't know", hint)
             pinyin = hinted = False
+            response = inp(answer_prompt(item, hint, pinyin, lookup))
             while (query := lookup_query(response, item)) is not None:
                 if not query and item["kind"] in HINT_KINDS:
                     pinyin, hinted = not pinyin, True
                     lines, hint = prompt_lines(item, pinyin)
                     out("")
                     for line in lines:
-                        out("   " + line)
-                    response = inp(f"   {hint}\n   ▶ ")
+                        out(indent(line))
+                    response = inp(answer_prompt(item, hint, pinyin, lookup))
                     continue
                 if not lookup:
                     break
                 lookup(query, item)
-                response = inp(f"   ↩️ Back to the question: {hint}\n   ▶ ")
+                response = inp(answer_prompt(item, hint, pinyin, lookup, "↩️ Back to the question: "))
             while item["kind"] == "rearrange" and response.strip() and response.strip() not in (":q", "!") \
                     and parse_order(response, item["shuffled"]) is None:
-                response = inp(f"   Use each number 1-{len(item['shuffled'])} once, or type the sentence\n   ▶ ")
+                response = inp(answer_prompt(item, f"Use each number 1-{len(item['shuffled'])} once, or type the sentence", pinyin, lookup))
             if response.strip() == ":q":
                 return False
             expected = expected_text(item)

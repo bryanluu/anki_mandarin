@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.pos_labels import LABELS  # noqa: E402
+from prompts import Prompt  # noqa: E402
 
 DECK = "Keats Mandarin"
 MODEL = "Mandarin Vocabulary"
@@ -276,7 +277,8 @@ def apply_limits(anki, new_limit, review_limit, ask=input, out=print):
         return False
     sharers = [d for d in anki("deckNames") if d != DECK and anki("getDeckConfig", deck=d)["id"] == cfg["id"]]
     note = f" The preset '{cfg['name']}' is shared with {len(sharers)} other deck(s), so {DECK} gets its own copy." if sharers else ""
-    answer = ask(f"\nSet daily limits for {DECK}: new {cur[0]} -> {new_limit}, reviews {cur[1]} -> {review_limit}?{note} [y/N] ")
+    question = f"Set daily limits for {DECK}: new {cur[0]} -> {new_limit}, reviews {cur[1]} -> {review_limit}?{note}"
+    answer = ask(Prompt(f"\n{question} [y/N] ", question, [("y", "yes"), ("Enter", "no")]))
     if answer.strip().lower() not in ("y", "yes"):
         out("  Limits left as they were.")
         return False

@@ -13,6 +13,7 @@ from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E
 from exercises import ask_items, finish_run, log_run, new_run  # noqa: E402
 from lookup import Lookup  # noqa: E402
 from anki_inject import norm  # noqa: E402
+from prompts import STOP, Prompt  # noqa: E402
 
 RULE = "━" * 34
 # key, emoji, title, planned minutes. The warm-up gets a minute per item, so 0 when nothing is due.
@@ -48,7 +49,7 @@ class Pacer:
         if not self.pause:
             return
         try:
-            answer = self.inp(f"\n   ⏎ {prompt} (:q stops the lesson) ")
+            answer = self.inp(Prompt(f"\n   ⏎ {prompt} (:q stops the lesson) ", prompt, [("Enter", "continue"), STOP]))
         except EOFError:
             raise Quit
         if answer.strip() == ":q":
@@ -58,8 +59,12 @@ class Pacer:
         return sum(v for k, v in self.seconds.items() if k != "anki") / 60
 
 
-def header(out, emoji, title, note=""):
-    out(f"\n{RULE}\n{emoji}  {title}" + (f"   {note}" if note else "") + f"\n{RULE}")
+def header(out, emoji, title, note="", keys=""):
+    """A section title. `keys` is the reminder of what can be typed, which the app has in its bottom bar."""
+    def text(*notes):
+        note = " · ".join(n for n in notes if n)
+        return f"\n{RULE}\n{emoji}  {title}" + (f"   {note}" if note else "") + f"\n{RULE}"
+    out(Prompt(text(note, keys), text(note)))
 
 
 def plan_minutes(session_minutes=SESSION_MINUTES, warmup_items=0):
@@ -97,8 +102,8 @@ def warm_up(warmup, ask, pacer, out):
         return
     pacer.start("warmup")
     waiting = warmup.get("waiting", 0)
-    header(out, "🔥", "Warm-up", f"{len(items)} missed earlier" + (f" · {waiting} more waiting" if waiting else "")
-           + " · ! drops a bad item · :q stops")
+    header(out, "🔥", "Warm-up", f"{len(items)} missed earlier" + (f" · {waiting} more waiting" if waiting else ""),
+           "! drops a bad item · :q stops")
     if not ask(items):
         raise Quit
     pacer.wait("Press Enter for the new material")
@@ -206,7 +211,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         practice = [i for i in items if i["kind"] != "mcq"]
         if practice:
             pacer.start("practice")
-            header(out, "✏️", "Practice", f"{len(practice)} items · Enter skips · ! flags a bad item · ?word looks a word up · ? alone shows the pinyin of blanks · :q stops")
+            header(out, "✏️", "Practice", f"{len(practice)} items", "Enter skips · ! flags a bad item · ?word looks a word up · ? alone shows the pinyin of blanks · :q stops")
             if not ask(practice):
                 raise Quit
     except (Quit, KeyboardInterrupt, EOFError):
@@ -221,7 +226,9 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
             "Rerun without --limit, or rerun to retry. The day is not marked done.")
     elif not finished:
         try:
-            add = inp("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ").strip().lower() in ("y", "yes")
+            add = inp(Prompt("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ",
+                             "You stopped early. Add the cards to Anki and mark the day done anyway?",
+                             [("y", "yes"), ("Enter", "no")])).strip().lower() in ("y", "yes")
         except EOFError:
             add = False
     lookups_done = False
@@ -245,7 +252,8 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                 + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
             pacer.start("anki")
             try:
-                inp("\n   ⏎ Press Enter when you have finished the review ")
+                inp(Prompt("\n   ⏎ Press Enter when you have finished the review ", "Press Enter when you have finished the review",
+                           [("Enter", "review finished")]))
             except (EOFError, KeyboardInterrupt):
                 pass
             pacer.stop()

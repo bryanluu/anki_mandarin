@@ -1,0 +1,23 @@
+"""Text that knows its hints, so each screen can show them its own way.
+
+Plain mode prints a Prompt like any other string, hints included. The full-screen app shows `short`
+(the same text without the key hints) and puts `actions` in the bar at the bottom.
+"""
+STOP = (":q", "stop")
+
+
+class Prompt(str):
+    """A string with `short`, the text without key hints, and `actions`, (what to type, what it does) pairs."""
+
+    def __new__(cls, text, short=None, actions=()):
+        self = super().__new__(cls, text)
+        self.short = str(text) if short is None else short
+        self.actions = tuple(actions)
+        return self
+
+
+def indent(line, by="   "):
+    """The line indented, keeping its short form and actions."""
+    if isinstance(line, Prompt):
+        return Prompt(by + line, by + line.short if line.short else "", line.actions)
+    return by + line
