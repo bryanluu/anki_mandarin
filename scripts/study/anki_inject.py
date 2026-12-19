@@ -335,6 +335,16 @@ def add_cards(day, cards, date, anki, deck_words, mark_done, out=print):
     return True, len(result["added"]), older
 
 
+def review_limit_warning(due, review_limit, n_new):
+    """Lines to print when the due reviews fill the review limit: Anki then shows no new cards unless
+    'New cards ignore review limit' is on (Anki's API cannot tell us whether it is). Empty if fine."""
+    if due < review_limit:
+        return []
+    return [f"  ⚠️ {due} reviews are due and the review limit is {review_limit}, so the reviews can use up the whole limit.",
+            f"     Then Anki shows 0 of today's {n_new} new cards, unless 'New cards ignore review limit' is on.",
+            "     In Anki: deck options, Daily limits, turn on 'New cards ignore review limit' (it applies to all decks)."]
+
+
 def plan_anki(n_new, anki, budget_min, older_unseen, offer_limits=True, ask=input, out=print, max_reviews=None):
     """Size the Anki review for the time left, and offer to set the daily limits (y/n).
     Returns {"stats", "limits", "estimate"} for the instructions that follow."""
@@ -349,10 +359,13 @@ def plan_anki(n_new, anki, budget_min, older_unseen, offer_limits=True, ask=inpu
         out(f"  Anki now shows {after['new']} new, {after['review']} reviews, {after['learn']} learning today.")
         stats = after
     need = n_new + max(0, older_unseen)
-    now_new = anki("getDeckConfig", deck=DECK)["new"]["perDay"]
+    now = anki("getDeckConfig", deck=DECK)
+    now_new, now_rev = now["new"]["perDay"], now["rev"]["perDay"]
     if offer_limits and now_new < need:
         out(f"  ⚠️ Anki only shows {now_new} new cards a day, but {older_unseen} older unseen + {n_new} from today need {need}.")
         out(f"     Today's cards come last, so some will not show. In Anki: deck options, New cards/day, at least {need}.")
+    for line in review_limit_warning(stats["due"], now_rev, n_new):
+        out(line)
     shown = min(stats["review"] if offer_limits else stats["due"], limits[1])
     return {"stats": stats, "limits": limits, "secs": secs,
             "reviews": shown, "new": n_new, "carried": limits[2]}
