@@ -5,7 +5,8 @@ question, and ?word (or ?a pasted sentence) works at every question, since Chine
 for translate, rearrange and fix. You see the pinyin and meaning, then the same question is asked again.
 
 A word that is already in your deck is tagged "lookup" and made due today. A word that is not
-is added to Anki at the end of the lesson, with the day's cards. Everything is logged in the run.
+is only listed: at the end of the lesson you choose which ones get a card, so Anki is not filled
+with proper nouns and one-offs. Everything is logged in the run.
 """
 import re
 import sys
@@ -226,7 +227,7 @@ class Lookup:
             self.out(f"      • {example['zh']} ({example['en']})")
         if note is False:
             self.out("      ⚠️ Could not check your deck. It is added at the end if it is not there.")
-        self.out("      ➕ Not in your deck. It will be added to Anki at the end of the lesson.")
+        self.out("      ➕ Not in your deck. At the end of the lesson you can choose whether to add it.")
         self.flags[key] = {**entry, "status": "new"}
         self.record(word, "new", entry["pinyin"], entry["gloss"], entry["section"], query)
 
@@ -276,21 +277,31 @@ class Lookup:
         todo = self.pending()
         if not todo:
             return 0
-        out(f"\n🔎 Adding {len(todo)} looked-up word(s) to Anki")
-        make_card = self.make_card
-        if make_card is None:
-            from ai_lesson import generate_card as make_card  # noqa: PLC0415 (lazy: avoids an import cycle)
         try:
             have = {norm(w) for w in (deck_words() if callable(deck_words) else deck_words)}
         except (Exception, SystemExit):
             have = set()
-        added = 0
-        for entry in todo:
-            word = entry["word"]
-            if norm(word) in have:
-                out(f"  skipped (already in the deck): {word}")
+        for entry in list(todo):
+            if norm(entry["word"]) in have:
+                out(f"  {entry['word']} is already in your deck, nothing to add.")
                 entry["status"] = "deck"
-                continue
+                todo.remove(entry)
+        if not todo:
+            return 0
+        chosen = self.choose(todo, out)
+        for entry in todo:
+            if entry not in chosen:
+                entry["status"] = "skipped"
+        if not chosen:
+            self.sync_log()
+            return 0
+        out(f"\n🔎 Adding {len(chosen)} looked-up word(s) to Anki")
+        make_card = self.make_card
+        if make_card is None:
+            from ai_lesson import generate_card as make_card  # noqa: PLC0415 (lazy: avoids an import cycle)
+        added = 0
+        for entry in chosen:
+            word = entry["word"]
             try:
                 card = make_card({"word": word, "pinyin": entry["pinyin"], "pos": entry["pos"],
                                   "english": entry["gloss"]})
@@ -311,11 +322,28 @@ class Lookup:
             entry["status"] = "added"
             have.add(norm(word))
             added += 1
+        self.sync_log()
+        return added
+
+    def choose(self, todo, out):
+        """List the words that are not in the deck and ask which to add. Enter adds none."""
+        out("\n🔎 Words you looked up that are not in your deck:")
+        for n, e in enumerate(todo, 1):
+            out(f"   {n}. {e['word']}  {e['pinyin']}  {e['gloss']}")
+        try:
+            answer = self.inp("   Add which to Anki? Numbers (e.g. 1 3), all, or Enter for none\n   ▶ ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return []
+        if answer in ("all", "a", "y", "yes"):
+            return list(todo)
+        return [todo[int(n) - 1] for n in dict.fromkeys(re.findall(r"\d+", answer)) if 1 <= int(n) <= len(todo)]
+
+    def sync_log(self):
+        """Copy each word's final status into the run log."""
         for item in self.run.get("lookups", []):
             e = self.flags.get(norm(item["word"]))
-            if e and item["status"] == "new" and e["status"] in ("added", "deck"):
+            if e and item["status"] == "new" and e["status"] in ("added", "deck", "skipped"):
                 item["status"] = e["status"]
-        return added
 
     def summary(self, out=None):
         out = out or self.out
@@ -325,7 +353,7 @@ class Lookup:
         counts = {}
         for item in found:
             counts[item["status"]] = counts.get(item["status"], 0) + 1
-        parts = [f"{counts[k]} {label}" for k, label in (("added", "added to Anki"), ("new", "not added"),
+        parts = [f"{counts[k]} {label}" for k, label in (("added", "added to Anki"), ("skipped", "not added"), ("new", "not added"),
                                                           ("deck", "in your deck, due today"),
                                                           ("today", "today's new words")) if k in counts]
         out(f"\n🔎 Looked up {len(found)} word(s): " + ", ".join(parts))

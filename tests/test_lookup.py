@@ -101,7 +101,7 @@ def test_word_from_the_lesson_data_is_flagged_for_adding_without_asking_qwen():
     look, out, calls = make()
     look("将来", {"kind": "mcq", "section": "4A-L01-T4"})
     assert not calls and "jiānglái" in text(out) and "noun: future" in text(out)
-    assert "will be added to Anki at the end" in text(out)
+    assert "you can choose whether to add it" in text(out)
     assert [x["word"] for x in look.pending()] == ["将来"]
     assert look.run["lookups"][0]["status"] == "new"
 
@@ -163,7 +163,7 @@ def test_phrase_shows_a_breakdown_and_flags_only_what_you_pick():
 
 
 def test_a_broken_anki_does_not_end_the_lesson():
-    look, out, _ = make(LookAnki(broken=True), replies=[IDENT])
+    look, out, _ = make(LookAnki(broken=True), replies=[IDENT], inp=lambda p="": "all")
     look("另", {"kind": "mcq"})
     assert look.pending() and "Could not check your deck" in text(out)
     assert look.add_cards([]) == 0 and "could not add" in text(out)
@@ -171,7 +171,7 @@ def test_a_broken_anki_does_not_end_the_lesson():
 
 def test_add_cards_builds_notes_with_the_right_tags_and_skips_duplicates():
     anki = LookAnki()
-    look, out, _ = make(anki, replies=[IDENT])
+    look, out, _ = make(anki, replies=[IDENT], inp=lambda p="": "all")
     look("将来", {"kind": "mcq", "section": "4A-L01-T3"})
     look("另", {"kind": "mcq", "section": "4A-L01-T3"})
     assert look.add_cards(lambda: ["另"]) == 1       # 另 turned up in the deck meanwhile
@@ -179,15 +179,30 @@ def test_add_cards_builds_notes_with_the_right_tags_and_skips_duplicates():
     assert note["fields"]["Chinese"] == "将来" and note["deckName"] == "Keats Mandarin" and note["modelName"] == "Mandarin Vocabulary"
     assert note["tags"][0] == "lookup" and "HSK4" in note["tags"] and "noun" in note["tags"]
     assert "4A-L01-T4" in note["tags"] and "lesson-2026-12-19" in note["tags"]
-    assert "skipped (already in the deck): 另" in text(out)
+    assert "另 is already in your deck" in text(out)
 
 
 def test_qwen_found_words_do_not_get_the_hsk4_tag():
     anki = LookAnki()
-    look, out, _ = make(anki, replies=[IDENT])
+    look, out, _ = make(anki, replies=[IDENT], inp=lambda p="": "1")
     look("另", {"kind": "mcq", "section": "4A-L01-T3"})
     look.add_cards([])
     assert "HSK4" not in anki.added[0]["tags"] and "4A-L01-T3" in anki.added[0]["tags"] and "lookup" in anki.added[0]["tags"]
+
+
+def test_nothing_is_added_unless_you_choose_it():
+    for answer, expect in (("", 0), ("2", 1), ("1 2", 2), ("9", 0), ("all", 2), ("no", 0)):
+        anki = LookAnki()
+        look, out, _ = make(anki, replies=[IDENT], inp=lambda p="": answer)
+        look("将来", {"kind": "mcq", "section": "s"})
+        look("另", {"kind": "mcq", "section": "s"})
+        assert look.add_cards([]) == expect and len(anki.added) == expect, answer
+        assert "1. 将来" in text(out) and "2. 另" in text(out)
+        states = {x["word"]: x["status"] for x in look.run["lookups"]}
+        assert sorted(states.values()) == sorted(["added"] * expect + ["skipped"] * (2 - expect)), (answer, states)
+    look, out, _ = make(replies=[IDENT], inp=lambda p="": (_ for _ in ()).throw(EOFError()))
+    look("另", {"kind": "mcq"})
+    assert look.add_cards([]) == 0                       # input ended: nothing is added
 
 
 def test_ask_items_looks_up_and_asks_the_same_question_again():
@@ -224,10 +239,14 @@ def test_whole_lesson_adds_looked_up_words_with_the_days_cards():
     import test_lesson_flow as tf
     with tempfile.TemporaryDirectory() as d:
         fake = ta.FakeAnki(due=30, unseen=0, stats=(0, 0, 30))
+        feed = iter(["", "将来", "A"])
+
+        def inp(prompt=""):
+            return "all" if "Add which to Anki" in prompt else next(feed, "")
         result, out, prompts, fake, done = tf.run(
-            d, ["", "将来", "A"] + [""] * 60, anki=fake, lesson_words=LESSON,
+            d, [], anki=fake, lesson_words=LESSON, inp=inp,
             make_card=lambda w: ta.card(w["word"], w["pinyin"], structure=None))
-    assert "will be added to Anki at the end" in out
+    assert "you can choose whether to add it" in out
     assert out.index("Adding 4 new cards") < out.index("Adding 1 looked-up word") < out.index("🔄 Synced")
     mine = [n for n in fake.notes.values() if n["fields"]["Chinese"]["value"] == "将来"]
     assert len(mine) == 1 and "lookup" in mine[0]["tags"]
