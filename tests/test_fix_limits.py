@@ -31,11 +31,13 @@ def test_a_clean_sentence_shows_the_right_version_and_the_same_instructions():
     wrong_lines, hint = e.prompt_lines(dict(FIX, clean=False))
     clean_lines, hint2 = e.prompt_lines(dict(FIX, clean=True))
     assert wrong_lines[0] == FIX["wrong"] and clean_lines[0] == FIX["right"]
-    assert wrong_lines[1] == clean_lines[1] and "press Enter if it is already correct" in clean_lines[1] and hint == hint2
+    assert wrong_lines[1] == clean_lines[1] and "type ok if it is already correct" in clean_lines[1] and hint == hint2
 
 
-def test_enter_or_ok_on_a_clean_sentence_is_correct():
-    for answer in ("", "ok", "对", "没问题", "  OK "):
+def test_ok_on_a_clean_sentence_is_correct_and_enter_skips():
+    got, _ = ask(dict(FIX, clean=True), "")
+    assert got["how"] == "skipped" and not got["correct"]
+    for answer in ("ok", "对", "没问题", "  OK "):
         got, text = ask(dict(FIX, clean=True), answer)
         assert got["correct"] and got["claimed_clean"] and "nothing needed fixing" in text, answer
 
@@ -47,8 +49,8 @@ def test_retyping_a_clean_sentence_is_accepted_but_changing_it_is_not():
     assert not got["correct"] and "already correct" in text
 
 
-def test_enter_on_a_sentence_with_a_mistake_is_wrong_and_explained():
-    got, text = ask(dict(FIX, clean=False), "")
+def test_ok_on_a_sentence_with_a_mistake_is_wrong_and_explained():
+    got, text = ask(dict(FIX, clean=False), "ok")
     assert not got["correct"] and got["claimed_clean"] and "There was a mistake" in text
     assert FIX["right"] in text and FIX["why"] in text and got["missed"] == ["适应"]
 

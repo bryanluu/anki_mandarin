@@ -234,8 +234,8 @@ def test_run_session_grades_logs_and_summarises():
         assert saved["date"] == "2026-12-18" and len(saved["runs"]) == 1
         tr = [i for i in saved["runs"][0]["items"] if i["kind"] == "translate"][0]
         assert tr["how"] == "judge" and tr["judge"]["reason"] == "ok" and tr["correct"]
-        fix = [i for i in saved["runs"][0]["items"] if i["kind"] == "fix"][0]  # Enter there means "nothing to fix"
-        assert fix["claimed_clean"] is True and fix["correct"] == bool(fix["item"].get("clean"))
+        skipped = [i for i in saved["runs"][0]["items"] if i["how"] == "skipped"]
+        assert skipped and skipped[0]["kind"] == "fix" and not skipped[0]["correct"]
 
 
 def test_run_session_quit_and_invalid_rearrange_retry():

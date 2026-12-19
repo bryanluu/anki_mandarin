@@ -239,7 +239,7 @@ def with_clean(items, date):
 
 
 def claims_no_mistake(response):
-    return not response.strip() or squash(response) in {squash(x) for x in NO_CHANGE}
+    return squash(response) in {squash(x) for x in NO_CHANGE}  # Enter is always "skip", so it is not here
 
 
 def build_exercises(day, text_result, cache_path, date, llm=generate_json, regenerate=False, out=print):
@@ -303,8 +303,8 @@ def prompt_lines(item):
     if k == "translate":
         return [item["en"]], "Chinese sentence"
     shown = item["right"] if item.get("clean") else item["wrong"]
-    return [shown, "(it may have one mistake: rewrite the whole sentence correctly, or press Enter if it is already correct)"], \
-        "The corrected sentence, or Enter if nothing needs fixing"
+    return [shown, "(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)"], \
+        "The corrected sentence, or ok if nothing needs fixing"
 
 
 def expected_text(item):
@@ -487,7 +487,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             if response.strip() == "!":
                 graded = {"correct": False, "how": "flagged", "judge": None, "expected": expected, "missed": []}
                 out(f"   🚩 Flagged as a bad item, not counted. (Answer was: {expected})")
-            elif not response.strip() and item["kind"] != "fix":
+            elif not response.strip():
                 graded = {"correct": False, "how": "skipped", "judge": None, "expected": expected,
                           "missed": item_words(item)}
                 out(f"   ⏭️ Skipped. Answer: {expected}")
