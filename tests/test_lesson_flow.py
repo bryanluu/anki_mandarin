@@ -127,7 +127,7 @@ def test_no_pause_and_no_sync_and_no_limits():
 
 def test_limits_are_offered_with_a_yes_no_prompt_by_default():
     with tempfile.TemporaryDirectory() as d:
-        fake = ta.FakeAnki(due=400, unseen=0, stats=(0, 0, 200), cfg=(20, 200))
+        fake = ta.FakeAnki(due=400, unseen=0, stats=(0, 0, 200), cfg=(20, 300))
         _, out, prompts, fake, _ = run(d, [""] * 60, anki=fake)
     assert any("Set daily limits" in p for p in prompts) and "carry over to tomorrow" in out
 

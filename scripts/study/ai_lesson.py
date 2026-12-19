@@ -420,6 +420,7 @@ def main():
     parser.add_argument("--session-minutes", type=int, default=55, help="whole session length; Anki gets what the lesson leaves")
     parser.add_argument("--anki-minutes", type=int, help="fixed Anki time instead of what the lesson leaves")
     parser.add_argument("--no-limits", action="store_true", help="do not offer to set the deck's daily limits")
+    parser.add_argument("--max-reviews", type=int, help="highest daily review limit to propose (default: your current setting)")
     parser.add_argument("--no-pause", action="store_true", help="no Enter-to-continue pauses")
     args = parser.parse_args()
     if not args.plan_only:
@@ -467,7 +468,7 @@ def main():
         if exercises:
             show_exercises(exercises)
         if complete:
-            preview(day, cards, args.date, anki, deck_words(), args.anki_minutes or 25)
+            preview(day, cards, args.date, anki, deck_words(), args.anki_minutes or 25, max_reviews=args.max_reviews)
         else:
             print("\nAnki preview skipped: some cards are missing (failed or --limit).")
         return
@@ -478,7 +479,7 @@ def main():
             lesson_words.setdefault(w["word"], {"word": w["word"], "pinyin": w["pinyin"], "pos": list(w["pos"]),
                                                 "english": w.get("english", ""), "section": s.id})
     run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
-               lesson_words=lesson_words, make_card=generate_card,
+               lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,
                mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
                session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
                offer_limits=not args.no_limits, sync=not args.no_sync, complete=complete,

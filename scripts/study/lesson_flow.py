@@ -167,7 +167,7 @@ def anki_minutes_left(pacer, session_minutes, override=None):
 def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_words, mark_done, log_path,
                llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
                offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
-               lesson_words=None, make_card=None):
+               lesson_words=None, make_card=None, max_reviews=None):
     """Run the whole guided lesson. Returns the run record, with timing."""
     pacer = Pacer(inp, out, clock, pause)
     run = new_run()
@@ -216,7 +216,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
             n_new += lookup.add_cards(deck_words)
             lookups_done = True
             out(f"\n⏱️ The lesson took {pacer.lesson_minutes():.0f} min, so today's Anki review gets {minutes} min.")
-            info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out)
+            info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out, max_reviews=max_reviews)
             if sync:
                 sync_anki(anki, out)
             else:

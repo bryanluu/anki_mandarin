@@ -233,16 +233,19 @@ def minutes(stats, secs):
     return (stats["review"] * r + stats["learn"] * l + stats["new"] * l * VIEWS_PER_NEW) / 60
 
 
-def plan_limits(stats, n_new, secs, budget_min, cfg_new, cfg_rev):
-    """Limits that make the Anki block fit the budget: all of today's new cards, then as many due
-    reviews as the rest of the time allows. Returns (new limit, review limit, reviews carried over)."""
+def plan_limits(stats, n_new, secs, budget_min, cfg_new, cfg_rev, older_unseen=0, cap=None):
+    """Limits that make the Anki block fit the budget: all of today's new cards (and the older unseen
+    ones that queue ahead of them), then as many due reviews as the rest of the time allows. The review
+    limit never goes above `cap` if one is given. Returns (new limit, review limit, reviews carried over)."""
     r, l, _ = secs
-    left = budget_min * 60 - n_new * l * VIEWS_PER_NEW - stats["learn"] * l
+    new_total = n_new + max(0, older_unseen)
+    left = budget_min * 60 - new_total * l * VIEWS_PER_NEW - stats["learn"] * l
     allowed = max(0, int(left // r))
-    new_limit = max(cfg_new, n_new)
-    if stats["due"] <= allowed:
-        return new_limit, max(cfg_rev, stats["due"]), 0
-    return new_limit, allowed, stats["due"] - allowed
+    new_limit = max(cfg_new, new_total)
+    review_limit = max(cfg_rev, stats["due"]) if stats["due"] <= allowed else allowed
+    if cap is not None:
+        review_limit = min(review_limit, cap)
+    return new_limit, review_limit, max(0, stats["due"] - review_limit)
 
 
 def show_budget(stats, n_new, secs, budget_min, limits, out=print, older_unseen=None):
@@ -252,7 +255,8 @@ def show_budget(stats, n_new, secs, budget_min, limits, out=print, older_unseen=
     out(f"  Speed: {r:.0f}s per review, {l:.0f}s per learning view ({basis})")
     out(f"  Due today: {stats['due']} reviews, {stats['learn']} learning, {n_new} new cards from this lesson")
     new_limit, rev_limit, carried = limits
-    est = (min(stats['due'], rev_limit) * r + stats["learn"] * l + n_new * l * VIEWS_PER_NEW) / 60
+    shown_new = min(new_limit, n_new + max(0, stats["unseen"] - n_new if older_unseen is None else older_unseen))
+    est = (min(stats['due'], rev_limit) * r + stats["learn"] * l + shown_new * l * VIEWS_PER_NEW) / 60
     out(f"  Estimated time with limits {new_limit} new / {rev_limit} reviews a day: about {est:.0f} min")
     if carried:
         out(f"  {carried} reviews would not fit and carry over to tomorrow.")
@@ -293,7 +297,7 @@ def apply_limits(anki, new_limit, review_limit, ask=input, out=print):
 
 # ------------------------------------------------------------------ the finish
 
-def preview(day, cards, date, anki, deck_words, budget_min, out=print):
+def preview(day, cards, date, anki, deck_words, budget_min, out=print, max_reviews=None):
     """Dry run: what would be added and how long the day's Anki would take. Writes nothing."""
     have = {norm(w) for w in deck_words}
     notes = build_notes(day, cards, date)
@@ -305,7 +309,8 @@ def preview(day, cards, date, anki, deck_words, budget_min, out=print):
     n_new = sum(norm(n["fields"]["Chinese"]) not in have for n, _ in notes)
     stats, secs = deck_stats(anki), review_seconds(anki)
     cfg = anki("getDeckConfig", deck=DECK)
-    limits = plan_limits(stats, n_new, secs, budget_min, cfg["new"]["perDay"], cfg["rev"]["perDay"])
+    limits = plan_limits(stats, n_new, secs, budget_min, cfg["new"]["perDay"], cfg["rev"]["perDay"],
+                         older_unseen=stats["unseen"], cap=max_reviews or cfg["rev"]["perDay"])
     show_budget(stats, n_new, secs, budget_min, limits, out, older_unseen=stats["unseen"])
     return limits
 
@@ -330,17 +335,24 @@ def add_cards(day, cards, date, anki, deck_words, mark_done, out=print):
     return True, len(result["added"]), older
 
 
-def plan_anki(n_new, anki, budget_min, older_unseen, offer_limits=True, ask=input, out=print):
+def plan_anki(n_new, anki, budget_min, older_unseen, offer_limits=True, ask=input, out=print, max_reviews=None):
     """Size the Anki review for the time left, and offer to set the daily limits (y/n).
     Returns {"stats", "limits", "estimate"} for the instructions that follow."""
     stats, secs = deck_stats(anki), review_seconds(anki)
     cfg = anki("getDeckConfig", deck=DECK)
-    limits = plan_limits(stats, n_new, secs, budget_min, cfg["new"]["perDay"], cfg["rev"]["perDay"])
+    cap = max_reviews or cfg["rev"]["perDay"]  # never raise the review limit past your own setting
+    limits = plan_limits(stats, n_new, secs, budget_min, cfg["new"]["perDay"], cfg["rev"]["perDay"],
+                         older_unseen=older_unseen, cap=cap)
     show_budget(stats, n_new, secs, budget_min, limits, out, older_unseen=older_unseen)
     if offer_limits and apply_limits(anki, limits[0], limits[1], ask, out):
         after = deck_stats(anki)
         out(f"  Anki now shows {after['new']} new, {after['review']} reviews, {after['learn']} learning today.")
         stats = after
+    need = n_new + max(0, older_unseen)
+    now_new = anki("getDeckConfig", deck=DECK)["new"]["perDay"]
+    if offer_limits and now_new < need:
+        out(f"  ⚠️ Anki only shows {now_new} new cards a day, but {older_unseen} older unseen + {n_new} from today need {need}.")
+        out(f"     Today's cards come last, so some will not show. In Anki: deck options, New cards/day, at least {need}.")
     shown = min(stats["review"] if offer_limits else stats["due"], limits[1])
     return {"stats": stats, "limits": limits, "secs": secs,
             "reviews": shown, "new": n_new, "carried": limits[2]}
@@ -352,12 +364,12 @@ def sync_anki(anki, out=print):
 
 
 def finish_lesson(day, cards, date, anki, deck_words, mark_done, budget_min=25, set_limits=False, sync=True,
-                  ask=input, out=print):
+                  ask=input, out=print, max_reviews=None):
     """Add the cards, verify them, mark the day done, size the Anki time, and sync."""
     ok, n_new, older = add_cards(day, cards, date, anki, deck_words, mark_done, out)
     if not ok:
         return False
-    plan_anki(n_new, anki, budget_min, older, offer_limits=set_limits, ask=ask, out=out)
+    plan_anki(n_new, anki, budget_min, older, offer_limits=set_limits, ask=ask, out=out, max_reviews=max_reviews)
     if sync:
         sync_anki(anki, out)
     return True

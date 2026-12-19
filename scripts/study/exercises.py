@@ -226,6 +226,22 @@ def reply_items(text_result, count, seed):
     return out
 
 
+CLEAN_SHARE = 0.34  # about one correction question in three shows a sentence that is already right
+NO_CHANGE = {"ok", "okay", "correct", "fine", "none", "no", "nothing", "-", "0", "对", "没错", "没问题", "没有错"}
+
+
+def with_clean(items, date):
+    """Mark some correct-the-sentence items as already correct (decided by the date, so a rerun
+    shows the same ones). The sentence shown is then the 'right' one."""
+    for n, item in enumerate(i for i in items if i["kind"] == "fix"):
+        item["clean"] = random.Random(f"{date}-fix-clean-{n}").random() < CLEAN_SHARE
+    return items
+
+
+def claims_no_mistake(response):
+    return not response.strip() or squash(response) in {squash(x) for x in NO_CHANGE}
+
+
 def build_exercises(day, text_result, cache_path, date, llm=generate_json, regenerate=False, out=print):
     """All exercises for the day, cached in the day's file. Returns {"items": [...], "warnings": [...]}."""
     pool = [w for w in day.new_words if w["pos"]] or [w for w in day.known_words if w["pos"]]
@@ -234,7 +250,7 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
     stamp = {"counts": COUNTS, "version": PROMPT_VERSION, "dialogue": bool(text_result)}
     if cached.get("words") == key and cached.get("stamp") == stamp and cached.get("items"):
         out("exercises (cached)")
-        return {"items": cached["items"], "warnings": cached.get("warnings", [])}
+        return {"items": with_clean(cached["items"], date), "warnings": cached.get("warnings", [])}
     items, warnings = [], []
     if text_result:
         for it in text_result["items"]:
@@ -260,7 +276,7 @@ def build_exercises(day, text_result, cache_path, date, llm=generate_json, regen
         warnings += warn
     items.sort(key=lambda i: ORDER.index(i["kind"]))
     _save(cache_path, "exercises", {"words": key, "stamp": stamp, "items": items, "warnings": warnings})
-    return {"items": items, "warnings": warnings}
+    return {"items": with_clean(items, date), "warnings": warnings}
 
 
 # --------------------------------------------------------------- presentation
@@ -286,7 +302,9 @@ def prompt_lines(item):
         return lines + [f"Missing line, in English: {item['en']}"], "The missing line in Chinese"
     if k == "translate":
         return [item["en"]], "Chinese sentence"
-    return [item["wrong"], "(one mistake, rewrite the whole sentence correctly)"], "The corrected sentence"
+    shown = item["right"] if item.get("clean") else item["wrong"]
+    return [shown, "(it may have one mistake: rewrite the whole sentence correctly, or press Enter if it is already correct)"], \
+        "The corrected sentence, or Enter if nothing needs fixing"
 
 
 def expected_text(item):
@@ -304,7 +322,8 @@ def show_exercises(result, out=print):
         out(f"\n{n}. [{TITLES[item['kind']]}]")
         for line in lines:
             out("   " + line)
-        out(f"   answer: {expected_text(item)}" + (f"   ({item['why']})" if item["kind"] == "fix" else ""))
+        out(f"   answer: {'(already correct, nothing to fix)' if item.get('clean') else expected_text(item)}"
+            + (f"   ({item['why']})" if item["kind"] == "fix" and not item.get("clean") else ""))
     for w in result["warnings"]:
         out(f"Warning: {w}")
 
@@ -372,6 +391,13 @@ def grade(item, response, llm=None):
         llm = judge_llm
     k, response = item["kind"], response.strip()
     result = {"correct": False, "how": "exact", "judge": None, "expected": expected_text(item), "missed": []}
+    if k == "fix" and claims_no_mistake(response):
+        result.update(claimed_clean=True, correct=bool(item.get("clean")), missed=[] if item.get("clean") else [item["word"]])
+        return result
+    if k == "fix" and item.get("clean"):  # it was already right, so only the sentence itself is accepted
+        result.update(correct=squash(response) == squash(item["right"]), missed=[item["word"]])
+        result["correct"] and result.update(missed=[])
+        return result
     if k == "mcq":
         result["correct"] = response.upper()[:1] == item["answer"]
         return result
@@ -461,13 +487,21 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             if response.strip() == "!":
                 graded = {"correct": False, "how": "flagged", "judge": None, "expected": expected, "missed": []}
                 out(f"   🚩 Flagged as a bad item, not counted. (Answer was: {expected})")
-            elif not response.strip():
+            elif not response.strip() and item["kind"] != "fix":
                 graded = {"correct": False, "how": "skipped", "judge": None, "expected": expected,
                           "missed": item_words(item)}
                 out(f"   ⏭️ Skipped. Answer: {expected}")
             else:
                 graded = grade(item, response, llm)
-                if graded["correct"] and graded["how"] == "exact":
+                if item["kind"] == "fix" and (item.get("clean") or graded.get("claimed_clean")):
+                    if graded["correct"]:
+                        out("   ✅ Correct, nothing needed fixing" + (": the sentence was already right" if not graded.get("claimed_clean") else ""))
+                    elif item.get("clean"):
+                        out(f"   ❌ That sentence was already correct, nothing to fix: {item['right']}")
+                    else:
+                        out(f"   ❌ There was a mistake. Answer: {item['right']}")
+                        out(f"   💡 {item['why']}")
+                elif graded["correct"] and graded["how"] == "exact":
                     out("   ✅ Correct")
                 elif graded["correct"] and graded.get("verdict") == "acceptable":
                     out(f"   🟡 Accepted, with a small slip: {graded['judge'].get('reason', '')}")
@@ -485,7 +519,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                             out(f"      More natural: {graded['judge']['better']}")
                     if graded["how"] == "judge_failed":
                         out("   ⚠️ Qwen could not judge this one, counted as wrong (see the log).")
-                if item["kind"] == "fix" and not graded["correct"]:
+                if item["kind"] == "fix" and not graded["correct"] and not item.get("clean") and not graded.get("claimed_clean"):
                     out(f"   💡 {item['why']}")
             run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
                                  "response": response, "seconds": round(time.time() - started, 1),
