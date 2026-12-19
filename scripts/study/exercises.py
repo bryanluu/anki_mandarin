@@ -560,7 +560,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                 else:
                     out(f"   ❌ Answer: {expected}")
                     if graded["how"] == "judge":
-                        out(f"   🦉 Not accepted: {(graded['judge'] or {}).get('reason', '')}")
+                        out(f"   🧐 Not accepted: {(graded['judge'] or {}).get('reason', '')}")
                         if (graded["judge"] or {}).get("better"):
                             out(f"      More natural: {graded['judge']['better']}")
                     if graded["how"] == "judge_failed":
