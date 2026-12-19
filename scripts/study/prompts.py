@@ -7,12 +7,14 @@ STOP = (":q", "stop")
 
 
 class Prompt(str):
-    """A string with `short`, the text without key hints, and `actions`, (what to type, what it does) pairs."""
+    """A string with `short`, the text without key hints, and `actions`, (what to type, what it does) pairs.
+    A numbered title also has `progress`, such as (3, 7)."""
 
-    def __new__(cls, text, short=None, actions=()):
+    def __new__(cls, text, short=None, actions=(), progress=None):
         self = super().__new__(cls, text)
         self.short = str(text) if short is None else short
         self.actions = tuple(actions)
+        self.progress = progress
         return self
 
 

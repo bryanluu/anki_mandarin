@@ -31,12 +31,18 @@ class Quit(Exception):
 class Pacer:
     """Times the sections and does the Enter-to-continue pauses."""
 
-    def __init__(self, inp=input, out=print, clock=time.time, pause=True):
-        self.inp, self.out, self.clock, self.pause = inp, out, clock, pause
+    def __init__(self, inp=input, out=print, clock=time.time, pause=True, screen=None):
+        self.inp, self.out, self.clock, self.pause, self.screen = inp, out, clock, pause, screen
         self.seconds, self._open = {}, None
+
+    def show(self, key):
+        """Tell the full-screen app, if there is one, which section the next lines belong to."""
+        if self.screen:
+            self.screen.section(key)
 
     def start(self, key):
         self.stop()
+        self.show(key)
         self._open = (key, self.clock())
 
     def stop(self):
@@ -138,7 +144,7 @@ def word_cards(day, cards, pacer, out):
     header(out, "🆕", "New words", f"{len(words)} cards")
     for i, w in enumerate(words, 1):
         c = cards[w["word"]]
-        out(f"\n🆕 {i}/{len(words)}   {c['word']}   {space_pinyin(c['word'], c['pinyin'])[0]}")
+        out(Prompt(f"\n🆕 {i}/{len(words)}   {c['word']}   {space_pinyin(c['word'], c['pinyin'])[0]}", progress=(i, len(words))))
         out("   " + "; ".join(f"{LABELS[m['pos']]}: {m['gloss']}" for m in c["meanings"]))
         if c.get("structure"):
             out(f"   🧱 {c['structure']}")
@@ -188,9 +194,9 @@ def anki_minutes_left(pacer, session_minutes, override=None):
 def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_words, mark_done, log_path,
                llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
                offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
-               lesson_words=None, make_card=None, max_reviews=None, warmup=None):
-    """Run the whole guided lesson. Returns the run record, with timing."""
-    pacer = Pacer(inp, out, clock, pause)
+               lesson_words=None, make_card=None, max_reviews=None, warmup=None, screen=None):
+    """Run the whole guided lesson. Returns the run record, with timing. `screen` is the full-screen app."""
+    pacer = Pacer(inp, out, clock, pause, screen)
     run = new_run()
     items = (exercises or {}).get("items", [])
 
@@ -201,6 +207,8 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
 
     plan = plan_minutes(session_minutes, len((warmup or {}).get("items", [])))
+    if screen:
+        screen.plan(plan, session_minutes)
     finished = True
     try:
         intro(day, left, date, plan, session_minutes, pacer, out)
@@ -218,6 +226,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         finished = False
         out("\n⏹️ Lesson stopped.")
     pacer.stop()
+    pacer.show("finish")
     finish_run(run, log_path, date, finished, out)
 
     add = complete
@@ -245,6 +254,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                 sync_anki(anki, out)
             else:
                 out("\n⚠️ Sync skipped (--no-sync). Sync before you review on your phone.")
+            pacer.show("anki")
             header(out, "⏰", "Anki review")
             out("Time to start the day's Anki review!")
             out(f"   ⏲️ Set a timer for {minutes} minutes.")
@@ -258,6 +268,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                 pass
             pacer.stop()
             run["anki_minutes_planned"] = minutes
+    pacer.show("finish")
     if not lookups_done:
         lookup.add_cards(deck_words)
     lookup.summary(out)

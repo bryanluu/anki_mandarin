@@ -22,7 +22,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 2.  **AnkiConnect** add-on installed (Code: `2055492159`).
 3.  Python 3 with required dependencies:
     ```bash
-    pip install requests openpyxl pandas
+    pip install requests openpyxl pandas prompt_toolkit
     ```
 
 ## 🛠️ Script Overview

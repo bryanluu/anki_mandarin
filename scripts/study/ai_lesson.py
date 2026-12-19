@@ -21,6 +21,7 @@ Add 4B later with one more line. Each file is a list of lessons:
 import argparse
 import json
 import math
+import os
 import sys
 import unicodedata
 from dataclasses import dataclass, field
@@ -416,6 +417,18 @@ def logged_anki_minutes(path):
     return None
 
 
+def full_screen(plain=False):
+    """The full-screen app, or None when it was not asked for or cannot run here."""
+    if plain or not (sys.stdin.isatty() and sys.stdout.isatty()) or os.environ.get("TERM", "dumb") == "dumb":
+        return None
+    try:
+        from tui import StudyApp  # noqa: PLC0415 (prompt_toolkit is only needed here)
+    except ImportError as e:
+        print(f"⚠️ No full-screen app ({e}). Install it with: pip install --user prompt_toolkit")
+        return None
+    return StudyApp()
+
+
 def main():
     parser = argparse.ArgumentParser(description="AI-assisted daily HSK 4 lesson")
     parser.add_argument("--dry-run", action="store_true", help="print everything with answers instead of running the lesson")
@@ -436,6 +449,7 @@ def main():
     parser.add_argument("--no-limits", action="store_true", help="do not offer to set the deck's daily limits")
     parser.add_argument("--max-reviews", type=int, help="highest daily review limit to propose (default: your current setting)")
     parser.add_argument("--no-pause", action="store_true", help="no Enter-to-continue pauses")
+    parser.add_argument("--plain", action="store_true", help="print line by line instead of the full-screen app")
     parser.add_argument("--limits-only", action="store_true",
                         help="only size and offer the deck's daily limits for the cards now in the deck, then sync")
     args = parser.parse_args()
@@ -511,12 +525,19 @@ def main():
             print("\nAnki preview skipped: some cards are missing (failed or --limit).")
         return
 
-    run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
-               lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,
-               mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
-               session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
-               offer_limits=not args.no_limits, sync=not args.no_sync, complete=complete,
-               pause=not args.no_pause, warmup=warmup)
+    def lesson(app=None):
+        ui = {"inp": app.inp, "out": app.out, "screen": app} if app else {}
+        return run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
+                          lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,
+                          mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
+                          session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
+                          offer_limits=not args.no_limits, sync=not args.no_sync, complete=complete,
+                          pause=not args.no_pause, warmup=warmup, **ui)
+    app = full_screen(args.plain)
+    try:
+        app.run(lesson) if app else lesson()
+    except KeyboardInterrupt:
+        sys.exit("\nStopped. The answers so far are in the study log.")
 
 
 if __name__ == "__main__":

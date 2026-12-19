@@ -1,0 +1,279 @@
+"""Offline tests for the full-screen app, with simulated keys. Run: python tests/test_tui.py"""
+import base64
+import contextlib
+import io
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "study"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from prompt_toolkit.data_structures import Size  # noqa: E402
+from prompt_toolkit.input import create_pipe_input  # noqa: E402
+from prompt_toolkit.output import DummyOutput  # noqa: E402
+
+import ai_lesson as a  # noqa: E402
+import lesson_flow as f  # noqa: E402
+import test_lesson_flow as tf  # noqa: E402
+import test_warmup as tw  # noqa: E402
+import tui  # noqa: E402
+from prompts import STOP, Prompt  # noqa: E402
+
+ENTER, CTRL_C, ESC, PGUP, PGDN, CTRL_P, CTRL_Y = "\r", "\x03", "\x1b", "\x1b[5~", "\x1b[6~", "\x10", "\x19"
+ASK = Prompt("   Say it (? helps)\n   ▶ ", "Say it", [("Enter", "skip"), ("!", "bad item"), STOP])
+
+
+class Screen(DummyOutput):
+    def __init__(self, columns=80, rows=24):
+        self.size, self.raw = Size(rows=rows, columns=columns), ""
+
+    def get_size(self):
+        return self.size
+
+    def write_raw(self, data):
+        self.raw += data
+
+
+def until(check, what="the app"):
+    for _ in range(500):
+        if check():
+            return
+        time.sleep(0.01)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def drive(lesson, user, columns=80, rows=24):
+    """Run lesson(app) with user(app, press, answer) typing in another thread.
+    Returns (app, printed on exit, what run() raised)."""
+    failed, raised, printed = [], None, io.StringIO()
+    with create_pipe_input() as keys, contextlib.redirect_stdout(printed):
+        app = tui.StudyApp(keys, Screen(columns, rows))
+        app.sent, send = [], app._answer
+        app._answer = lambda reply: (app.sent.append(reply), send(reply))
+
+        def press(text, check=None):
+            keys.send_text(text)
+            until(check) if check else time.sleep(0.05)
+
+        def answer(text=""):
+            until(lambda: app.prompt is not None, "a question")
+            count = len(app.sent)
+            press(text + ENTER, lambda: len(app.sent) > count)
+
+        def typing():
+            try:
+                user(app, press, answer)
+                until(lambda: app.last_prompt and app.last_prompt == "Press Enter to close" or app.error, "the end")
+                if not app.error:
+                    answer()
+            except BaseException as e:  # noqa: BLE001
+                failed.append(e)
+                app.error = app.error or RuntimeError("test failed")
+                app.app.loop.call_soon_threadsafe(app._exit)
+        thread = threading.Thread(target=typing, daemon=True)
+        thread.start()
+        try:
+            app.run(lesson)
+        except BaseException as e:  # noqa: BLE001
+            raised = e
+        thread.join(5)
+    if failed:
+        raise failed[0]
+    return app, printed.getvalue(), raised
+
+
+def text(fragments):
+    return "".join(x[1] for x in fragments)
+
+
+def test_wrap_chinese_english_indent_and_zero_width():
+    assert tui.wrap("   我需要很多材料", 9) == ("   我需要", "   很多材", "   料")
+    assert tui.wrap("one two three", 8) == ("one two", "three")
+    assert tui.wrap("  • hello there friend", 12) == ("  • hello", "  there", "  friend")
+    assert tui.wrap("abcdefghij", 4) == ("abcd", "efgh", "ij") and tui.wrap("", 10) == ("",)
+    for line in ("我用 Python 学习中文 every single day，很有意思！", "   1. 加油加油加油加油 (Good luck!)"):
+        for width in range(4, 40):
+            rows = tui.wrap(line, width)
+            assert all(tui.get_cwidth(r) <= width for r in rows), (width, rows)
+            assert "".join("".join(rows).split()) == "".join(line.split())
+    assert tui.clean("✏️ a\tb") == "✏ a    b"
+
+
+def test_bar_never_splits_an_option():
+    rows = tui.pack([("Enter", "skip"), ("?", "show pinyin"), (":q", "stop")], 26)
+    assert [text(r) for r in rows] == ["Enter skip", "? show pinyin · :q stop"]
+
+
+def test_long_new_text_starts_at_its_beginning_and_short_text_at_the_end():
+    s = tui.Section("x", "x", "X")
+    s.lines = [str(n) for n in range(30)]
+    assert s.first_row(40, 10)[0] == 0      # taller than the screen: start where it begins
+    s.unread = 25
+    assert s.first_row(40, 10)[0] == 20     # fits: show the end
+    s.top = 3
+    assert s.first_row(40, 10)[0] == 3
+
+
+def test_answers_reach_the_lesson_and_hints_stay_out_of_the_text():
+    got = []
+
+    def lesson(app):
+        app.section("practice")
+        app.out(Prompt("\n✏️ 1/2 · Fill", progress=(1, 2)))
+        got.extend([app.inp(ASK), app.inp(ASK)])
+        return "result"
+
+    def user(app, press, answer):
+        until(lambda: app.prompt)
+        assert "skip" in text(app._bar_rows()[0]) and text(app._ask_rows()) == "Say it"
+        assert "Practice" in text(app._tabs()) and "1/2" in text(app._tabs())
+        answer("我需要材料")
+        answer("")
+    app, printed, raised = drive(lesson, user)
+    assert got == ["我需要材料", ""] and raised is None and app.result == "result"
+    shown = app.sections["practice"].lines
+    assert shown == ["✏ 1/2 · Fill", "   ▶ 我需要材料"]
+    assert "✏️ 1/2 · Fill" in printed and "▶ 我需要材料" in printed and "(? helps)" in printed
+
+
+def test_look_back_scroll_and_enter_returns_without_answering():
+    got = []
+
+    def lesson(app):
+        app.out("\n".join(f"line {n}" for n in range(60)))
+        app.section("reading")
+        app.out("the text")
+        got.append(app.inp(ASK))
+
+    def user(app, press, answer):
+        until(lambda: app.prompt)
+        press("abc")
+        press(CTRL_P, lambda: app.viewed.key == "intro")
+        assert app.viewed.top == 0 and "Looking back at Intro" in text(app._ask_rows())
+        press(PGDN, lambda: app.viewed.top > 0)
+        press(PGUP, lambda: app.viewed.top == 0)
+        press(ENTER, lambda: app.viewed.key == "reading")
+        assert app.prompt and not got
+        press(CTRL_P, lambda: app.viewed.key == "intro")
+        press(ESC, lambda: app.viewed.key == "reading")
+        answer("d")
+    drive(lesson, user)
+    assert got == ["abcd"]
+
+
+def test_copy_sends_the_section_to_the_terminal_clipboard():
+    def lesson(app):
+        app.out("你好 test")
+        app.inp(ASK)
+
+    def user(app, press, answer):
+        until(lambda: app.prompt)
+        press(CTRL_Y, lambda: app.note)
+        data = app.app.output.raw.split("\x1b]52;c;")[1].split("\x07")[0]
+        assert base64.b64decode(data).decode() == "你好 test"
+        answer("")
+    drive(lesson, user)
+
+
+def test_ctrl_c_stops_like_q_and_takes_the_default_elsewhere():
+    got = []
+
+    def lesson(app):
+        got.append(app.inp(ASK))
+        got.append(app.inp(Prompt("Sure? [y/N] ", "Sure?", [("y", "yes"), ("Enter", "no")])))
+
+    def user(app, press, answer):
+        for n in (1, 2):
+            until(lambda: app.prompt)
+            press(CTRL_C, lambda: len(app.sent) == n)
+    drive(lesson, user)
+    assert got == [":q", ""]
+
+
+def test_ctrl_c_while_busy_stops_at_the_next_question_and_twice_leaves():
+    got, go = [], threading.Event()
+
+    def lesson(app):
+        go.wait(5)
+        got.append(app.inp(ASK))
+
+    def once(app, press, answer):
+        until(lambda: app.app.is_running)
+        press(CTRL_C, lambda: app.stopping)
+        go.set()
+    drive(lesson, once)
+    assert got == [":q"]
+    go.clear()
+
+    def twice(app, press, answer):
+        until(lambda: app.app.is_running)
+        press(CTRL_C, lambda: app.stopping)
+        press(CTRL_C, lambda: app.error)
+    raised = drive(lesson, twice)[2]
+    go.set()
+    assert isinstance(raised, KeyboardInterrupt)
+
+
+def test_enter_while_busy_sends_nothing():
+    got, go = [], threading.Event()
+
+    def lesson(app):
+        go.wait(5)
+        got.append(app.inp(ASK))
+
+    def user(app, press, answer):
+        until(lambda: app.app.is_running)
+        press("x" + ENTER, lambda: app.buffer.text == "x")
+        go.set()
+        answer("y")
+    drive(lesson, user)
+    assert got == ["xy"]
+
+
+def test_a_crash_or_exit_still_prints_the_lesson():
+    for error in (ValueError("boom"), SystemExit("no Anki")):
+        def lesson(app):
+            app.out("so far")
+            print("stray print")
+            raise error
+        before = sys.stdout
+        app, printed, raised = drive(lesson, lambda *_: None)
+        assert raised is error and "so far" in printed and "stray print" in printed and sys.stdout is before
+
+
+def test_whole_lesson_on_a_small_and_a_normal_screen():
+    for columns, rows in ((40, 16), (110, 36)):
+        with tempfile.TemporaryDirectory() as d:
+            day, words, ex = tf.setup(d)
+            warm = {"items": [{**tw.TR, "warmup": "x"}], "waiting": 0, "warnings": []}
+
+            def lesson(app):
+                return f.run_lesson(day, 9, "2026-12-19", words, tf.cards(), ex, anki=tf.ta.FakeAnki(), deck_words=lambda: [],
+                                    mark_done=lambda ids: None, log_path=Path(d) / "l.json", llm=None, inp=app.inp,
+                                    out=app.out, screen=app, warmup=warm)
+
+            def user(app, press, answer):
+                while not (app.last_prompt and app.last_prompt == "Press Enter to close"):
+                    answer("")
+                    until(lambda: app.prompt is not None)
+            app, printed, raised = drive(lesson, user, columns, rows)
+            assert raised is None and app.result["finished"]
+            seen = [k for k, s in app.sections.items() if s.lines]
+            assert seen == ["intro", "warmup", "reading", "words", "practice", "finish", "anki"], seen
+            assert "Press Enter to start" in printed and app.progress is None
+            assert all("Enter skips" not in line for s in app.sections.values() for line in s.lines)
+
+
+def test_plain_mode_without_a_terminal_or_when_asked():
+    assert a.full_screen(plain=True) is None
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert a.full_screen() is None
+
+
+if __name__ == "__main__":
+    names = [n for n in list(globals()) if n.startswith("test_")]
+    for n in names:
+        globals()[n]()
+    print(f"{len(names)} passed")

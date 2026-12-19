@@ -503,7 +503,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
     try:
         for i, item in enumerate(items, 1):
             lines, hint = prompt_lines(item)
-            out(f"\n{EMOJI[item['kind']]} {i}/{total} · {TITLES[item['kind']]}")
+            out(Prompt(f"\n{EMOJI[item['kind']]} {i}/{total} · {TITLES[item['kind']]}", progress=(i, total)))
             for line in lines:
                 out(indent(line))
             started = time.time()
