@@ -318,7 +318,7 @@ def show_reading(result, answers=True):
     """Print the dialogues. With answers=False the questions and the cloze are left for the quiz."""
     for it in result["items"]:
         print(f"\n== Reading: {it['section']}{' (review words)' if it['review'] else ''} ==")
-        print(it["scene"])
+        print(it.get("scene") or "")
         for t in it["dialogue"]:
             print(f"  {t['speaker']}：{t['zh']}   ({t['en']})")
         for n, m in enumerate(it["mcqs"] if answers else [], 1):

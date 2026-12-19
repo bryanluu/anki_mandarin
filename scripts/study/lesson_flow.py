@@ -95,7 +95,7 @@ def reading(text_result, items, ask, pacer, out):
     mcqs = [i for i in items if i["kind"] == "mcq"]
     for n, it in enumerate(texts, 1):
         header(out, "📖", f"Reading {n}/{len(texts)}", it["section"])
-        out(it["scene"] + "\n")
+        out((it.get("scene") or "") + "\n")
         for t in it["dialogue"]:
             out(f"   {t['speaker']}：{t['zh']}")
         mine = [m for m in mcqs if m.get("section") == it["section"]]

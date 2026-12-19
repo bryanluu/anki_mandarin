@@ -104,7 +104,7 @@ def parse_lessons(source_id, lessons, path="<memory>"):
             sections.append(Section(
                 id=f"{source_id}-L{int(lesson['lesson']):02d}-T{sec['text_index']}",
                 lesson=int(lesson["lesson"]), text=sec["text_index"],
-                text_type=sec.get("text_type", ""), scene=sec.get("scene", ""),
+                text_type=sec.get("text_type") or "", scene=sec.get("scene") or "",
                 grammar=sec.get("grammar") or {},
                 words=[{**w, "pos": [x for x in w["pos"] if x in LABELS]} for w in sec["words"]]))
     return sections

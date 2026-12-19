@@ -142,6 +142,20 @@ def test_failed_readings_do_not_crash():
         assert "No readings today" in "\n".join(lines)
 
 
+def test_reading_survives_a_missing_scene():
+    class Stub:
+        def start(self, key):
+            pass
+
+        def wait(self, msg):
+            pass
+    shown = []
+    item = {"section": "4A-L01-T3", "scene": None, "review": False, "extra_words": [],
+            "dialogue": [{"speaker": "A", "zh": "你好。", "en": "Hello."}]}
+    f.reading({"items": [item]}, [], lambda items: True, Stub(), shown.append)
+    assert any("你好" in s for s in shown)
+
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:
