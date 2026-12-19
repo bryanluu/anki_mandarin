@@ -11,6 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.pos_labels import LABELS  # noqa: E402
 from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
 from exercises import ask_items, finish_run, log_run, new_run  # noqa: E402
+from lookup import Lookup  # noqa: E402
+from anki_inject import norm  # noqa: E402
 
 RULE = "━" * 34
 # key, emoji, title, planned minutes. Warm-up arrives in step 6.
@@ -95,7 +97,7 @@ def reading(text_result, items, ask, pacer, out):
     mcqs = [i for i in items if i["kind"] == "mcq"]
     for n, it in enumerate(texts, 1):
         header(out, "📖", f"Reading {n}/{len(texts)}", it["section"])
-        out((it.get("scene") or "") + "\n")
+        out((it.get("scene") + "\n") if it.get("scene") else "")
         for t in it["dialogue"]:
             out(f"   {t['speaker']}：{t['zh']}")
         mine = [m for m in mcqs if m.get("section") == it["section"]]
@@ -164,14 +166,18 @@ def anki_minutes_left(pacer, session_minutes, override=None):
 
 def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_words, mark_done, log_path,
                llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
-               offer_limits=True, sync=True, complete=True, pause=True, clock=time.time):
+               offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
+               lesson_words=None, make_card=None):
     """Run the whole guided lesson. Returns the run record, with timing."""
     pacer = Pacer(inp, out, clock, pause)
     run = new_run()
     items = (exercises or {}).get("items", [])
 
+    lookup = Lookup(anki, llm, lesson_words, [w["word"] for w in day.new_words], date, run, inp, out,
+                    make_card=make_card, default_section=day.sections[0].id)
+
     def ask(batch):
-        return ask_items(batch, run, log_path, date, llm, inp, out)
+        return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
 
     finished = True
     try:
@@ -182,7 +188,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         practice = [i for i in items if i["kind"] != "mcq"]
         if practice:
             pacer.start("practice")
-            header(out, "✏️", "Practice", f"{len(practice)} items · Enter skips · ! flags a bad item · :q stops")
+            header(out, "✏️", "Practice", f"{len(practice)} items · Enter skips · ! flags a bad item · ?word looks a word up · :q stops")
             if not ask(practice):
                 raise Quit
     except (Quit, KeyboardInterrupt, EOFError):
@@ -201,11 +207,14 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
             add = inp("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ").strip().lower() in ("y", "yes")
         except EOFError:
             add = False
+    lookups_done = False
     if add:
         minutes = anki_minutes_left(pacer, session_minutes, anki_minutes)
         ok, n_new, older = add_cards(day, cards, date, anki, deck_words() if callable(deck_words) else deck_words,
                                     mark_done, out)
         if ok:
+            n_new += lookup.add_cards(deck_words)
+            lookups_done = True
             out(f"\n⏱️ The lesson took {pacer.lesson_minutes():.0f} min, so today's Anki review gets {minutes} min.")
             info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out)
             if sync:
@@ -224,6 +233,9 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                 pass
             pacer.stop()
             run["anki_minutes_planned"] = minutes
+    if not lookups_done:
+        lookup.add_cards(deck_words)
+    lookup.summary(out)
     timing_table(pacer, plan, out)
     run["timing"] = {"seconds": {k: round(v, 1) for k, v in pacer.seconds.items()}, "plan_minutes": plan,
                      "session_minutes": session_minutes}

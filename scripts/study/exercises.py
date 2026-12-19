@@ -432,10 +432,12 @@ def item_words(item):
     return item.get("words") or ([item["word"]] if item.get("word") else [])
 
 
-def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print):
+def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print, lookup=None):
     """Ask the items one by one and grade them, adding each result to `run` and saving the log
     after every item. Enter skips an item and ! flags a bad one. Returns True if every item was
-    asked, False if you stopped (:q, Ctrl-C or the input ended)."""
+    asked, False if you stopped (:q, Ctrl-C or the input ended). With a `lookup`, typing an unknown
+    word (or ?word) looks it up and asks the same item again."""
+    from lookup import lookup_query  # noqa: PLC0415
     total = len(items)
     try:
         for i, item in enumerate(items, 1):
@@ -444,7 +446,12 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             for line in lines:
                 out("   " + line)
             started = time.time()
+            if lookup and item["kind"] == "mcq":
+                hint += ", or type a word you don't know"
             response = inp(f"   {hint}\n   ▶ ")
+            while lookup and (query := lookup_query(response, item)) is not None:
+                lookup(query, item)
+                response = inp(f"   ↩️ Back to the question: {hint}\n   ▶ ")
             while item["kind"] == "rearrange" and response.strip() and response.strip() not in (":q", "!") \
                     and parse_order(response, item["shuffled"]) is None:
                 response = inp(f"   Use each number 1-{len(item['shuffled'])} once, or type the sentence\n   ▶ ")

@@ -472,7 +472,13 @@ def main():
             print("\nAnki preview skipped: some cards are missing (failed or --limit).")
         return
 
+    lesson_words = {}
+    for s in sections:
+        for w in s.words:
+            lesson_words.setdefault(w["word"], {"word": w["word"], "pinyin": w["pinyin"], "pos": list(w["pos"]),
+                                                "english": w.get("english", ""), "section": s.id})
     run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
+               lesson_words=lesson_words, make_card=generate_card,
                mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
                session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
                offer_limits=not args.no_limits, sync=not args.no_sync, complete=complete,
