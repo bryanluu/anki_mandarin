@@ -327,9 +327,9 @@ def expected_text(item):
             "translate": lambda i: i["zh"], "fix": lambda i: i["right"]}[item["kind"]](item)
 
 
-def show_exercises(result, out=print):
+def show_exercises(result, out=print, title="Exercises"):
     """Dry run: every item with its answer, nothing is asked."""
-    out("\n== Exercises (dry run, answers shown) ==")
+    out(f"\n== {title} (dry run, answers shown) ==")
     for n, item in enumerate(result["items"], 1):
         lines, _ = prompt_lines(item)
         out(f"\n{n}. [{TITLES[item['kind']]}]")
@@ -549,7 +549,8 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
                                  "response": response, "seconds": round(time.time() - started, 1),
                                  "item": item, **graded,
-                                 **({"pinyin_hint": hinted} if item["kind"] in HINT_KINDS else {})})
+                                 **({"pinyin_hint": hinted} if item["kind"] in HINT_KINDS else {}),
+                                 **({"warmup": item["warmup"]} if item.get("warmup") else {})})
             log_run(log_path, date, run)
     except (KeyboardInterrupt, EOFError):
         return False
@@ -578,9 +579,15 @@ def summarize(run, out=print):
     if not done:
         out("\nNo items answered.")
         return
-    out(f"\n🎯 Result: {sum(i['correct'] for i in done)}/{len(done)} correct")
+    warm = [i for i in done if i.get("warmup")]  # old items, kept out of the lesson's score
+    lesson = [i for i in done if not i.get("warmup")]
+    out("")
+    if warm:
+        out(f"🔥 Warm-up: {sum(i['correct'] for i in warm)}/{len(warm)} correct")
+    if lesson:
+        out(f"🎯 Result: {sum(i['correct'] for i in lesson)}/{len(lesson)} correct")
     for kind in ORDER:
-        mine = [i for i in done if i["kind"] == kind]
+        mine = [i for i in lesson if i["kind"] == kind]
         if mine:
             right = sum(i["correct"] for i in mine)
             mark = "✅" if right == len(mine) else "❌" if right == 0 else "🟡"

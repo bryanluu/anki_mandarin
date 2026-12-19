@@ -1,0 +1,163 @@
+"""Warm-up: items missed in earlier lessons come back before the new material (step 6 of 6).
+
+There is no queue file. The study logs already hold every answer, so the queue is worked out by
+replaying them: a missed item is due the next day, a correct answer moves it on by three days, and
+a second correct answer drops it. After a miss the same item is asked again; after a correct answer
+Qwen writes a fresh item for the same word.
+"""
+import hashlib
+import json
+from datetime import date as Date, timedelta
+from pathlib import Path
+
+from exercises import (BLANK_PINYIN, expected_text, generate_batch, generate_json, shuffle_chunks, squash,
+                       with_clean)
+from lesson_text import _load, _save
+
+MAX_ITEMS = 6
+AFTER_MISS, AFTER_CORRECT = 1, 3  # days until the item is due again
+CORRECT_TO_DROP = 2
+FRESH_KINDS = {"fill": "fill", "translate": "translate", "fix": "fix", "reply": "translate", "cloze": "fill"}
+
+
+# ----------------------------------------------------------------------- queue
+
+def item_id(item):
+    """The same exercise gets the same id in every run."""
+    return hashlib.sha1(f"{item['kind']}|{squash(item.get('text') or expected_text(item))}".encode()).hexdigest()[:10]
+
+
+def days_after(day, days):
+    return (Date.fromisoformat(day) + timedelta(days=days)).isoformat()
+
+
+def missed_blanks_only(item, missed):
+    """A cloze in which only the missed blanks are left, the others are filled in."""
+    if not any(b["answer"] in missed for b in item["blanks"]) or len(BLANK_PINYIN.findall(item["cloze"])) != len(item["blanks"]):
+        return dict(item)
+    blanks = iter(item["blanks"])
+
+    def keep_or_fill(match):
+        answer = next(blanks)["answer"]
+        return match.group(0) if answer in missed else answer
+    return {**item, "cloze": BLANK_PINYIN.sub(keep_or_fill, item["cloze"]),
+            "blanks": [b for b in item["blanks"] if b["answer"] in missed]}
+
+
+def load_logs(folder, date, out=print):
+    """The study logs up to and including `date`, oldest first. An unreadable one is skipped."""
+    logs = []
+    for path in sorted(Path(folder).glob("*.json")):
+        try:
+            log = json.loads(path.read_text(encoding="utf-8"))
+            day = Date.fromisoformat(log.get("date") or path.stem).isoformat()
+            runs = log["runs"]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            out(f"⚠️ warm-up: study log {path.name} skipped ({type(e).__name__}: {e})")
+            continue
+        if day <= date:
+            logs.append({"date": day, "runs": runs})
+    return sorted(logs, key=lambda log: log["date"])
+
+
+def build_queue(logs):
+    """Replay the logs. Returns the open entries, in the order they were first missed:
+    {"id", "original", "item" (what to ask again), "corrects", "fresh" (ask a new item), "due"}."""
+    queue, banned = {}, set()
+    for log in logs:
+        day = log["date"]
+        for record in (r for run in log["runs"] for r in run.get("items", [])):
+            item = record.get("item")
+            if not item or item["kind"] == "mcq":  # comprehension makes no sense without the dialogue
+                continue
+            if record.get("warmup"):
+                entry = queue.get(record["warmup"])
+                if entry:
+                    replay_warmup(queue, banned, entry, record, day)
+                continue
+            key = item_id(item)
+            if record["how"] == "flagged":
+                banned.add(key)
+                queue.pop(key, None)
+            elif not record["correct"] and key not in banned:
+                again = missed_blanks_only(item, record.get("missed") or []) if item["kind"] == "cloze" else dict(item)
+                entry = queue.setdefault(key, {"id": key, "corrects": 0})
+                entry.update(original=again, item=again, fresh=False, due=days_after(day, AFTER_MISS))
+    return list(queue.values())
+
+
+def replay_warmup(queue, banned, entry, record, day):
+    if record["how"] == "flagged" and record["item"].get("fresh"):  # only that new item was bad
+        entry.update(item=entry["original"], fresh=True, due=days_after(day, AFTER_MISS))
+    elif record["how"] == "flagged":
+        banned.add(entry["id"])
+        del queue[entry["id"]]
+    elif record["correct"]:
+        entry["corrects"] += 1
+        entry.update(fresh=True, due=days_after(day, AFTER_CORRECT))
+        if entry["corrects"] >= CORRECT_TO_DROP:
+            del queue[entry["id"]]
+    else:
+        entry.update(item={k: v for k, v in record["item"].items() if k != "warmup"}, fresh=False,
+                     due=days_after(day, AFTER_MISS))
+
+
+def due_items(queue, date, limit=MAX_ITEMS):
+    """(entries to ask today, how many more are due). The most overdue come first."""
+    due = sorted((e for e in queue if e["due"] <= date), key=lambda e: e["due"])
+    return due[:limit], len(due[limit:])
+
+
+# ----------------------------------------------------------------- fresh items
+
+def fresh_target(item):
+    """(kind, word, pinyin) of the new item to write, or None if this one can only be asked again."""
+    kind = FRESH_KINDS.get(item["kind"])
+    if item["kind"] == "cloze":
+        blanks = item["blanks"]
+        return (kind, blanks[0]["answer"], blanks[0]["pinyin"]) if len(blanks) == 1 else None
+    word = item.get("word") or next(iter(item.get("words") or []), None)
+    return (kind, word, item.get("pinyin", "")) if kind and word else None
+
+
+def fresh_item(entry, date, lesson_words, llm):
+    """A new item for the entry's word, or None if Qwen could not write a different one."""
+    kind, word, pinyin = fresh_target(entry["original"])
+    info = (lesson_words or {}).get(word) or {"word": word, "pinyin": pinyin, "english": ""}
+    seen = {squash(expected_text(i)) if i["kind"] != "fill" else squash(i["zh"]) for i in (entry["original"], entry["item"])}
+    for attempt in range(2):
+        items, _ = generate_batch(kind, [info], 1, llm, seed=f"{date}-{entry['id']}-{attempt}")
+        if items and squash(items[0].get("zh") or items[0].get("right")) not in seen:
+            item = {**items[0], "fresh": True}
+            if kind == "fill":
+                item["pinyin"] = info["pinyin"] or pinyin
+            return with_clean([item], f"{date}-{entry['id']}")[0]
+    return None
+
+
+def build_warmup(logs_dir, cache_path, date, lesson_words=None, llm=generate_json, regenerate=False, out=print,
+                 limit=MAX_ITEMS):
+    """Today's warm-up: {"items", "waiting", "warnings"}. The logs are only read. Fresh items are
+    kept in the day's file, so a rerun does not write them again."""
+    chosen, waiting = due_items(build_queue(load_logs(logs_dir, date, out)), date, limit)
+    cached = {} if regenerate else _load(cache_path).get("warmup", {})
+    items, warnings, made = [], [], False
+    for entry in chosen:
+        item = entry["item"]
+        if entry["fresh"] and fresh_target(entry["original"]):
+            word = fresh_target(entry["original"])[1]
+            if entry["id"] not in cached:
+                out(f"warm-up: new item for {word} ...")
+                new = fresh_item(entry, date, lesson_words, llm)
+                if new:
+                    cached[entry["id"]], made = new, True
+                else:
+                    warnings.append(f"warm-up: no new item for {word}, the earlier one is asked again")
+            item = cached.get(entry["id"], item)
+        item = {**item, "warmup": entry["id"]}
+        if item["kind"] == "rearrange":
+            item["shuffled"] = shuffle_chunks(item["chunks"], f"{date}-{entry['id']}")
+        items.append(item)
+    if made:
+        _save(cache_path, "warmup", cached)
+    return {"items": items, "waiting": waiting, "warnings": warnings}

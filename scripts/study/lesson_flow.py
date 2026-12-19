@@ -15,11 +15,12 @@ from lookup import Lookup  # noqa: E402
 from anki_inject import norm  # noqa: E402
 
 RULE = "━" * 34
-# key, emoji, title, planned minutes. Warm-up arrives in step 6.
-PLAN = [("intro", "🎓", "Intro", 1), ("reading", "📖", "Reading", 6), ("words", "🆕", "New words", 8), ("grammar", "📐", "Grammar", 4),
+# key, emoji, title, planned minutes. The warm-up gets a minute per item, so 0 when nothing is due.
+PLAN = [("intro", "🎓", "Intro", 1), ("warmup", "🔥", "Warm-up", 0), ("reading", "📖", "Reading", 6), ("words", "🆕", "New words", 8), ("grammar", "📐", "Grammar", 4),
         ("practice", "✏️", "Practice", 8)]
 SESSION_MINUTES = 55
 ANKI_MIN, ANKI_MAX = 10, 40
+WARMUP_ITEM_MINUTES = 1
 
 
 class Quit(Exception):
@@ -61,14 +62,15 @@ def header(out, emoji, title, note=""):
     out(f"\n{RULE}\n{emoji}  {title}" + (f"   {note}" if note else "") + f"\n{RULE}")
 
 
-def plan_minutes(session_minutes=SESSION_MINUTES):
+def plan_minutes(session_minutes=SESSION_MINUTES, warmup_items=0):
     """Planned minutes per section, with Anki taking whatever the session leaves."""
     plan = {k: m for k, _, _, m in PLAN}
+    plan["warmup"] = warmup_items * WARMUP_ITEM_MINUTES
     plan["anki"] = max(ANKI_MIN, session_minutes - sum(plan.values()))
     return plan
 
 
-def intro(day, left, date, session_minutes, pacer, out):
+def intro(day, left, date, plan, session_minutes, pacer, out):
     pacer.start("intro")
     header(out, "🎓", f"HSK 4 lesson · {date}")
     out("Texts: " + ", ".join(s.id for s in day.sections))
@@ -79,13 +81,27 @@ def intro(day, left, date, session_minutes, pacer, out):
         out(f"\n✅ Already in your deck and in today's texts: {len(day.known_words)} words")
     for warning in day.warnings:
         out(f"⚠️ {warning}")
-    plan = plan_minutes(session_minutes)
     out(f"\n📅 Plan (about {session_minutes} min):")
     for key, emoji, title, _ in PLAN:
-        out(f"   {emoji} {title}  {plan[key]} min")
+        if plan[key]:
+            out(f"   {emoji} {title}  {plan[key]} min")
     out(f"   🗂️ Anki review  about {plan['anki']} min (adjusted to the time you actually use)")
     out(f"\n📈 After today: about {left} new words left in the lesson sources.")
     pacer.wait("Press Enter to start")
+
+
+def warm_up(warmup, ask, pacer, out):
+    """Items missed in earlier lessons. Nothing is shown when none are due."""
+    items = (warmup or {}).get("items", [])
+    if not items:
+        return
+    pacer.start("warmup")
+    waiting = warmup.get("waiting", 0)
+    header(out, "🔥", "Warm-up", f"{len(items)} missed earlier" + (f" · {waiting} more waiting" if waiting else "")
+           + " · ! drops a bad item · :q stops")
+    if not ask(items):
+        raise Quit
+    pacer.wait("Press Enter for the new material")
 
 
 def reading(text_result, items, ask, pacer, out):
@@ -167,7 +183,7 @@ def anki_minutes_left(pacer, session_minutes, override=None):
 def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_words, mark_done, log_path,
                llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
                offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
-               lesson_words=None, make_card=None, max_reviews=None):
+               lesson_words=None, make_card=None, max_reviews=None, warmup=None):
     """Run the whole guided lesson. Returns the run record, with timing."""
     pacer = Pacer(inp, out, clock, pause)
     run = new_run()
@@ -179,9 +195,11 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     def ask(batch):
         return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
 
+    plan = plan_minutes(session_minutes, len((warmup or {}).get("items", [])))
     finished = True
     try:
-        intro(day, left, date, session_minutes, pacer, out)
+        intro(day, left, date, plan, session_minutes, pacer, out)
+        warm_up(warmup, ask, pacer, out)
         reading(text_result, items, ask, pacer, out)
         word_cards(day, cards, pacer, out)
         grammar(day, pacer, out)
@@ -197,7 +215,6 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     pacer.stop()
     finish_run(run, log_path, date, finished, out)
 
-    plan = plan_minutes(session_minutes)
     add = complete
     if not complete:
         out("\n⚠️ Not adding anything to Anki: today's cards are incomplete (failed cards or --limit). "

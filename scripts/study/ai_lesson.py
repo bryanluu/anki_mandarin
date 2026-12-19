@@ -3,8 +3,8 @@
 Script: ai_lesson.py
 Purpose: AI-assisted daily HSK 4 study session (Framework only, needs Ollama).
 
-Build status: step 2 of 6. Picks today's texts and new words, then has Qwen write each
-new word's card content (checked against the textbook). Nothing is added to Anki yet.
+Picks today's texts and new words, has Qwen write the cards, readings and exercises, then runs the
+guided lesson (with a warm-up of items missed earlier) and adds the cards to Anki.
 
 Usage:
     python scripts/study/ai_lesson.py --dry-run
@@ -37,6 +37,7 @@ from lesson_text import build_lesson_text, show_grammar, show_reading  # noqa: E
 from exercises import build_exercises, show_exercises  # noqa: E402
 from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
+from warmup import build_queue, build_warmup, due_items, load_logs  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
@@ -427,7 +428,8 @@ def main():
     parser.add_argument("--plan-only", action="store_true", help="skip all generation (no Ollama needed)")
     parser.add_argument("--no-dialogue", action="store_true", help="skip the dialogue, questions and retell")
     parser.add_argument("--slack", type=int, default=4, help="extra new words allowed to keep two texts together")
-    parser.add_argument("--skip-exercises", action="store_true", help="material only, no exercises")
+    parser.add_argument("--skip-exercises", action="store_true", help="material only, no exercises and no warm-up")
+    parser.add_argument("--no-warmup", action="store_true", help="skip the warm-up of items missed in earlier lessons")
     parser.add_argument("--no-sync", action="store_true", help="do not sync with AnkiWeb after adding the cards")
     parser.add_argument("--session-minutes", type=int, default=55, help="whole session length; Anki gets what the lesson leaves")
     parser.add_argument("--anki-minutes", type=int, help="fixed Anki time instead of what the lesson leaves")
@@ -457,9 +459,18 @@ def main():
     left = remaining_new(sections, completed, known, day.sections[-1].id)
     if args.dry_run or args.plan_only:
         show_plan(day, left, args.date)
+    with_warmup = not (args.no_warmup or args.skip_exercises)
     if args.plan_only:
+        if with_warmup:
+            chosen, waiting = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date)
+            print(f"Warm-up: {len(chosen)} missed items due" + (f" ({waiting} more waiting)" if waiting else ""))
         return
 
+    lesson_words = {}
+    for s in sections:
+        for w in s.words:
+            lesson_words.setdefault(w["word"], {"word": w["word"], "pinyin": w["pinyin"], "pos": list(w["pos"]),
+                                                "english": w.get("english", ""), "section": s.id})
     cache = LESSONS_DIR / f"{args.date}.json"
     print("\n⏳ Generating today's lesson with Qwen. This takes a few minutes the first time; "
           "everything is saved, so a rerun is quick.\n")
@@ -470,6 +481,11 @@ def main():
     exercises = None
     if not args.skip_exercises:
         exercises = build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate)
+    warmup = None
+    if with_warmup:
+        warmup = build_warmup(STUDY_LOGS_DIR, cache, args.date, lesson_words, regenerate=args.regenerate)
+        for warning in warmup["warnings"]:
+            print(f"⚠️ {warning}")
     complete = not failed and args.limit is None
     for key, why in ((text_result or {}).get("failed") or {}).items():
         print(f"⚠️ {key} could not be generated (rerun to retry): {why}")
@@ -478,6 +494,9 @@ def main():
     print("\n✅ Lesson ready.")
 
     if args.dry_run:
+        if warmup and warmup["items"]:
+            waiting = f", {warmup['waiting']} more waiting" if warmup["waiting"] else ""
+            show_exercises({"items": warmup["items"], "warnings": []}, title=f"Warm-up: {len(warmup['items'])} items{waiting}")
         if text_result:
             show_reading(text_result, answers=True)
         for w in day.new_words:
@@ -492,17 +511,12 @@ def main():
             print("\nAnki preview skipped: some cards are missing (failed or --limit).")
         return
 
-    lesson_words = {}
-    for s in sections:
-        for w in s.words:
-            lesson_words.setdefault(w["word"], {"word": w["word"], "pinyin": w["pinyin"], "pos": list(w["pos"]),
-                                                "english": w.get("english", ""), "section": s.id})
     run_lesson(day, left, args.date, text_result, cards, exercises, anki=anki, deck_words=deck_words,
                lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,
                mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
                session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
                offer_limits=not args.no_limits, sync=not args.no_sync, complete=complete,
-               pause=not args.no_pause)
+               pause=not args.no_pause, warmup=warmup)
 
 
 if __name__ == "__main__":
