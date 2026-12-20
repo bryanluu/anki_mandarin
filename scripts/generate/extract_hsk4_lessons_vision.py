@@ -5,8 +5,8 @@ Extract HSK4 lesson vocabulary using Qwen4 vision via Ollama.
 Renders a page range from the textbook PDF to PNG, base64-encodes the images,
 and sends them to Ollama with the vision extraction prompt.
 
-Kept as a record of how the 4A lessons (data/reference/hsk4_lessons_enriched.json) were made.
-The original prompt file was not saved: pass your own with --prompt to run this again.
+This is how the 4A lessons (data/reference/hsk4_lessons_enriched.json) were made, with the prompt below
+(written with DeepSeek).
 
 Usage:
     python scripts/generate/extract_hsk4_lessons_vision.py \
@@ -27,6 +27,51 @@ import requests
 OLLAMA_URL = "http://localhost:11434/api/generate"
 OLLAMA_MODEL = "qwen4"
 DPI = "150"
+PROMPT = """You are parsing page images from the textbook 新HSK教程4上 (New HSK Course 4A, HSK 3.0, 10 lessons).
+
+The images show all pages of ONE lesson. Each lesson contains exactly four texts (课文1 to 课文4).
+Extract the new words (生词) block and the grammar point (小语讲堂) for each text.
+
+Return ONLY one valid JSON object. No markdown fences, no comments, no prose.
+
+Schema:
+{
+  "lesson": 10,
+  "sections": [
+    {
+      "text_index": 1,
+      "text_type": "dialogue",
+      "scene": "在家里，刘明和王一雪说他在网上看到的一条信息。",
+      "grammar": {
+        "name": "有的是",
+        "type": "Set Phrase",
+        "pattern": "有的是",
+        "examples": ["...", "...", "..."]
+      },
+      "words": [
+        {
+          "word": "暖和",
+          "pinyin": "nuǎnhuo",
+          "pos": ["adjective", "verb"],
+          "english": "nice and warm; warm (up)",
+          "beyond_syllabus": false
+        }
+      ],
+      "warnings": []
+    }
+  ]
+}
+
+Rules:
+- Always output 4 sections, in order, with text_index 1 to 4.
+- text_type is either "dialogue" or "narrative".
+- scene is the printed sentence that introduces the text, copied exactly. If there is none (most narratives have none), use null.
+- grammar: name and examples copied as printed (normally 3 examples). type is a short English label. pattern is the fixed pattern. If no grammar block is present for a text, use null.
+- words: every word in the 生词 list, in printed order, with tone marks in the pinyin.
+- pos is a list using ONLY these values: noun, verb, adjective, adverb, conjunction, measure-word, preposition, pronoun, interjection, particle, suffix, number, modal-verb. Use [] if the book prints none.
+- beyond_syllabus is true only if the book marks the word as outside the syllabus (e.g. with an asterisk *); otherwise false.
+- Copy only what is printed. Never guess, invent, or add words. Put anything unreadable or uncertain in warnings as a short English note.
+- Ignore exercises, warm-up, culture pages, and page numbers."""
 
 
 def render_pages(pdf_path: str, start: int, end: int, out_dir: Path):
@@ -77,12 +122,12 @@ def main():
     ap.add_argument("pdf")
     ap.add_argument("--start-page", type=int, required=True, help="1-based PDF page")
     ap.add_argument("--end-page", type=int, required=True)
-    ap.add_argument("--prompt", default="prompts/hsk4_vision_extraction.txt")
+    ap.add_argument("--prompt", help="a file with another prompt to use instead")
     ap.add_argument("--out", default="data/reference/hsk4_lessons_enriched.json")
     ap.add_argument("--tmp-dir", default="data/tmp_pages")
     args = ap.parse_args()
 
-    prompt = Path(args.prompt).read_text(encoding="utf-8")
+    prompt = Path(args.prompt).read_text(encoding="utf-8") if args.prompt else PROMPT
     pages = render_pages(args.pdf, args.start_page, args.end_page, Path(args.tmp_dir))
     print(f"Rendered {len(pages)} page image(s): {[p.name for p in pages]}")
     if not pages:
