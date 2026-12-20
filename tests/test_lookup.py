@@ -182,12 +182,12 @@ def test_add_cards_builds_notes_with_the_right_tags_and_skips_duplicates():
     assert "另 is already in your deck" in text(out)
 
 
-def test_qwen_found_words_do_not_get_the_hsk4_tag():
+def test_qwen_found_words_get_their_official_level():
     anki = LookAnki()
     look, out, _ = make(anki, replies=[IDENT], inp=lambda p="": "1")
     look("另", {"kind": "mcq", "section": "4A-L01-T3"})
     look.add_cards([])
-    assert "HSK4" not in anki.added[0]["tags"] and "4A-L01-T3" in anki.added[0]["tags"] and "lookup" in anki.added[0]["tags"]
+    assert "HSK4" in anki.added[0]["tags"] and "4A-L01-T3" in anki.added[0]["tags"] and "lookup" in anki.added[0]["tags"]
 
 
 def test_nothing_is_added_unless_you_choose_it():

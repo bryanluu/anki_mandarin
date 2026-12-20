@@ -123,6 +123,7 @@ def test_card_html_structure_note_multipos_and_escaping():
 def test_tags():
     c = card("加油", "jiā yóu", pos=("verb",), gloss=("cheer",), context=("spoken",))
     assert k.card_tags(c, "4A-L01-T2", "2026-12-18") == ["HSK4", "verb", "spoken", "4A-L01-T2", "lesson-2026-12-18"]
+    assert not any(t.startswith("HSK") for t in k.card_tags(card("一大早", "yí dà zǎo"), "4A-L01-T2", "2026-12-18"))
 
 
 def test_inject_skips_existing_and_verifies():

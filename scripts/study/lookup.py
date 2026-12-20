@@ -268,8 +268,6 @@ class Lookup:
     def build_note(self, entry, card):
         py, warn = space_pinyin(card["word"], card["pinyin"])
         tags = card_tags(card, entry.get("section") or self.default_section or "lookup", self.date)
-        if not entry.get("lesson"):
-            tags = [t for t in tags if t != "HSK4"]
         tags = list(dict.fromkeys([TAG, *tags]))
         return {"deckName": DECK, "modelName": MODEL, "fields": {"Chinese": card["word"], "Back": card_html(card, py)},
                 "tags": tags, "options": {"allowDuplicate": False}}, warn

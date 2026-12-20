@@ -3,6 +3,7 @@
 `data/reference/covered_words.json` holds:
     "covered": {word: [cards]}  the word is part of, or the same as, a word on one of these cards
     "known":   [words]          too easy or too clear from their parts for a card
+    "forms":   {card: word}     cards that are a form of a listed word; only used for the HSK tag (hsk_level.py)
 """
 import json
 import re

@@ -89,7 +89,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/generate/build_hsk4b_lessons.py
     ```
-*   **`generate_tag_payload.py`**: Compares deck against the old HSK 2.0 level 3/4 list to generate missing/conflict tag payloads.
+*   **`generate_tag_payload.py`**: Compares the HSK tags in the deck (through AnkiConnect) with the official HSK 3.0 levels, backs up all tags and writes the changes for `tag_cards.py`.
     ```bash
     python scripts/generate/generate_tag_payload.py
     ```
@@ -148,7 +148,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 ## 🏷️ Tagging Standards
 *   **Parts of Speech:** `noun`, `verb`, `adjective`, `measure-word`, `grammar`, etc.
 *   **Context:** `spoken` (colloquial), `written` (formal/literary or handwriting practice), `formal`.
-*   **Proficiency:** `HSK3` / `HSK4`.
+*   **Proficiency:** the official HSK 3.0 level, `HSK1` to `HSK6` or `HSK7-9`.
 *   **Extraneous:** `extraneous` (proper nouns or words not worth studying, like 佛陀).
 
 ## 💡 Technical Notes
