@@ -1,0 +1,391 @@
+"""The guided lesson: one section at a time, with timing (step 5b of 6).
+
+Everything is generated before this runs. Here each section is shown, you press Enter to move on,
+and the time each one took is recorded, so the Anki review at the end can fit the time that is left.
+"""
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from utils.pos_labels import LABELS  # noqa: E402
+from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
+from exercises import ask_items, finish_run, log_run, new_run, text_items, with_bags  # noqa: E402
+from lookup import Lookup  # noqa: E402
+from anki_inject import norm  # noqa: E402
+from prompts import STOP, Prompt  # noqa: E402
+from resume import Place  # noqa: E402
+
+RULE = "━" * 34
+# key, emoji, title, planned minutes. The warm-up gets a minute per item, so 0 when nothing is due.
+PLAN = [("intro", "🎓", "Intro", 1), ("warmup", "🔥", "Warm-up", 0), ("reading", "📖", "Reading", 6), ("words", "🆕", "New words", 8), ("grammar", "📐", "Grammar", 4),
+        ("practice", "✏️", "Practice", 8)]
+SESSION_MINUTES = 55
+ANKI_MIN, ANKI_MAX = 10, 40
+WARMUP_ITEM_MINUTES = 1
+
+
+class Quit(Exception):
+    pass
+
+
+class Pacer:
+    """Times the sections and does the Enter-to-continue pauses."""
+
+    def __init__(self, inp=input, out=print, clock=time.time, pause=True, screen=None):
+        self.inp, self.out, self.clock, self.pause, self.screen = inp, out, clock, pause, screen
+        self.seconds, self._open = {}, None
+
+    def show(self, key):
+        """Tell the full-screen app, if there is one, which section the next lines belong to."""
+        if self.screen:
+            self.screen.section(key)
+
+    def start(self, key):
+        self.stop()
+        self.show(key)
+        self._open = (key, self.clock())
+
+    def stop(self):
+        if self._open:
+            key, began = self._open
+            self.seconds[key] = self.seconds.get(key, 0) + (self.clock() - began)
+            self._open = None
+
+    def wait(self, prompt="Press Enter to continue"):
+        if not self.pause:
+            return
+        try:
+            answer = self.inp(Prompt(f"\n   ⏎ {prompt} (:q stops the lesson) ", prompt, [("Enter", "continue"), STOP]))
+        except EOFError:
+            raise Quit
+        if answer.strip() == ":q":
+            raise Quit
+
+    def lesson_minutes(self):
+        return sum(v for k, v in self.seconds.items() if k != "anki") / 60
+
+
+def header(out, emoji, title, note="", keys=""):
+    """A section title. `keys` is the reminder of what can be typed, which the app has in its bottom bar.
+    The app also draws the title as a coloured band, so it gets no lines around it."""
+    def text(*notes):
+        note = " · ".join(n for n in notes if n)
+        return f"{emoji}  {title}" + (f"   {note}" if note else "")
+    out(Prompt(f"\n{RULE}\n{text(note, keys)}\n{RULE}", f"\n{text(note)}"))
+
+
+def plan_minutes(session_minutes=SESSION_MINUTES, warmup_items=0, done=()):
+    """Planned minutes per section, with Anki taking whatever the session leaves."""
+    plan = {k: m for k, _, _, m in PLAN}
+    plan["warmup"] = warmup_items * WARMUP_ITEM_MINUTES
+    plan.update({key: 0 for key in done})
+    plan["anki"] = max(ANKI_MIN, session_minutes - sum(plan.values()))
+    return plan
+
+
+def intro(day, left, date, plan, session_minutes, pacer, out, place):
+    pacer.start("intro")
+    header(out, "🎓", f"HSK 4 lesson · {date}")
+    out("Texts: " + ", ".join(s.id for s in day.sections))
+    if place:
+        begun = "earlier today" if place.lesson_date == date else f"on {place.lesson_date}"
+        done = [title for key, _, title, _ in PLAN if key in ("reading", "words", "grammar") and not plan[key]]
+        out(f"\n🔁 Continuing the lesson you began {begun}." + (f" Done: {', '.join(done)}." if done else "")
+            + (f" Questions answered: {len(place.records)}." if place.records else ""))
+        out("   To begin again from the start, use --restart.")
+    out(f"\n🆕 New words ({len(day.new_words)}):")
+    for w in day.new_words:
+        out(f"   {w['word']}  {w['pinyin']}  {'/'.join(w['pos'])}  {w.get('english', '')}")
+    if day.known_words:
+        out(f"\n✅ Already in your deck and in today's texts: {len(day.known_words)} words")
+    for warning in day.warnings:
+        out(f"⚠️ {warning}")
+    out(f"\n📅 Plan (about {session_minutes} min):")
+    for key, emoji, title, _ in PLAN:
+        if plan[key]:
+            out(f"   {emoji} {title}  {plan[key]} min")
+    out(f"   🗂️ Anki review  about {plan['anki']} min (adjusted to the time you actually use)")
+    out(f"\n📈 After today: about {left} new words left in the lesson sources.")
+    pacer.wait("Press Enter to start")
+
+
+def warm_up(warmup, ask, pacer, out):
+    """Items missed in earlier lessons. Nothing is shown when none are due."""
+    items = (warmup or {}).get("items", [])
+    if not items:
+        return
+    pacer.start("warmup")
+    waiting = warmup.get("waiting", 0)
+    header(out, "🔥", "Warm-up", f"{len(items)} missed earlier" + (f" · {waiting} more waiting" if waiting else ""),
+           "! drops a bad item · :q stops")
+    if not ask(items):
+        raise Quit
+    pacer.wait("Press Enter for the new material")
+
+
+def reading(text_result, items, ask, pacer, out, place=None, look_back=False):
+    """The readings. Those passed in an earlier run are only shown for looking back (in the app)."""
+    place = Place("") if place is None else place
+    texts = (text_result or {}).get("items", [])
+    if not texts:
+        out("\n📖 No readings today (they were not generated).")
+        return
+    started = False
+    mcqs = [i for i in items if i["kind"] == "mcq"]
+    for n, it in enumerate(texts, 1):
+        done = place.has(f"reading:{it['section']}")
+        if done and not look_back:
+            out(f"\n✅ Reading {n}/{len(texts)} was done earlier ({it['section']})")
+            continue
+        if not done and not started:
+            pacer.start("reading")
+            started = True
+        header(out, "📖", f"Reading {n}/{len(texts)}", it["section"] + (" · done earlier" if done else ""))
+        out((it.get("scene") + "\n") if it.get("scene") else "")
+        for t in it["dialogue"]:
+            out(f"   {t['speaker']}：{t['zh']}")
+        mine = [] if done else place.left([m for m in mcqs if m.get("section") == it["section"]])
+        if mine and not ask(mine):
+            raise Quit
+        out("\n💬 English")
+        for t in it["dialogue"]:
+            out(f"   {t['speaker']}：{t['en']}")
+        if it["extra_words"]:
+            out(f"\n   (words without a place in this dialogue: {', '.join(it['extra_words'])})")
+        if not done:
+            pacer.wait("Press Enter for the next section")
+            place.did(f"reading:{it['section']}")
+
+
+def word_cards(day, cards, pacer, out, place=None, look_back=False):
+    place = Place("") if place is None else place
+    words = [w for w in day.new_words if w["word"] in cards]
+    todo = [w for w in words if not place.has(f"words:{w['word']}")]
+    if words and not todo and not look_back:
+        out(f"\n✅ New words were done earlier ({len(words)} cards)")
+        return
+    if todo or not words:
+        pacer.start("words")
+    header(out, "🆕", "New words", f"{len(words)} cards")
+    for i, w in enumerate(words, 1):
+        if w not in todo and not look_back:
+            continue
+        c = cards[w["word"]]
+        out(Prompt(f"\n🆕 {i}/{len(words)}   {c['word']}   {space_pinyin(c['word'], c['pinyin'])[0]}", progress=(i, len(words))))
+        out("   " + "; ".join(f"{LABELS[m['pos']]}: {m['gloss']}" for m in c["meanings"]))
+        if c.get("structure"):
+            out(f"   🧱 {c['structure']}")
+        for e in c["examples"]:
+            out(f"   • {e['zh']} ({e['en']})")
+        if c.get("note"):
+            out(f"   💡 {c['note']}")
+        if c.get("context"):
+            out(f"   🏷️ {', '.join(c['context'])}")
+        if w in todo:
+            pacer.wait("Press Enter for the next word" if i < len(words) else "Press Enter to continue")
+            place.did(f"words:{w['word']}")
+
+
+def grammar(day, pacer, out, place=None, look_back=False):
+    place = Place("") if place is None else place
+    points = [s for s in day.sections if s.grammar]
+    if not points:
+        return
+    done = place.has("grammar")
+    if done and not look_back:
+        out("\n✅ Grammar was done earlier")
+        return
+    if done:
+        pacer.show("grammar")
+    else:
+        pacer.start("grammar")
+    header(out, "📐", "Grammar", "done earlier" if done else "")
+    for s in points:
+        g = s.grammar
+        pattern = g.get("pattern")
+        out(f"\n📐 {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" else "") + f"   ({s.id})")
+        for n, e in enumerate(g.get("examples", []), 1):
+            out(f"   {n}. {e}")
+    if not done:
+        pacer.wait("Press Enter for practice")
+        place.did("grammar")
+
+
+def timing_table(pacer, plan, out):
+    out("\n⏱️ Time")
+    rows = [(k, e, t) for k, e, t, _ in PLAN] + [("anki", "🗂️", "Anki review")]
+    total = 0
+    for key, emoji, title in rows:
+        if key in pacer.seconds:
+            minutes = pacer.seconds[key] / 60
+            total += minutes
+            out(f"   {emoji} {title}: {minutes:.0f} min (plan {plan[key]}, {minutes - plan[key]:+.0f})")
+    out(f"   Total: {total:.0f} min (plan {sum(plan[k] for k, _, _ in rows if k in pacer.seconds)})")
+
+
+def anki_minutes_left(pacer, session_minutes, override=None):
+    if override:
+        return override
+    left = round(session_minutes - pacer.lesson_minutes())
+    return max(ANKI_MIN, min(ANKI_MAX, left))
+
+
+def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_words, mark_done, log_path,
+               llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
+               offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
+               lesson_words=None, make_card=None, max_reviews=None, warmup=None, screen=None, material=None,
+               warmup_items=None, place=None, restarted=False):
+    """Run the whole guided lesson. Returns the run record, with timing. `screen` is the full-screen app.
+    With `material` (a Generation) each part is fetched when its section begins, waiting for it if it is
+    still being written; `warmup_items` is then how many warm-up items to plan for.
+    `place` says how far an earlier run of this lesson got: what was passed is not asked again."""
+    pacer = Pacer(inp, out, clock, pause, screen)
+    place = Place(date) if place is None else place
+    run = {**new_run(), "sections": [s.id for s in day.sections], "lesson_date": place.lesson_date, "passed": []}
+    if restarted:
+        run["restarted"] = True
+    earlier = [r for r in place.records if r["how"] != "flagged"]
+
+    def save_step(step):
+        run["passed"].append(step)
+        log_run(log_path, date, run)
+    place.save = save_step
+    material = material or {}
+
+    def fetch(key, value, show=None):
+        """This section's material: the value given, or what was written in the background."""
+        if key not in material:
+            return value
+        pacer.stop()  # waiting is not study time
+        pacer.show(show or key)
+        while True:
+            job = material.jobs[key]
+            if not job.finished.is_set():
+                began = time.time()
+                if screen:
+                    screen.loading(job)
+                found = material.wait(key, lambda: bool(screen and screen.stopping))
+                if screen:
+                    screen.loading(None)
+                run["waited_seconds"] = round(run.get("waited_seconds", 0) + time.time() - began, 1)
+                if not found:
+                    screen.stopping = False
+                    raise Quit
+            if not job.problems or job.accepted:
+                return job.result
+            for problem in job.problems:
+                out(f"   ⚠️ {problem}")
+            reply = inp(Prompt(f"\n   ⏎ Press Enter to try again, or s to go on without ({job.title}) ",
+                               f"{job.title}: some parts are missing. Try again?",
+                               [("Enter", "try again"), ("s", "go on without"), STOP])).strip().lower()
+            if reply == ":q":
+                raise Quit
+            if reply == "s":
+                job.accepted = True
+                return job.result
+            if not screen:
+                out("   ⏳ Trying again ...")
+            material.retry(key)
+
+    lookup = Lookup(anki, llm, lesson_words, [w["word"] for w in day.new_words], date, run, inp, out,
+                    make_card=make_card, default_section=day.sections[0].id)
+
+    def ask(batch):
+        batch = with_bags(batch, lesson_words, [w["word"] for w in day.new_words + day.known_words])
+        return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
+
+    steps = {"reading": [f"reading:{s.id}" for s in day.sections], "words": [f"words:{w['word']}" for w in day.new_words],
+             "grammar": ["grammar"]}
+    done = [key for key, needed in steps.items() if needed and all(place.has(step) for step in needed)]
+    time_left = round(session_minutes - place.minutes)  # what an earlier run today used is gone
+    plan = plan_minutes(time_left, len((warmup or {}).get("items", [])) if warmup_items is None else warmup_items, done)
+    if screen:
+        screen.plan(plan, time_left)
+    finished = True
+    try:
+        intro(day, left, date, plan, time_left, pacer, out, place)
+        warm_up(fetch("warmup", warmup), ask, pacer, out)
+        text_result = fetch("reading", text_result)
+        items = (exercises or {}).get("items", []) if "practice" not in material else text_items(text_result)
+        reading(text_result, items, ask, pacer, out, place, bool(screen))
+        cards, complete = fetch("words", (cards, complete)) or ({}, False)
+        word_cards(day, cards, pacer, out, place, bool(screen))
+        grammar(day, pacer, out, place, bool(screen))
+        if "practice" in material:  # the cloze comes with the text, the rest was written apart
+            written = (fetch("practice", None) or {}).get("items", [])
+            items = [i for i in items if i["kind"] == "cloze"] + [i for i in written if i["kind"] not in ("mcq", "cloze")]
+        every = [i for i in items if i["kind"] != "mcq"]
+        practice = place.left(every)
+        if practice:
+            pacer.start("practice")
+            header(out, "✏️", "Practice", f"{len(practice)} items" + (f" · {len(every) - len(practice)} done earlier" if len(practice) < len(every) else ""), "Enter skips · ! flags a bad item · ?word looks a word up · ? alone shows the pinyin of blanks · :q stops")
+            if not ask(practice):
+                raise Quit
+    except (Quit, KeyboardInterrupt, EOFError):
+        finished = False
+        out("\n⏹️ Lesson stopped.")
+    pacer.stop()
+    pacer.show("finish")
+    finish_run(run, log_path, date, finished, out)
+    if earlier:
+        whole = earlier + [i for i in run["items"] if i["how"] != "flagged" and not i.get("warmup")]
+        out(f"🎯 Whole lesson, with the earlier part: {sum(i['correct'] for i in whole)}/{len(whole)} correct")
+
+    unwritten = "words" in material and not material.jobs["words"].finished.is_set()
+    if "words" in material and not unwritten:
+        cards, complete = material.jobs["words"].result or ({}, False)
+    add = complete or unwritten
+    if add and not finished:
+        try:
+            add = inp(Prompt("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ",
+                             "You stopped early. Add the cards to Anki and mark the day done anyway?",
+                             [("y", "yes"), ("Enter", "no")])).strip().lower() in ("y", "yes")
+        except EOFError:
+            add = False
+        if add and unwritten:
+            try:
+                cards, complete = fetch("words", None, show="finish") or ({}, False)
+            except (Quit, KeyboardInterrupt):
+                add = complete = False
+    if not complete and (add or finished or not unwritten):
+        add = False
+        out("\n⚠️ Not adding anything to Anki: today's cards are incomplete (failed cards or --limit). "
+            "Rerun without --limit, or rerun to retry. The day is not marked done.")
+    lookups_done = False
+    if add:
+        minutes = anki_minutes_left(pacer, session_minutes - place.minutes, anki_minutes)
+        ok, n_new, older = add_cards(day, cards, date, anki, deck_words() if callable(deck_words) else deck_words,
+                                    mark_done, out)
+        if ok:
+            n_new += lookup.add_cards(deck_words)
+            lookups_done = True
+            out(f"\n⏱️ The lesson took {pacer.lesson_minutes() + place.minutes:.0f} min, so today's Anki review gets {minutes} min.")
+            info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out, max_reviews=max_reviews)
+            if sync:
+                sync_anki(anki, out)
+            else:
+                out("\n⚠️ Sync skipped (--no-sync). Sync before you review on your phone.")
+            pacer.show("anki")
+            header(out, "⏰", "Anki review")
+            out("Time to start the day's Anki review!")
+            out(f"   ⏲️ Set a timer for {minutes} minutes.")
+            out(f"   About {info['reviews']} reviews + {n_new} new cards"
+                + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
+            pacer.start("anki")
+            try:
+                inp(Prompt("\n   ⏎ Press Enter when you have finished the review ", "Press Enter when you have finished the review",
+                           [("Enter", "review finished")]))
+            except (EOFError, KeyboardInterrupt):
+                pass
+            pacer.stop()
+            run["anki_minutes_planned"] = minutes
+    pacer.show("finish")
+    if not lookups_done:
+        lookup.add_cards(deck_words)
+    lookup.summary(out)
+    timing_table(pacer, plan, out)
+    run["timing"] = {"seconds": {k: round(v, 1) for k, v in pacer.seconds.items()}, "plan_minutes": plan,
+                     "session_minutes": session_minutes}
+    log_run(log_path, date, run)
+    return run
