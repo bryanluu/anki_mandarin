@@ -155,6 +155,7 @@ def main(anki_files, master_xlsx, out_xlsx):
             no, chinese, pinyin, english = row[0], row[1], row[2], row[3]
             
             if chinese in NO_CARD_NEEDED and not anki_by_norm.get(norm_cn(chinese)):
+                summary[sheet_name]["grey"] += 1
                 ws_out.append([no, chinese, pinyin, english, "", LABELS["grey"], "", "", "", "in covered_words.json", ACTIONS["grey"]])
                 fill = PatternFill(start_color=COLORS["grey"], end_color=COLORS["grey"], fill_type="solid")
                 for cell in ws_out[ws_out.max_row]: cell.fill = fill

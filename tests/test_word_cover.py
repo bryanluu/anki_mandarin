@@ -48,6 +48,7 @@ def test_the_analyzer_reads_the_new_list():
             book.active.append(row)
         book.save(master)
         analyze_hsk.main([export], master, result)
+        assert list(load_workbook(result)["Summary"].iter_rows(min_row=2, values_only=True))[0] == ("HSK3", 2, 0, 0, 1, 1, 4)
         got = {r[1]: (r[4] or "", r[5]) for r in load_workbook(result)["HSK3"].iter_rows(min_row=2, values_only=True)}
     assert got == {"爬": ("爬山", "Mature/solid"), "前天": ("", "No card needed"),
                    "关注": ("", "Not yet learned / not in export"), "后天": ("后天", "Mature/solid")}
