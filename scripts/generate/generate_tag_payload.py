@@ -1,138 +1,81 @@
+#!/usr/bin/env python3
+"""
+Script: generate_tag_payload.py
+Purpose: Compare the HSK tags in the deck with the official HSK 3.0 levels and write the changes
+         for tag_cards.py. Reads Anki (AnkiConnect) but changes nothing there.
+
+Each card gets one tag with its level (HSK1 to HSK6, HSK7-9). A card covering a listed word
+(爬山 for 爬), or a form of one (照相机 of 相机), gets that word's level. Words that are not on the list lose their HSK tag. All tags
+as they are now are saved to data/tags_backup_DATE.json first.
+
+Usage:
+    python scripts/generate/generate_tag_payload.py
+    python scripts/anki/tag_cards.py data/tag_cards_payload.json      # apply
+"""
 import json
-import re
+import sys
+from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 
-import pandas as pd
+import requests
 
-import sys as _sys
-_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _paths import REPO_ROOT as ROOT
-CSV_PATH = ROOT / "data" / "all_cards_export.csv"
-XLSX_PATH = ROOT / "data" / "reference" / "HSK_3_4_wordlist.xlsx"
-OUT_PATH = ROOT / "data" / "tag_cards_payload.json"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _paths import DATA_DIR  # noqa: E402
+from utils.hsk_level import level_tag  # noqa: E402
 
+OUTPUT = DATA_DIR / "tag_cards_payload.json"
+DECK = "Keats Mandarin"
 EXTRANEOUS = {"佛陀", "道教", "汉语大字典"}
 
-WORD_COL_CANDIDATES = ["chinese", "word", "front", "词语", "词汇", "汉字", "词"]
-LEVEL_COL_CANDIDATES = ["level", "hsk", "等级", "级别"]
+
+def anki(action, **params):
+    reply = requests.post("http://localhost:8765", json={"action": action, "version": 6, "params": params}, timeout=60).json()
+    if reply["error"]:
+        sys.exit(f"AnkiConnect error: {reply['error']}")
+    return reply["result"]
 
 
-def normalize_level(value):
-    if value is None:
-        return None
-    s = str(value).strip().upper().replace(" ", "").replace("_", "").replace("-", "")
-    if not s or s == "NAN":
-        return None
-    if "HSK3" in s or s in {"3", "三级"}:
-        return "HSK3"
-    if "HSK4" in s or s in {"4", "四级"}:
-        return "HSK4"
-    return None
+def changes(word, tags):
+    """The tags to add, and to remove with a minus in front."""
+    target = level_tag(word)
+    edits = [target] if target and target not in tags else []
+    edits += [f"-{t}" for t in sorted(tags) if t.startswith("HSK") and t != target]
+    if word in EXTRANEOUS and "extraneous" not in tags:
+        edits.append("extraneous")
+    return edits
 
 
-def infer_level_from_sheet_name(name):
-    s = str(name).upper().replace("_", "").replace("-", "").replace(" ", "")
-    if re.search(r"HSK3|LEVEL3|三级|^3$", s):
-        return "HSK3"
-    if re.search(r"HSK4|LEVEL4|四级|^4$", s):
-        return "HSK4"
-    return None
-
-
-def find_col(df, candidates):
-    cols_lower = {str(c).strip().lower(): c for c in df.columns}
-    for cand in candidates:
-        if cand in cols_lower:
-            return cols_lower[cand]
-    for cand in candidates:
-        for cl, orig in cols_lower.items():
-            if cand in cl:
-                return orig
-    return None
-
-
-def load_hsk_map():
-    sheets = pd.read_excel(XLSX_PATH, sheet_name=None)
-    hsk_map = {}
-    
-    for sheet_name, df in sheets.items():
-        level = infer_level_from_sheet_name(sheet_name)
-        word_col = find_col(df, WORD_COL_CANDIDATES)
-        
-        if not level or not word_col:
-            continue
-
-        for _, row in df.iterrows():
-            if pd.isna(row[word_col]):
-                continue
-            word = str(row[word_col]).strip()
-            if word:
-                hsk_map[word] = level
-                
-    print(f"Loaded {len(hsk_map)} words from official wordlist.")
-    return hsk_map
-
-
-def load_existing_tags():
-    cards = pd.read_csv(CSV_PATH)
-    front_col = find_col(cards, ["front", "word", "词语", "汉字"])
-    tags_col = find_col(cards, ["tags", "tag"])
-    
-    out = {}
-    for _, row in cards.iterrows():
-        if pd.isna(row[front_col]):
-            continue
-        word = str(row[front_col]).strip()
-        tags = set()
-        if tags_col and not pd.isna(row[tags_col]):
-            tags = set(str(row[tags_col]).split())
-        out[word] = tags
-    return out
+def summary(cards):
+    """Lines that say how many cards move from which tags to which, with examples."""
+    moves = defaultdict(list)
+    for word, tags in cards:
+        old = "+".join(sorted(t for t in tags if t.startswith("HSK"))) or "none"
+        new = level_tag(word) or "none"
+        if old != new:
+            moves[old, new].append(word)
+    return [f"{old:>10} -> {new:<7} {len(words):>4}   {' '.join(words[:12])}" for (old, new), words in sorted(moves.items())]
 
 
 def main():
-    hsk_map = load_hsk_map()
-    existing = load_existing_tags()
-
+    try:
+        notes = anki("notesInfo", notes=anki("findNotes", query=f'deck:"{DECK}"'))
+    except requests.exceptions.ConnectionError:
+        sys.exit("Error: could not connect to AnkiConnect. Is Anki running?")
+    cards = [(n["fields"]["Chinese"]["value"].strip(), n["tags"]) for n in notes]
+    backup = DATA_DIR / f"tags_backup_{datetime.now():%Y%m%d_%H%M%S}.json"
+    backup.write_text(json.dumps([{"noteId": n["noteId"], "word": w, "tags": t} for n, (w, t) in zip(notes, cards)],
+                                 ensure_ascii=False, indent=1), encoding="utf-8")
     payload = {}
-    stats = {"extraneous": 0, "hsk_added": 0, "hsk_fixed": 0}
-
-    for word, tags in existing.items():
-        add = []
-
-        # Handle Extraneous
-        if word in EXTRANEOUS and "extraneous" not in tags:
-            add.append("extraneous")
-            stats["extraneous"] += 1
-
-        # Handle HSK levels
-        target = hsk_map.get(word)
-        if target:
-            current_hsk = {"HSK3", "HSK4"} & tags
-            
-            if not current_hsk:
-                # Missing entirely
-                add.append(target)
-                stats["hsk_added"] += 1
-            elif target not in current_hsk:
-                # Conflict! Remove wrong tags, add correct tag
-                wrong_tags = current_hsk - {target}
-                for wt in wrong_tags:
-                    add.append(f"-{wt}") # Minus sign indicates removal
-                add.append(target)
-                print(f"FIXED: {word!r} (Removing {list(wrong_tags)}, Adding {target})")
-                stats["hsk_fixed"] += 1
-
-        if add:
-            payload[word] = list(dict.fromkeys(add))
-
-    OUT_PATH.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
-    print(f"\nWrote {len(payload)} entries to {OUT_PATH}")
-    print(f"Stats: {stats}")
+    for word, tags in cards:
+        for edit in changes(word, tags):
+            if edit not in payload.setdefault(word, []):
+                payload[word].append(edit)
+    payload = {w: e for w, e in payload.items() if e}
+    OUTPUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("\n".join(summary(cards)))
+    print("\nAfter:", dict(sorted(Counter(level_tag(w) or "none" for w, _ in cards).items())))
+    print(f"{len(payload)} of {len(cards)} cards change. Nothing was changed in Anki yet.\nChanges: {OUTPUT}\nBackup:  {backup}")
 
 
 if __name__ == "__main__":

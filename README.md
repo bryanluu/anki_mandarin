@@ -19,7 +19,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     *   `utils/`: Shared helpers (Ollama client, POS labels, file splitting).
     *   `_paths.py`: Shared `REPO_ROOT` / `DATA_DIR` constants.
 *   **`data/`**: Dynamic JSON payloads, CSV exports, and text files. *(Ignored by Git, except `data/reference/`).*
-    *   `data/reference/`: Static reference files (e.g. `HSK_3_4_wordlist.xlsx`, the textbook lessons).
+    *   `data/reference/`: Static reference files (the textbook lessons, the HSK 3.0 list `HSK30_3_4_wordlist.xlsx`, and the old HSK 2.0 list `HSK_3_4_wordlist.xlsx`).
     *   `data/lessons/`, `data/study_logs/`: Written lessons and your answers.
     *   `data/chunks/`: Output directory for split files.
 *   **`tests/`**: Offline tests for the study app. Run one with `python tests/<name>.py`.
@@ -67,7 +67,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/export/export_cards.py
     ```
-*   **`analyze_hsk.py`**: Compares Anki progress against the official HSK 3.0 wordlist.
+*   **`analyze_hsk.py`**: Compares Anki progress against the official HSK 3.0 wordlist (levels 3 and 4). Words in `data/reference/covered_words.json` count under a related card, or need none.
     ```bash
     python scripts/export/analyze_hsk.py
     ```
@@ -77,7 +77,19 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/generate/build_batch.py data/batch1_src.json data/batch1.html.json
     ```
-*   **`generate_tag_payload.py`**: Compares deck against official HSK 3/4 list to generate missing/conflict tag payloads.
+*   **`build_hsk_wordlist.py`**: Builds the HSK 3.0 master list from the official vocabulary, adding English meanings.
+    ```bash
+    python scripts/generate/build_hsk_wordlist.py
+    ```
+*   **`extract_hsk4b_lessons.py`**: Reads the scanned HSK 4B textbook (2014 edition) with Qwen's vision and checks the result against the book's word list. Needs the PDF in `data/` and Ollama.
+    ```bash
+    python scripts/generate/extract_hsk4b_lessons.py
+    ```
+*   **`build_hsk4b_lessons.py`**: Turns that book's 50 texts into lessons for the study app, adding the HSK 3.0 words it lacks.
+    ```bash
+    python scripts/generate/build_hsk4b_lessons.py
+    ```
+*   **`generate_tag_payload.py`**: Compares the HSK tags in the deck (through AnkiConnect) with the official HSK 3.0 levels, backs up all tags and writes the changes for `tag_cards.py`.
     ```bash
     python scripts/generate/generate_tag_payload.py
     ```
@@ -136,7 +148,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 ## 🏷️ Tagging Standards
 *   **Parts of Speech:** `noun`, `verb`, `adjective`, `measure-word`, `grammar`, etc.
 *   **Context:** `spoken` (colloquial), `written` (formal/literary or handwriting practice), `formal`.
-*   **Proficiency:** `HSK3` / `HSK4`.
+*   **Proficiency:** the official HSK 3.0 level, `HSK1` to `HSK6` or `HSK7-9`.
 *   **Extraneous:** `extraneous` (proper nouns or words not worth studying, like 佛陀).
 
 ## 💡 Technical Notes

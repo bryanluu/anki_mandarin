@@ -2,12 +2,13 @@
 """
 Script: analyze_hsk.py
 Purpose: Compares your Anki study progress (exported as a CSV via export_cards.py)
-         against the official HSK 3.0 master wordlist. Outputs a beautifully 
+         against the official HSK 3.0 wordlist, levels 3 and 4. Outputs a beautifully 
          formatted and color-coded Excel file summarizing your progress.
 
 Usage:
-    python scripts/analyze_hsk.py
-    python scripts/analyze_hsk.py -i data/custom_export.csv
+    python scripts/export/analyze_hsk.py
+    python scripts/export/analyze_hsk.py -m data/reference/HSK_3_4_wordlist.xlsx   # the old HSK 2.0 list
+    python scripts/export/analyze_hsk.py -i data/custom_export.csv
 """
 import argparse
 import csv
@@ -20,26 +21,19 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill, Font, Alignment
 from openpyxl.utils import get_column_letter
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from utils.word_cover import load as load_covered  # noqa: E402
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
 DATA_DIR = REPO_ROOT / "data"
 
 COLORS = {"green": "C6EFCE", "yellow": "FFEB9C", "red": "FFC7CE", "white": "FFFFFF", "grey": "D9D9D9"}
-LABELS = {"green": "Mature/solid", "yellow": "Review/consolidating", "red": "Needs review", "white": "Not yet learned / not in export", "grey": "Ignored"}
-ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown", "grey": "Manually skipped"}
+LABELS = {"green": "Mature/solid", "yellow": "Review/consolidating", "red": "Needs review", "white": "Not yet learned / not in export", "grey": "No card needed"}
+ACTIONS = {"green": "Keep; no action needed", "yellow": "Review soon", "red": "Prioritise review; consider rewriting card", "white": "Add to Anki if unknown", "grey": "Too easy for a card, or not worth studying"}
 
-VARIANT_MAP = {
-    "聊天": ["聊天儿"],
-    "春": ["春天"], "冬": ["冬天"], "秋": ["秋天"], "夏": ["夏天"],
-    "蓝": ["蓝色"], "绿": ["绿色"], "伞": ["雨伞"], "地": ["地，的， 得"],
-    "不但": ["不但……而且……"], 
-    "虽然": ["虽然……但是……"], "但是": ["虽然……但是……"],
-    "一边": ["一边…一边…"], 
-    "越": ["越来越"]
-}
-
-# Words that should be ignored by the analyzer
-IGNORE_WORDS = {"黄河"}
+# Words counted under a related card, and words that need no card
+VARIANT_MAP, NO_CARD_NEEDED = load_covered()
 
 MANUAL_FLAGS = {
     "差": "reading mismatch: HSK chà vs Anki chā", 
@@ -160,8 +154,9 @@ def main(anki_files, master_xlsx, out_xlsx):
             if not row or row[1] is None: continue
             no, chinese, pinyin, english = row[0], row[1], row[2], row[3]
             
-            if chinese in IGNORE_WORDS:
-                ws_out.append([no, chinese, pinyin, english, "", LABELS["grey"], "", "", "", "Manually skipped", ACTIONS["grey"]])
+            if chinese in NO_CARD_NEEDED and not anki_by_norm.get(norm_cn(chinese)):
+                summary[sheet_name]["grey"] += 1
+                ws_out.append([no, chinese, pinyin, english, "", LABELS["grey"], "", "", "", "in covered_words.json", ACTIONS["grey"]])
                 fill = PatternFill(start_color=COLORS["grey"], end_color=COLORS["grey"], fill_type="solid")
                 for cell in ws_out[ws_out.max_row]: cell.fill = fill
                 continue
@@ -229,7 +224,7 @@ if __name__ == "__main__":
     parser.add_argument("files", nargs="*", help="Specific Anki export file(s) (CSV or TXT)")
     parser.add_argument("-i", "--input", help="Path to a specific Anki export file (CSV or TXT)")
     parser.add_argument("-p", "--prefix", help="Legacy prefix to search for TXT files in data/")
-    parser.add_argument("-m", "--master", default=str(DATA_DIR / "reference" / "HSK_3_4_wordlist.xlsx"), help="Path to master HSK Excel")
+    parser.add_argument("-m", "--master", default=str(DATA_DIR / "reference" / "HSK30_3_4_wordlist.xlsx"), help="Path to master HSK Excel")
     parser.add_argument("-o", "--output", default=str(DATA_DIR / "hsk_anki_annotated_colored.xlsx"), help="Output Excel path")
 
     args = parser.parse_args()

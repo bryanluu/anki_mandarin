@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from utils.hsk_level import level_tag  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
 from prompts import Prompt  # noqa: E402
 
@@ -129,7 +130,8 @@ def card_html(card, pinyin):
 
 
 def card_tags(card, section_id, date):
-    tags = ["HSK4", *card["pos"], *card.get("context", []), section_id, f"lesson-{date}"]
+    level = level_tag(card["word"])  # official HSK 3.0 level, if the word is on the list
+    tags = [*([level] if level else []), *card["pos"], *card.get("context", []), section_id, f"lesson-{date}"]
     return list(dict.fromkeys(tags))
 
 

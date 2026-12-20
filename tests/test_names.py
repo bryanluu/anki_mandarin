@@ -26,7 +26,7 @@ def test_finds_names_and_places():
 
 
 def test_leaves_ordinary_words_alone():
-    for text in ("今天中午吃什么？", "我的行李文件在这儿。", "明天中国", "房东和老师", "老张开了", "周围很安静，恐怕不热闹"):
+    for text in ("今天中午吃什么？", "我的行李文件在这儿。", "明天中国", "房东和老师", "老张开了", "外面下小雨了", "学校旁边有个小林子", "周围很安静，恐怕不热闹"):
         assert found(text) in ([], ["中国"]), (text, found(text))
 
 
