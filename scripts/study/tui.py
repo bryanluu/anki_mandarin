@@ -44,7 +44,7 @@ STYLE = Style.from_dict({
     "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
     **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
-LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "⏳": "class:busy", "·": "class:quiet", "█": "class:good", "░": "class:good", "💡": "class:quiet",
+LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "⏳": "class:busy", "·": "class:quiet", "█": "class:good", "░": "class:good", "💡": "class:quiet", "🎒": "class:quiet",
                "🧐": "class:quiet"}
 BAND = re.compile(r"\S  \S")          # a section title: "📖  Reading 1/1"
 COUNT = re.compile(r"(?<=^. )\d+/\d+")  # a question title: "🌐 2/4 · Translate"

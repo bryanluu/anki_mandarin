@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.pos_labels import LABELS  # noqa: E402
 from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
-from exercises import ask_items, finish_run, log_run, new_run, text_items  # noqa: E402
+from exercises import ask_items, finish_run, log_run, new_run, text_items, with_bags  # noqa: E402
 from lookup import Lookup  # noqa: E402
 from anki_inject import norm  # noqa: E402
 from prompts import STOP, Prompt  # noqa: E402
@@ -243,6 +243,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                     make_card=make_card, default_section=day.sections[0].id)
 
     def ask(batch):
+        batch = with_bags(batch, lesson_words, [w["word"] for w in day.new_words + day.known_words])
         return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
 
     plan = plan_minutes(session_minutes, len((warmup or {}).get("items", [])) if warmup_items is None else warmup_items)

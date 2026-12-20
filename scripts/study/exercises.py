@@ -302,6 +302,40 @@ def blank_cloze(item, pinyin=False):
     return BLANK_PINYIN.sub("____", item["cloze"]).replace("________", "____ ____")  # keep neighbours apart
 
 
+BAG_KINDS = ("fill", "cloze", "translate")  # an answer without the target word is wrong, so show the choices
+BAG_EXTRA = {"fill": 4, "cloze": 3, "translate": 4}  # other words in the bag besides the answers
+
+
+def word_bag(item, lesson_words=None, day_words=()):
+    """The words to choose from: the answers plus others from the same text, then from today's words,
+    that are not in the question already. The order is always the same for the same item."""
+    answers = list(dict.fromkeys(item_words(item)))
+    rnd = random.Random(f"bag-{item['kind']}-{expected_text(item)}")
+    lesson_words = lesson_words or {}
+    texts = {lesson_words[w].get("section") for w in answers if w in lesson_words} - {None}
+    near = [w for w, info in lesson_words.items() if info.get("section") in texts and info.get("pos")]
+    sentence = item.get("text") or item["zh"]
+    others = []
+    for group in (near, [w for w in day_words if w not in near]):
+        group = [w for w in group if w not in answers and w not in sentence]
+        rnd.shuffle(group)
+        others += group
+    bag = answers + others[:BAG_EXTRA[item["kind"]]]
+    rnd.shuffle(bag)
+    return bag
+
+
+def with_bags(items, lesson_words=None, day_words=()):
+    """The items to ask, with a word bag where one helps. Cached and earlier items get theirs here too."""
+    return [{**i, "bag": word_bag(i, lesson_words, day_words)} if i["kind"] in BAG_KINDS else i for i in items]
+
+
+def bag_line(item):
+    """A bag holding only the answer would give it away, so then there is none."""
+    bag = item.get("bag") or []
+    return [f"🎒 {' · '.join(bag)}"] if len(bag) > 1 else []
+
+
 def prompt_lines(item, pinyin=False):
     """(lines to show, what to type). The pinyin of the blanks is only there when `pinyin` is set."""
     k = item["kind"]
@@ -312,9 +346,9 @@ def prompt_lines(item, pinyin=False):
         lines = [item["q"]] + [f"  {l}. {o}" for l, o in zip("ABCD", item["options"])]
         return lines, "Letter (A-D)"
     if k == "cloze":
-        return [blank_cloze(item, pinyin)], with_toggle(f"{len(item['blanks'])} words, in order, separated by spaces")
+        return [blank_cloze(item, pinyin), *bag_line(item)], with_toggle(f"{len(item['blanks'])} words, in order, separated by spaces")
     if k == "fill":
-        return [blank_sentence(item, pinyin), f"({item['en']})"], with_toggle("The missing word")
+        return [blank_sentence(item, pinyin), f"({item['en']})", *bag_line(item)], with_toggle("The missing word")
     if k == "rearrange":
         return [f"  {n}. {c}" for n, c in enumerate(item["shuffled"], 1)] + [f"({item['en']})"], \
             "The numbers in order, e.g. 3 1 2 4 (or type the sentence)"
@@ -322,7 +356,8 @@ def prompt_lines(item, pinyin=False):
         lines = [f"{t['speaker']}：{'____' if i == item['blank'] else t['zh']}" for i, t in enumerate(item["lines"])]
         return lines + [f"Missing line, in English: {item['en']}"], "The missing line in Chinese"
     if k == "translate":
-        return [item["en"]], "Chinese sentence"
+        bag = bag_line(item)
+        return [item["en"], *bag], "Chinese sentence, using one of the words" if bag else "Chinese sentence"
     shown = item["right"] if item.get("clean") else item["wrong"]
     return [shown, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
                           "(it may have one mistake)")], \
