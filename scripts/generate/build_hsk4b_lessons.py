@@ -68,7 +68,6 @@ def build(book, additions, words, grammar):
         for s in lesson["sections"]:
             key = f"{lesson['lesson']}.{s['text_index']}"
             point = dict(s["grammar"])
-            point["pattern"] = additions["grammar_patterns"].get(key, point["pattern"])
             if key in additions["official_grammar"]:
                 name = additions["official_grammar"][key]
                 kind, examples = find_point(grammar, name)
@@ -76,6 +75,7 @@ def build(book, additions, words, grammar):
             if key in additions["official_examples"]:
                 entry, part = additions["official_examples"][key]
                 point["examples"] = [e for e in find_point(grammar, entry)[1] if part in e][:3]
+            point["pattern"] = additions["grammar_patterns"].get(key, point["pattern"])
             kept = [{**w, "pos": [p for p in w["pos"] if p in LABELS] or ["expression"]} for w in s["words"] if w["word"] not in additions["drop"]]
             added = [{**words[w], "beyond_syllabus": False} for w in additions["words"].get(key, [])]
             sections.append({**s, "scene": additions["scene"].get(key, s["scene"]), "grammar": point, "words": kept + added})
