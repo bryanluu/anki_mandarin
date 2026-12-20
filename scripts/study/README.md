@@ -13,17 +13,9 @@ It needs **Anki Desktop with AnkiConnect**, and **[Ollama](https://ollama.com)**
 
 The app opens full screen. Qwen writes the lesson in the background while you study, so the first sections are ready first.
 
-```
- 🎓✓  📖✓  🆕✓  📐✓  ✏️ Practice  🏁  🗂️            1/7 · 0/8 min · total 0/41
-✏️  Practice   7 items
-🧩 1/7 · Retell cloze
-   白家月觉得小区____很安静，____离马路不太远。她说很多刚____的学生租在这里，...
-   🎒 热闹 · 毕业 · 恐怕 · 不过 · 种 · 亮 · 入住 · 周围
-──────────────────────────────────────────────────────────────────────────────
-5 words, in order, separated by spaces
-▶
- Enter skip · ? show pinyin · ?word look up · ! bad item · ^C or :q stop
-```
+![Reading: a dialogue with a comprehension question](../../docs/images/lesson-reading.png)
+
+![Practice: Qwen accepts a different but correct translation](../../docs/images/lesson-practice.png)
 
 ### What's in a lesson
 
