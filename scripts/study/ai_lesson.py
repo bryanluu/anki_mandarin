@@ -38,6 +38,7 @@ from lesson_text import build_lesson_text, show_grammar, show_reading, write_jso
 from exercises import COUNTS, GENERATORS, build_exercises, show_exercises  # noqa: E402
 from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
+import names  # noqa: E402
 from resume import Place, ask_how, find_place  # noqa: E402
 from generation import Generation  # noqa: E402
 from warmup import build_queue, build_warmup, due_items, fresh_target, load_logs  # noqa: E402
@@ -587,6 +588,7 @@ def main():
                           offer_limits=not args.no_limits, sync=not args.no_sync, material=material,
                           pause=not args.no_pause, warmup_items=len(chosen),
                           place=place, restarted=restarted, **ui)
+    names.load(STUDY_LOGS_DIR)
     app = full_screen(args.plain, material)
     try:
         app.run(lesson) if app else lesson()

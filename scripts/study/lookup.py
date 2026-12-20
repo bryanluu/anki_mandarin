@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.ollama_client import generate_json  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
+import names  # noqa: E402
 from prompts import Prompt  # noqa: E402
 from anki_inject import DECK, MODEL, card_html, card_tags, norm, space_pinyin  # noqa: E402
 
@@ -254,6 +255,7 @@ class Lookup:
                 self.one_word(found["words"][int(n) - 1]["word"], section, text)
 
     def record(self, word, status, pinyin, gloss, section, query):
+        names.add(word, pinyin)
         self.run.setdefault("lookups", []).append({"word": word, "status": status, "pinyin": pinyin, "gloss": gloss,
                                                    "section": section, "query": query})
         if status != "new":

@@ -25,6 +25,7 @@ from prompt_toolkit.output import create_output
 from prompt_toolkit.styles import Style
 from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 
+import names
 from lesson_flow import PLAN
 from prompts import STOP, Prompt
 
@@ -40,7 +41,7 @@ STYLE = Style.from_dict({
     "bar": "bg:#303030 #a8a8a8", "bar.key": "bg:#4e4e4e bold #ffffff", "bar.stop": "bg:#870000 bold #ffffff",
     "good": "#87d787", "slip": "#ffd75f", "bad": "bold #ff8787", "quiet": "#a8a8a8", "title": "bold #87d7ff",
     "count": "bold #ffd75f", "mark": "bg:#1c3a5f bold #afd7ff", "blank": "bg:#ffd75f bold #000000", "pinyin": "#ffafd7",
-    "key": "bold #ffd75f", "word": "bold #ffffff", "right": "bold #87d787",
+    "key": "bold #ffd75f", "name": "#808080", "word": "bold #ffffff", "right": "bold #87d787",
     "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
     **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
@@ -123,9 +124,13 @@ def wrap(line, width):
     return tuple(pad + line[start:end] for pad, start, end in cuts(line, width))
 
 
-@lru_cache(maxsize=4096)
 def paint(line):
     """One style per character: the line's own colour, with the parts that matter picked out."""
+    return _paint(line, names.pattern())  # the pattern changes when you look up a new name
+
+
+@lru_cache(maxsize=4096)
+def _paint(line, name_pattern):
     start = original(line.lstrip(" "))[:1]
     emoji = line[:1] and get_cwidth(line[0]) == 2 and not CHINESE.match(line) and not line[0].isalnum()
     base = LINE_STYLES.get(start) or ("class:title" if emoji and start not in "，。！？：；（）" else "")
@@ -145,10 +150,11 @@ def paint(line):
     mark(READING, "class:pinyin", 1)
     mark(COUNT, "class:count")
     mark(CHOICE, "class:key", 1)
+    mark(SOLUTION, "class:right", 1)
+    mark(name_pattern, "class:name")
     speaker = SPEAKER.match(line)
     if speaker:
         mark(SPEAKER, f"class:who{SPEAKERS.setdefault(speaker.group(1), len(SPEAKERS)) % 4}", 1)
-    mark(SOLUTION, "class:right", 1)
     mark(BLANK, "class:blank")
     return styles
 
