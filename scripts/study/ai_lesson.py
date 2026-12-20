@@ -38,6 +38,7 @@ from lesson_text import build_lesson_text, show_grammar, show_reading, write_jso
 from exercises import COUNTS, GENERATORS, build_exercises, show_exercises  # noqa: E402
 from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
+from resume import Place, ask_how, find_place  # noqa: E402
 from generation import Generation  # noqa: E402
 from warmup import build_queue, build_warmup, due_items, fresh_target, load_logs  # noqa: E402
 
@@ -320,6 +321,14 @@ def header_text(card):
     return f"{card['pinyin']} [{meanings}]"
 
 
+def read_json(path):
+    """The file's contents, or {} if it is missing or unreadable."""
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def load_cache(path):
     if Path(path).exists():
         return json.loads(Path(path).read_text(encoding="utf-8")).get("cards", {})
@@ -438,6 +447,7 @@ def main():
     parser.add_argument("--max-new", type=int, default=8)
     parser.add_argument("--limit", type=int, help="only generate cards for the first N new words (testing; nothing is added to Anki)")
     parser.add_argument("--regenerate", action="store_true", help="ignore cached material for this date")
+    parser.add_argument("--restart", action="store_true", help="begin an unfinished lesson again instead of continuing it")
     parser.add_argument("--plan-only", action="store_true", help="skip all generation (no Ollama needed)")
     parser.add_argument("--no-dialogue", action="store_true", help="skip the dialogue, questions and retell")
     parser.add_argument("--slack", type=int, default=4, help="extra new words allowed to keep two texts together")
@@ -473,8 +483,16 @@ def main():
     left = remaining_new(sections, completed, known, day.sections[-1].id)
     if args.dry_run or args.plan_only:
         show_plan(day, left, args.date)
+    ids = [s.id for s in day.sections]
+    place = find_place(STUDY_LOGS_DIR, ids, completed, args.date,
+                       lambda lesson_date: read_json(LESSONS_DIR / f"{lesson_date}.json").get("sections"))
+    restarted, rewrite = args.restart or args.regenerate, args.regenerate
+    if restarted:  # --restart keeps the saved material, --regenerate has it written again
+        place = Place(args.date if args.regenerate else place.lesson_date)
     with_warmup = not (args.no_warmup or args.skip_exercises)
     if args.plan_only:
+        if place:
+            print(f"Continues the lesson begun on {place.lesson_date}: {len(place.records)} questions answered")
         if with_warmup:
             chosen, waiting = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date)
             print(f"Warm-up: {len(chosen)} missed items due" + (f" ({waiting} more waiting)" if waiting else ""))
@@ -485,25 +503,27 @@ def main():
         for w in s.words:
             lesson_words.setdefault(w["word"], {"word": w["word"], "pinyin": w["pinyin"], "pos": list(w["pos"]),
                                                 "english": w.get("english", ""), "section": s.id})
-    cache = LESSONS_DIR / f"{args.date}.json"
+    def cache():
+        return LESSONS_DIR / f"{place.lesson_date}.json"    # a continued lesson keeps its own material
+    warmup_cache = LESSONS_DIR / f"{args.date}.json"        # the warm-up is always today's
 
     chosen = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date)[0] if with_warmup else []
     material = Generation()
 
     def write_warmup(out):
-        return build_warmup(STUDY_LOGS_DIR, cache, args.date, lesson_words, regenerate=args.regenerate, out=out), []
+        return build_warmup(STUDY_LOGS_DIR, warmup_cache, args.date, lesson_words, regenerate=args.regenerate, out=out), []
 
     def write_reading(out):
-        result = build_lesson_text(day, cache, args.date, regenerate=args.regenerate, out=out)
+        result = build_lesson_text(day, cache(), place.lesson_date, regenerate=rewrite, out=out)
         return result, [f"{key} could not be generated: {why}" for key, why in (result.get("failed") or {}).items()]
 
     def write_cards(out):
-        cards, failed = build_cards(day, cache, limit=args.limit, regenerate=args.regenerate, out=out)
+        cards, failed = build_cards(day, cache(), limit=args.limit, regenerate=rewrite, out=out)
         return (cards, not failed and args.limit is None), [f"card for {w} could not be generated: {why}" for w, why in failed.items()]
 
     def write_practice(out):
         text_result = material.jobs["reading"].result if "reading" in material else None
-        return build_exercises(day, text_result, cache, args.date, regenerate=args.regenerate, out=out), []
+        return build_exercises(day, text_result, cache(), place.lesson_date, regenerate=rewrite, out=out), []
 
     if chosen:
         material.add("warmup", "🔥", "Warm-up", write_warmup, sum(bool(e["fresh"] and fresh_target(e["original"])) for e in chosen))
@@ -542,19 +562,32 @@ def main():
             print("\nAnki preview skipped: some cards are missing (failed or --limit).")
         return
 
+    def choose():
+        """On a new day, ask what to do with an unfinished lesson. Returns False to leave."""
+        nonlocal place, restarted, rewrite
+        if not place or place.last_day == args.date:
+            return True
+        how = ask_how(place, day, app.inp if app else input, app.out if app else print)
+        if how == "redo":
+            place, restarted, rewrite = Place(args.date), True, True
+        return how != "stop"
+
     def lesson(app=None):
+        if not choose():
+            return None
+        if app:
+            material.start()  # in the background: each section waits for its own part
+        else:
+            write_everything()
         ui = {"inp": app.inp, "out": app.out, "screen": app} if app else {}
         return run_lesson(day, left, args.date, None, {}, None, anki=anki, deck_words=deck_words,
                           lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,
                           mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
                           session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
                           offer_limits=not args.no_limits, sync=not args.no_sync, material=material,
-                          pause=not args.no_pause, warmup_items=len(chosen), **ui)
+                          pause=not args.no_pause, warmup_items=len(chosen),
+                          place=place, restarted=restarted, **ui)
     app = full_screen(args.plain, material)
-    if app:
-        material.start()  # in the background: each section waits for its own part
-    else:
-        write_everything()
     try:
         app.run(lesson) if app else lesson()
     except KeyboardInterrupt:
