@@ -81,6 +81,14 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/generate/build_hsk_wordlist.py
     ```
+*   **`extract_hsk4b_lessons.py`**: Reads the scanned HSK 4B textbook (2014 edition) with Qwen's vision and checks the result against the book's word list. Needs the PDF in `data/` and Ollama.
+    ```bash
+    python scripts/generate/extract_hsk4b_lessons.py
+    ```
+*   **`build_hsk4b_lessons.py`**: Turns that book's 50 texts into lessons for the study app, adding the HSK 3.0 words it lacks.
+    ```bash
+    python scripts/generate/build_hsk4b_lessons.py
+    ```
 *   **`generate_tag_payload.py`**: Compares deck against the old HSK 2.0 level 3/4 list to generate missing/conflict tag payloads.
     ```bash
     python scripts/generate/generate_tag_payload.py

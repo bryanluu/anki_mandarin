@@ -59,6 +59,10 @@ ENGLISH = {
     ("等到", "děngdào"): "to wait until; by the time", ("感", "gǎn"): "sense of; feeling", ("说法", "shuōfǎ"): "way of saying; statement",
     ("演", "yǎn"): "to act; to perform", ("按", "àn"): "to press; according to", ("起到", "qǐdào"): "to have (an effect); to play (a role)",
     ("大赛", "dàsài"): "big competition", ("粗", "cū"): "thick; coarse", ("仅", "jǐn"): "only; merely", ("期中", "qīzhōng"): "midterm",
+    ("爱人", "àiren"): "husband or wife; spouse", ("难道", "nándào"): "could it be that...? (rhetorical question)", ("最好", "zuìhǎo"): "had better; it would be best to",
+    ("值", "zhí"): "to be worth", ("应聘", "yìngpìn"): "to apply for an advertised job", ("组", "zǔ"): "group; team", ("以上", "yǐshàng"): "or more; above (a number or level)",
+    ("以下", "yǐxià"): "or less; below (a number or level)", ("晚点", "wǎndiǎn"): "(of trains and planes) to be late", ("演唱", "yǎnchàng"): "to sing in a performance",
+    ("缺少", "quēshǎo"): "to lack; to be short of", ("首先", "shǒuxiān"): "first of all; firstly", ("待", "dāi"): "to stay (in a place)",
 }
 
 
