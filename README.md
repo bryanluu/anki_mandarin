@@ -81,6 +81,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/generate/build_hsk_wordlist.py
     ```
+*   **`extract_hsk4_lessons_vision.py`**: Read the 4A textbook with Qwen's vision, one lesson at a time. Kept as a record of how the 4A lessons were made; its prompt file was not saved, so running it again needs a new one (`--prompt`).
 *   **`extract_hsk4b_lessons.py`**: Reads the scanned HSK 4B textbook (2014 edition) with Qwen's vision and checks the result against the book's word list. Needs the PDF in `data/` and Ollama.
     ```bash
     python scripts/generate/extract_hsk4b_lessons.py
