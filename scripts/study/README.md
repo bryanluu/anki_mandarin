@@ -1,0 +1,137 @@
+# 🎓 Study Tools
+
+*   [`ai_lesson.py`](#-daily-hsk-4-lesson): a guided daily HSK 4 lesson, written by a local Qwen model, that ends by adding the new cards to Anki.
+*   [`cli_writing_practice.py`](#%EF%B8%8F-writing-practice): a terminal writing quiz for `written` cards.
+
+## 📖 Daily HSK 4 Lesson
+
+```bash
+python scripts/study/ai_lesson.py
+```
+
+It needs **Anki Desktop with AnkiConnect**, and **[Ollama](https://ollama.com)** on `localhost:11434` with the model `qwen4`. See the [main README](../../README.md#️-prerequisites) for the Python packages.
+
+The app opens full screen. Qwen writes the lesson in the background while you study, so the first sections are ready first.
+
+```
+ 🎓✓  📖✓  🆕✓  📐✓  ✏️ Practice  🏁  🗂️            1/7 · 0/8 min · total 0/41
+✏️  Practice   7 items
+🧩 1/7 · Retell cloze
+   白家月觉得小区____很安静，____离马路不太远。她说很多刚____的学生租在这里，...
+   🎒 热闹 · 毕业 · 恐怕 · 不过 · 种 · 亮 · 入住 · 周围
+──────────────────────────────────────────────────────────────────────────────
+5 words, in order, separated by spaces
+▶
+ Enter skip · ? show pinyin · ?word look up · ! bad item · ^C or :q stop
+```
+
+### What's in a lesson
+
+| Section | What happens |
+|---|---|
+| 🎓 Intro | Today's texts, new words and time plan |
+| 🔥 Warm-up | Up to 6 items you missed in earlier lessons, if any are due |
+| 📖 Reading | A dialogue for each text, with comprehension questions |
+| 🆕 New words | The cards that will be added to Anki |
+| 📐 Grammar | The textbook's grammar points and examples |
+| ✏️ Practice | Retell cloze, fill in the blank, rearrange, translate, correct the sentence |
+| 🏁 Finish | Your score, adding the cards, the deck's daily limits, AnkiWeb sync |
+| 🗂️ Anki | Review for the time left of the 55 minutes (10 to 40) |
+
+### Answering questions
+
+| Type | To |
+|---|---|
+| `Enter` | skip the question |
+| `?` | show or hide the pinyin of the blanks |
+| `?word` or `?sentence` | look it up, then return to the question (at multiple-choice questions the word alone is enough) |
+| `ok` | say that a sentence to correct is already right |
+| `!` | flag a bad item, which isn't counted |
+| `:q` or `Ctrl-C` | stop the lesson |
+
+*   **Word bag (🎒):** blanks and translations show the answers mixed with other words from the same text.
+*   **Grading:** exact matches count at once. Otherwise Qwen judges the answer as correct, acceptable or wrong.
+*   **Look-ups:** a word already in the deck is made due today. At the end you choose which unknown words get a card.
+*   **Grey words** are names of people and places, not study material.
+
+### Keys
+
+| Key | Action |
+|---|---|
+| `↑` / `↓` | scroll |
+| `Ctrl-B` / `Ctrl-F` (or `PgUp` / `PgDn`) | page up / down |
+| `Ctrl-P` / `Ctrl-N` | look at other sections |
+| `Esc` | back to the current section |
+| `Tab` | see what Qwen is writing |
+| `Ctrl-Y` | copy |
+| `Ctrl-T` | plain text view, for selecting text |
+
+The whole lesson is also printed to the terminal when you leave.
+
+### Stopping and continuing
+
+*   **Same day:** the next run continues where you stopped.
+*   **New day:** the app asks whether to continue the unfinished lesson or redo it with new material.
+*   **Finished:** a lesson is done once its cards are confirmed in Anki. The next run starts the next texts.
+
+Missed and skipped items come back in the warm-up the next day. A correct answer brings the item back 3 days later, and a second one retires it.
+
+### Options
+
+| Flag | Effect |
+|---|---|
+| `--plan-only` | show today's plan (no Ollama needed) |
+| `--dry-run` | print the whole lesson with answers, without running it |
+| `--plain` | line by line instead of full screen |
+| `--section 4A-L03-T2` | start from this text, also to repeat one |
+| `--restart` | begin an unfinished lesson again, with the same material |
+| `--regenerate` | have the material written again |
+| `--session-minutes 55` | length of the whole session |
+| `--anki-minutes 20` | fixed Anki time |
+| `--min-new` / `--max-new` | how many new words a day |
+| `--no-warmup`, `--no-dialogue`, `--skip-exercises` | leave parts out |
+| `--no-limits`, `--no-sync` | leave the deck limits alone, don't sync |
+| `--limits-only` | only set the deck's daily limits, then sync |
+
+`--help` lists them all.
+
+### Files
+
+| Path | Contents |
+|---|---|
+| `data/reference/lesson_sources.json` | the textbooks to use, in order |
+| `data/lessons/DATE.json` | the written material, reused by later runs |
+| `data/study_logs/DATE.json` | answers, look-ups and timing |
+| `data/progress.json` | finished texts |
+| `data/names.json` | names that Qwen used |
+
+Only `data/reference/` is in Git. To add a textbook, put its lesson file there and add a line to `lesson_sources.json`.
+
+### Code
+
+| File | Role |
+|---|---|
+| `ai_lesson.py` | entry point, day planning, card generation |
+| `lesson_flow.py` | runs the sections and keeps the time |
+| `tui.py`, `prompts.py` | the full-screen app and its key bar |
+| `generation.py` | writes the lesson in the background |
+| `lesson_text.py`, `exercises.py` | readings, questions and grading |
+| `warmup.py`, `resume.py` | missed items and unfinished lessons, both read from the study logs |
+| `lookup.py`, `names.py` | word look-ups and grey names |
+| `anki_inject.py` | adds and checks cards, daily limits, sync |
+| `check_judge.py` | tries Qwen's grading on fixed answers (needs Ollama) |
+
+The tests need neither Anki nor Ollama:
+
+```bash
+for t in tests/test_*.py; do python "$t" || echo "FAILED: $t"; done
+```
+
+## ✍️ Writing Practice
+
+A quiz for `written` cards. It can use Qwen to write sentences; `--no-llm` turns that off.
+
+```bash
+python scripts/study/cli_writing_practice.py --rated 14 --count 5 --level 4
+python scripts/study/cli_writing_practice.py --rated 14 --count 5 --level 4 --no-llm
+```

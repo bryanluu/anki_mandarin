@@ -1,6 +1,11 @@
 # Mandarin Anki Pipeline
 
-A collection of Python scripts to manage, enrich, and analyze a Mandarin Anki deck using **AnkiConnect**.
+A collection of Python scripts to manage, enrich, and analyze a Mandarin Anki deck using **AnkiConnect**, plus a full-screen terminal app for a daily AI-assisted HSK 4 lesson.
+
+**Start today's lesson** ([guide](scripts/study/README.md)):
+```bash
+python scripts/study/ai_lesson.py
+```
 
 This pipeline bypasses the standard `.apkg` import method, injecting rich HTML directly into Anki. This prevents duplicate cards, preserves study scheduling (intervals/ease), and allows for rich formatting (examples, grammar structures, and notes).
 
@@ -10,12 +15,14 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     *   `export/`: CSV export and HSK progress analysis.
     *   `generate/`: Payload generators for tags, batches, and written-character data.
     *   `migrations/`: One-off content migrations, polyphonic fixes, header repairs, and diagnostics.
-    *   `study/`: Interactive terminal study tools.
-    *   `utils/`: Misc helpers (file splitting).
+    *   `study/`: The daily HSK 4 lesson app and other terminal study tools ([guide](scripts/study/README.md)).
+    *   `utils/`: Shared helpers (Ollama client, POS labels, file splitting).
     *   `_paths.py`: Shared `REPO_ROOT` / `DATA_DIR` constants.
-*   **`data/`**: Dynamic JSON payloads, CSV exports, and text files. *(Ignored by Git).*
-    *   `data/reference/`: Static reference files (e.g. `HSK_3_4_wordlist.xlsx`).
+*   **`data/`**: Dynamic JSON payloads, CSV exports, and text files. *(Ignored by Git, except `data/reference/`).*
+    *   `data/reference/`: Static reference files (e.g. `HSK_3_4_wordlist.xlsx`, the textbook lessons).
+    *   `data/lessons/`, `data/study_logs/`: Written lessons and your answers.
     *   `data/chunks/`: Output directory for split files.
+*   **`tests/`**: Offline tests for the study app. Run one with `python tests/<name>.py`.
 
 ## ⚙️ Prerequisites
 1.  **Anki Desktop** must be open and running.
@@ -24,6 +31,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     pip install requests openpyxl pandas prompt_toolkit
     ```
+4.  For the daily lesson: **[Ollama](https://ollama.com)** running on `localhost:11434` with the model `qwen4`.
 
 ## 🛠️ Script Overview
 
@@ -108,6 +116,11 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 *   Migration scripts run on **2026-12-14** and **2026-12-15** are tagged with `# Migration-Date: 2026-12-14` / `# Migration-Date: 2026-12-15`.
 
 ### 🎓 `scripts/study/` — Interactive Study Tools
+*   **`ai_lesson.py`**: Guided daily HSK 4 lesson in a full-screen app: warm-up of missed items, readings, new words, grammar and practice, graded by a local Qwen model. Adds the new cards to Anki at the end. See the [guide](scripts/study/README.md) for keys and options.
+    ```bash
+    python scripts/study/ai_lesson.py
+    python scripts/study/ai_lesson.py --plan-only
+    ```
 *   **`cli_writing_practice.py`**: Terminal writing quiz for `written` cards. Parses standardized HTML attributes, with fallback for dash-separated headers and optional Qwen4/Ollama sentence generation.
     ```bash
     python scripts/study/cli_writing_practice.py --rated 14 --count 5 --level 4
@@ -165,5 +178,5 @@ Polyphonic card (each sense has its own header and `data-pos`):
 </div>
 ```
 
-*   **Labels:** `noun`, `verb`, `adj`, `adv`, `mw`, `expr`, `conj`, `prep`, `pron`, `num`, `grammar`, `interj`.
+*   **Labels:** `noun`, `verb`, `adj`, `adv`, `mw`, `expr`, `conj`, `prep`, `pron`, `num`, `grammar`, `interj`, `part`, `mod`.
 *   **`data-meaning`:** plain meaning text with no POS labels; the writing CLI reads it.
