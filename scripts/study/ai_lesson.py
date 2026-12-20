@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _paths import DATA_DIR  # noqa: E402
 from utils.ollama_client import generate_json, require_ollama  # noqa: E402
 from utils.pos_labels import LABELS  # noqa: E402
+from utils.word_cover import with_covered  # noqa: E402
 from lesson_text import build_lesson_text, show_grammar, show_reading, write_json  # noqa: E402
 from exercises import COUNTS, GENERATORS, build_exercises, show_exercises  # noqa: E402
 from anki_inject import limits_only, preview  # noqa: E402
@@ -477,7 +478,7 @@ def main():
         sections = load_sources()
     except ValueError as e:
         sys.exit(f"Lesson data error: {e}")
-    known = deck_words()
+    known = with_covered(deck_words())  # also the words that need no card of their own
     completed = load_progress()
     day = select_day(sections, completed, known, args.min_new, args.max_new, start=args.section, slack=args.slack)
     if not day.sections:
