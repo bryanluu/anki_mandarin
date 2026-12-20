@@ -7,6 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "study"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exercises as e  # noqa: E402
 import lookup as lk  # noqa: E402
 import names as n  # noqa: E402
 import test_tui as tt  # noqa: E402
@@ -48,6 +49,44 @@ def test_looked_up_names_are_remembered_also_from_the_logs():
         Path(d, "b.json").write_text("{broken")
         n.load(d)
     assert found("丽江挺远") == ["丽江"]
+
+
+def test_qwen_lists_the_names_it_wrote():
+    asked = []
+
+    def llm(prompt, retries=2):
+        asked.append((prompt, retries))
+        return {"items": [{"zh": "周海明和高经理在丽水的房东那儿。"}],
+                "names": {"周海明": "Zhōu Hǎimíng", "高经理": "Gāo jīnglǐ", "丽水": "Líshuǐ", "房东": "Fángdōng", "马小红": "Mǎ Xiǎohóng", "那儿": "nàr"}}
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, "sub", "names.json")
+        ask = n.asking(llm, path, ["房东"])
+        reply = ask("Write.", retries=1)
+        assert list(reply) == ["items"] and asked == [("Write." + n.REQUEST, 1)] and ask.plain is llm
+        # not: a surname alone, a study word, a name that is not in the text, a word without a capital
+        assert json.loads(path.read_text(encoding="utf-8")) == {"周海明": "Zhōu Hǎimíng", "丽水": "Líshuǐ"}
+        assert found("周海明在丽水找房东") == ["周海明", "丽水"]
+        n._looked_up.clear()
+        n._pattern = None
+        assert not found("周海明")
+        n.load(d, path)  # the next day
+        assert found("周海明") == ["周海明"]
+
+
+def test_odd_replies_do_no_harm():
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d, "names.json")
+        for reply in ([1], {"a": "好"}, {"names": ["赵云"]}, {"a": "赵云", "names": {"赵云": None}}, {"names": None}):
+            assert n.asking(lambda p: reply, path)("x") == reply and not path.exists()
+        path.write_text("{broken")
+        n.load(d, path)
+
+
+def test_the_check_of_a_correction_is_not_asked_for_names():
+    prompts = []
+    ask = n.asking(lambda p: prompts.append(p) or {}, "unused")
+    e.verify_fix({"wrong": "a", "right": "b"}, ask)
+    assert len(prompts) == 1 and n.REQUEST not in prompts[0]
 
 
 def test_a_lookup_adds_the_name_at_once():

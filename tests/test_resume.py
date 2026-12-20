@@ -114,7 +114,7 @@ def program(d, date, typed, *flags):
     def run_lesson(*args, **kw):
         got.update(kw)
     sections = [a.Section("4A-L01-T1", 1, 1, "", "", {}, tf.WORDS)]
-    fakes = {"LESSONS_DIR": d / "lessons", "STUDY_LOGS_DIR": d, "load_progress": set, "require_ollama": lambda: None,
+    fakes = {"LESSONS_DIR": d / "lessons", "STUDY_LOGS_DIR": d, "NAMES_FILE": d / "names", "load_progress": set, "require_ollama": lambda: None,
              "load_sources": lambda: sections, "deck_words": lambda: [], "run_lesson": run_lesson, "input": lambda p="": typed,
              "build_lesson_text": builder("text", {"items": [], "failed": {}}), "build_cards": builder("cards", ({}, {})),
              "build_exercises": builder("exercises", {"items": []})}

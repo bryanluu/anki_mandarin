@@ -184,6 +184,7 @@ def generate_batch(kind, pool, need, llm=generate_json, attempts=3, seed=""):
 
 def verify_fix(item, llm):
     """A second look at an error-correction item. Only an explicit no rejects it."""
+    llm = getattr(llm, "plain", llm)  # no names to ask for here
     try:
         data = llm(f"""You check Mandarin exercises.
 Sentence A: {item['wrong']}

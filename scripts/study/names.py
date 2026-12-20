@@ -1,11 +1,15 @@
 """Proper nouns, which the app shows in grey because they are not study material.
 
-The textbook has a fixed cast, and Qwen uses it too. Names you look up are added: Qwen writes their
-pinyin with a capital (Lǐ Wén). Job titles and other words that can stand for a speaker are not names.
+The textbook has a fixed cast, and Qwen uses it too. Qwen also lists the names in everything it writes
+(`asking`), which are kept in data/names.json, and names you look up are added: their pinyin has a
+capital (Lǐ Wén). Job titles and other words that can stand for a speaker are not names.
 """
 import json
 import re
+import threading
 from pathlib import Path
+
+from lesson_text import write_json
 
 CAST = ["白家月", "陈天中", "李文", "刘明", "王一雪", "王一飞", "安妮", "杨同乐", "刘小雪", "家月"]
 PLACES = ["中国", "美国", "英国", "法国", "德国", "日本", "韩国", "泰国", "越南", "加拿大", "俄罗斯", "澳大利亚", "亚洲", "欧洲", "非洲",
@@ -21,8 +25,14 @@ PATTERNS = [
 GUARDS = {"李文": r"(?<!行)李文", "家月": r"(?<!每)家月"}    # 行李文件
 CJK = re.compile(r"[\u4e00-\u9fff]{2,}")
 
+TITLES = re.compile(r"(老师|先生|女士|小姐|经理|医生|同学|阿姨|叔叔|教授|校长)$")
+REQUEST = """
+
+Also add one more key to the top level of the JSON object: "names", an object with every proper noun (names of people, cities, countries, sights, schools, companies) in your Chinese sentences and its pinyin with capitals, such as {"赵小云": "Zhào Xiǎoyún"}. Leave out ordinary words and job titles. Use {} if there are none."""
+
 _looked_up = set()
 _pattern = None
+_lock = threading.Lock()  # the lesson is written in one thread while another one shows it
 
 
 def is_name(word, pinyin):
@@ -33,15 +43,65 @@ def is_name(word, pinyin):
 def add(word, pinyin):
     """Remember a looked-up word if it is a name. Returns True if it was not known yet."""
     global _pattern
-    if not is_name(word, pinyin) or word in _looked_up:
+    if not is_name(word, pinyin):
         return False
-    _looked_up.add(word)
-    _pattern = None
+    with _lock:
+        if word in _looked_up:
+            return False
+        _looked_up.add(word)
+        _pattern = None
     return True
 
 
-def load(logs_dir):
-    """Names looked up in earlier lessons."""
+def written(reply, vocabulary=()):
+    """{name: pinyin} from the "names" in Qwen's reply, which are checked: each must be in what it wrote,
+    and must not be a word to study."""
+    listed = reply.get("names") if isinstance(reply, dict) else None
+    if not isinstance(listed, dict):
+        return {}
+    text = json.dumps({k: v for k, v in reply.items() if k != "names"}, ensure_ascii=False)
+    found = {}
+    for word, pinyin in listed.items():
+        if not isinstance(pinyin, str):
+            continue
+        word, pinyin = TITLES.sub("", word.strip()), pinyin.strip()
+        if len(word) <= 8 and is_name(word, pinyin) and word in text and not any(word in v for v in vocabulary):
+            found[word] = pinyin
+    return found
+
+
+def asking(llm, path, vocabulary=()):
+    """`llm`, but every prompt also asks for the names in the reply. They are kept in the file at `path`.
+    `asking(...).plain` is the original, for prompts that write no Chinese."""
+    def ask(prompt, *args, **kw):
+        reply = llm(prompt + REQUEST, *args, **kw)
+        found = written(reply, vocabulary)
+        if isinstance(reply, dict):
+            reply.pop("names", None)
+        new = {word: pinyin for word, pinyin in found.items() if add(word, pinyin)}
+        if new:
+            try:
+                write_json(path, {**_read(path), **new})
+            except OSError:
+                pass  # still grey today
+        return reply
+    ask.plain = llm
+    return ask
+
+
+def _read(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load(logs_dir, path=None):
+    """Names looked up in earlier lessons, and those Qwen wrote (in the file at `path`)."""
+    for word, pinyin in (_read(path) if path else {}).items():
+        if isinstance(pinyin, str):
+            add(word, pinyin)
     for path in sorted(Path(logs_dir).glob("*.json")):
         try:
             runs = json.loads(path.read_text(encoding="utf-8"))["runs"]
@@ -54,7 +114,8 @@ def load(logs_dir):
 def pattern():
     """Matches every known name, longer ones first."""
     global _pattern
-    if _pattern is None:
-        words = sorted({*CAST, *PLACES, *_looked_up}, key=lambda w: (-len(w), w))
-        _pattern = re.compile("|".join([*(GUARDS.get(w, w) for w in words), *PATTERNS]))
-    return _pattern
+    with _lock:
+        if _pattern is None:
+            words = sorted({*CAST, *PLACES, *_looked_up}, key=lambda w: (-len(w), w))
+            _pattern = re.compile("|".join([*(GUARDS.get(w, w) for w in words), *PATTERNS]))
+        return _pattern

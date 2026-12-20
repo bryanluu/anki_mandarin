@@ -49,6 +49,7 @@ REFERENCE_DIR = DATA_DIR / "reference"
 SOURCES_FILE = REFERENCE_DIR / "lesson_sources.json"
 PROGRESS_FILE = DATA_DIR / "progress.json"
 LESSONS_DIR = DATA_DIR / "lessons"
+NAMES_FILE = DATA_DIR / "names.json"  # proper nouns Qwen used, shown in grey
 STUDY_LOGS_DIR = DATA_DIR / "study_logs"
 CONTEXT_TAGS = {"spoken", "written", "formal"}
 DEFAULT_SOURCES = [{"id": "4A", "path": "hsk4_lessons_enriched.json"}]
@@ -510,21 +511,22 @@ def main():
 
     chosen = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date)[0] if with_warmup else []
     material = Generation()
+    writer = names.asking(generate_json, NAMES_FILE, lesson_words)
 
     def write_warmup(out):
-        return build_warmup(STUDY_LOGS_DIR, warmup_cache, args.date, lesson_words, regenerate=args.regenerate, out=out), []
+        return build_warmup(STUDY_LOGS_DIR, warmup_cache, args.date, lesson_words, writer, regenerate=args.regenerate, out=out), []
 
     def write_reading(out):
-        result = build_lesson_text(day, cache(), place.lesson_date, regenerate=rewrite, out=out)
+        result = build_lesson_text(day, cache(), place.lesson_date, writer, regenerate=rewrite, out=out)
         return result, [f"{key} could not be generated: {why}" for key, why in (result.get("failed") or {}).items()]
 
     def write_cards(out):
-        cards, failed = build_cards(day, cache(), limit=args.limit, regenerate=rewrite, out=out)
+        cards, failed = build_cards(day, cache(), writer, limit=args.limit, regenerate=rewrite, out=out)
         return (cards, not failed and args.limit is None), [f"card for {w} could not be generated: {why}" for w, why in failed.items()]
 
     def write_practice(out):
         text_result = material.jobs["reading"].result if "reading" in material else None
-        return build_exercises(day, text_result, cache(), place.lesson_date, regenerate=rewrite, out=out), []
+        return build_exercises(day, text_result, cache(), place.lesson_date, writer, regenerate=rewrite, out=out), []
 
     if chosen:
         material.add("warmup", "🔥", "Warm-up", write_warmup, sum(bool(e["fresh"] and fresh_target(e["original"])) for e in chosen))
@@ -588,7 +590,7 @@ def main():
                           offer_limits=not args.no_limits, sync=not args.no_sync, material=material,
                           pause=not args.no_pause, warmup_items=len(chosen),
                           place=place, restarted=restarted, **ui)
-    names.load(STUDY_LOGS_DIR)
+    names.load(STUDY_LOGS_DIR, NAMES_FILE)
     app = full_screen(args.plain, material)
     try:
         app.run(lesson) if app else lesson()
