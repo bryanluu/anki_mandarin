@@ -58,6 +58,8 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | `Ctrl-Y` | copy |
 | `Ctrl-T` | plain text view, for selecting text |
 
+**Mouse:** click a section tab to look at it, or a key in the bottom bar to use it. The wheel scrolls. Drag over text to select it; letting go copies it to your clipboard. In tmux this needs `set -g mouse on`.
+
 The whole lesson is also printed to the terminal when you leave.
 
 ### Stopping and continuing
