@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.pos_labels import LABELS  # noqa: E402
 from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
 from exercises import ask_items, finish_run, log_run, new_run, text_items, with_bags  # noqa: E402
-from lookup import Lookup  # noqa: E402
+from lookup import Lookup, lookup_query  # noqa: E402
 from anki_inject import norm  # noqa: E402
 from prompts import STOP, Prompt  # noqa: E402
 from resume import Place  # noqa: E402
@@ -35,6 +35,7 @@ class Pacer:
     def __init__(self, inp=input, out=print, clock=time.time, pause=True, screen=None):
         self.inp, self.out, self.clock, self.pause, self.screen = inp, out, clock, pause, screen
         self.seconds, self._open = {}, None
+        self.lookup = None  # a Lookup: "?word" (or bare Chinese) at a pause looks it up
 
     def show(self, key):
         """Tell the full-screen app, if there is one, which section the next lines belong to."""
@@ -52,15 +53,24 @@ class Pacer:
             self.seconds[key] = self.seconds.get(key, 0) + (self.clock() - began)
             self._open = None
 
-    def wait(self, prompt="Press Enter to continue"):
+    def wait(self, prompt="Press Enter to continue", section=None):
+        """Wait for Enter. A word typed here is looked up (with or without ?), then it waits again."""
         if not self.pause:
             return
-        try:
-            answer = self.inp(Prompt(f"\n   ⏎ {prompt} (:q stops the lesson) ", prompt, [("Enter", "continue"), STOP]))
-        except EOFError:
-            raise Quit
-        if answer.strip() == ":q":
-            raise Quit
+        actions = [("Enter", "continue"), *([("?word", "look up")] if self.lookup else []), STOP]
+        before = ""
+        while True:
+            try:
+                answer = self.inp(Prompt(f"\n   ⏎ {before}{prompt} (:q stops the lesson) ", before + prompt, actions))
+            except EOFError:
+                raise Quit
+            if answer.strip() == ":q":
+                raise Quit
+            query = lookup_query(answer, {"kind": "pause"}) if self.lookup else None
+            if query is None:
+                return
+            self.lookup(query, {"kind": "pause", "section": section})
+            before = "↩️ "
 
     def lesson_minutes(self):
         return sum(v for k, v in self.seconds.items() if k != "anki") / 60
@@ -158,6 +168,11 @@ def reading(text_result, items, ask, pacer, out, place=None, look_back=False):
             place.did(f"reading:{it['section']}")
 
 
+def section_of(day, word):
+    """The id of the text a lesson word comes from."""
+    return next((s.id for s in day.sections if word in s.words), None)
+
+
 def word_cards(day, cards, pacer, out, place=None, look_back=False):
     place = Place("") if place is None else place
     words = [w for w in day.new_words if w["word"] in cards]
@@ -183,7 +198,7 @@ def word_cards(day, cards, pacer, out, place=None, look_back=False):
         if c.get("context"):
             out(f"   🏷️ {', '.join(c['context'])}")
         if w in todo:
-            pacer.wait("Press Enter for the next word" if i < len(words) else "Press Enter to continue")
+            pacer.wait("Press Enter for the next word" if i < len(words) else "Press Enter to continue", section_of(day, w))
             place.did(f"words:{w['word']}")
 
 
@@ -290,6 +305,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
 
     lookup = Lookup(anki, llm, lesson_words, [w["word"] for w in day.new_words], date, run, inp, out,
                     make_card=make_card, default_section=day.sections[0].id)
+    pacer.lookup = lookup
 
     def ask(batch):
         batch = with_bags(batch, lesson_words, [w["word"] for w in day.new_words + day.known_words])

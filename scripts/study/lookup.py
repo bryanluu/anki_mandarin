@@ -30,11 +30,12 @@ TAG = "lookup"
 
 def lookup_query(response, item):
     """The text to look up if this answer is a lookup, else None. "?x" works everywhere (also with
-    a full-width ？); at a multiple-choice question any Chinese is a lookup, since the answer is a letter."""
+    a full-width ？); at a multiple-choice question or a pause any Chinese is a lookup, since no Chinese
+    answer is expected there."""
     r = response.strip()
     if r[:1] in ("?", "？"):
         return r[1:].strip()
-    if item["kind"] == "mcq" and CJK.search(r):
+    if item["kind"] in ("mcq", "pause") and CJK.search(r):
         return r
     return None
 

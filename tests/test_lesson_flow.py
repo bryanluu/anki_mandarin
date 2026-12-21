@@ -63,6 +63,22 @@ def test_sections_come_in_order_with_pauses_and_anki_last():
     assert "⏲️ Set a timer for" in out and "Press Enter when you have finished the review" in "".join(prompts)
 
 
+def test_a_word_typed_at_a_pause_is_looked_up_and_the_pause_waits_again():
+    feed, prompts, looked = iter(["?名词", "又向", "ok", ""]), [], []
+    pacer = f.Pacer(inp=lambda p="": (prompts.append(p), next(feed))[1])
+    pacer.lookup = lambda query, item: looked.append((query, item["section"]))
+    pacer.wait("Press Enter for the next word", "4A-L01-T1")
+    assert looked == [("名词", "4A-L01-T1"), ("又向", "4A-L01-T1")]
+    assert len(prompts) == 3 and "↩️" in prompts[1] and ("?word", "look up") in prompts[0].actions
+    f.Pacer(inp=lambda p="": "名词").wait()   # without a lookup, Chinese just continues
+
+
+def test_lookups_work_while_reading_words_and_grammar():
+    with tempfile.TemporaryDirectory() as d:
+        result, out, prompts, fake, _ = run(d, ["", "", "", "", "?材料"] + [""] * 60)
+    assert any("↩️" in p for p in prompts) and "   材料  cáiliào  noun" in out   # a lesson word: shown from the lesson
+
+
 def test_reading_asks_questions_before_showing_english():
     with tempfile.TemporaryDirectory() as d:
         _, out, *_ = run(d, [""] * 60)
