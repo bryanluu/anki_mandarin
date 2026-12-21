@@ -43,6 +43,7 @@ from grammar_notes import build_grammar_notes  # noqa: E402
 import names  # noqa: E402
 from resume import Place, ask_how, find_place  # noqa: E402
 from generation import Generation  # noqa: E402
+from tutor import Tutor, with_tutor  # noqa: E402
 from warmup import build_queue, build_warmup, due_items, fresh_target, load_logs  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
@@ -430,7 +431,7 @@ def logged_anki_minutes(path):
     return None
 
 
-def full_screen(plain=False, material=None):
+def full_screen(plain=False, material=None, tutor=None):
     """The full-screen app, or None when it was not asked for or cannot run here."""
     if plain or not (sys.stdin.isatty() and sys.stdout.isatty()) or os.environ.get("TERM", "dumb") == "dumb":
         return None
@@ -439,7 +440,7 @@ def full_screen(plain=False, material=None):
     except ImportError as e:
         print(f"⚠️ No full-screen app ({e}). Install it with: pip install --user prompt_toolkit")
         return None
-    return StudyApp(material=material)
+    return StudyApp(material=material, tutor=tutor)
 
 
 def main():
@@ -589,16 +590,17 @@ def main():
             material.start()  # in the background: each section waits for its own part
         else:
             write_everything()
-        ui = {"inp": app.inp, "out": app.out, "screen": app} if app else {}
+        ui = {"inp": app.inp, "out": app.out, "screen": app} if app else {"inp": with_tutor(input, print, tutor)}
         return run_lesson(day, left, args.date, None, {}, None, anki=anki, deck_words=deck_words,
                           lesson_words=lesson_words, make_card=generate_card, max_reviews=args.max_reviews,
                           mark_done=mark_done, log_path=STUDY_LOGS_DIR / f"{args.date}.json", llm=generate_json,
                           session_minutes=args.session_minutes, anki_minutes=args.anki_minutes,
                           offer_limits=not args.no_limits, sync=not args.no_sync, material=material,
                           pause=not args.no_pause, warmup_items=len(chosen),
-                          place=place, restarted=restarted, **ui)
+                          place=place, restarted=restarted, tutor=tutor, **ui)
     names.load(STUDY_LOGS_DIR, NAMES_FILE)
-    app = full_screen(args.plain, material)
+    tutor = Tutor()
+    app = full_screen(args.plain, material, tutor)
     try:
         app.run(lesson) if app else lesson()
     except KeyboardInterrupt:
