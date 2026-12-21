@@ -40,13 +40,15 @@ STYLE = Style.from_dict({
     "ask": "bold #87d7ff", "busy": "#d7af5f", "note": "#ffd75f", "line": "#585858",
     "bar": "bg:#303030 #a8a8a8", "bar.key": "bg:#4e4e4e bold #ffffff", "bar.stop": "bg:#870000 bold #ffffff",
     "good": "#87d787", "slip": "#ffd75f", "bad": "bold #ff8787", "quiet": "#a8a8a8", "title": "bold #87d7ff",
-    "count": "bold #ffd75f", "mark": "bg:#1c3a5f bold #afd7ff", "blank": "bg:#ffd75f bold #000000", "pinyin": "#ffafd7",
+    "count": "bold #ffd75f", "mark": "bg:#1c3a5f bold #afd7ff",
+    "mark.good": "bg:#1f4a2a bold #afffaf", "mark.slip": "bg:#4a4214 bold #ffffaf", "mark.bad": "bg:#5f1f1f bold #ffd7d7", "blank": "bg:#ffd75f bold #000000", "pinyin": "#ffafd7",
     "key": "bold #ffd75f", "name": "#808080", "word": "bold #ffffff", "right": "bold #87d787",
     "plain": "#e4e4e4", "pattern": "bold #87d7ff underline", "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
     **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
 LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "⏳": "class:busy", "·": "class:quiet", "█": "class:good", "░": "class:good", "💡": "class:quiet", "🎒": "class:quiet",
                "🧐": "class:quiet", "💬": "class:plain", "🧩": "class:plain", "🔀": "class:slip"}
+VERDICTS = {"✅": "class:mark.good", "🟡": "class:mark.slip", "❌": "class:mark.bad"}  # how your answer was judged
 BAND = re.compile(r"\S  \S")          # a section title: "📖  Reading 1/1"
 COUNT = re.compile(r"(?<=^. )\d+/\d+")  # a question title: "🌐 2/4 · Translate"
 BLANK = re.compile(r"_{4}")
@@ -190,12 +192,18 @@ def pack(pairs, width, sep=" · "):
     return rows + [row]
 
 
+class Answer(str):
+    """A line with your answer. `style` is set once it has been judged: green, yellow or red."""
+    style = None
+
+
 class Section:
     def __init__(self, key, emoji, title):
         self.key, self.emoji, self.title = key, clean(emoji), title
         self.lines, self.seconds = [], 0.0
         self.unread = 0     # first line added since the last answer
         self.top = None     # first row on screen once you have scrolled, None: placed automatically
+        self.judging = None  # your last answer, until its verdict comes
 
     def content(self):
         return list(self.lines)
@@ -246,7 +254,10 @@ class Body(UIControl):
         if BAND.match(line):  # a section title, as a band across the screen
             text = pad + line[start:end]
             return [(f"class:section.{self.app.on_screen().key}", text + " " * (self.width - get_cwidth(text)))]
-        return [("", pad), *join(line[start:end], paint_in(line, self.app.on_screen().key, self.app)[start:end])]
+        styles = paint_in(line, self.app.on_screen().key, self.app)[start:end]
+        if getattr(line, "style", None):  # your answer, coloured by how it was judged
+            styles = [line.style if s == "class:mark" else s for s in styles]
+        return [("", pad), *join(line[start:end], styles)]
 
 
 class Capture:
@@ -307,6 +318,10 @@ class StudyApp:
         if not self.current.lines:
             while len(lines) > 1 and not lines[0]:
                 lines.pop(0)
+        answer = self.current.judging
+        verdict = next((VERDICTS.get(line.strip()[:1]) for line in lines if line.strip()), None)
+        if answer is not None and verdict:
+            answer.style, self.current.judging = verdict, None
         self.current.lines += lines
         self.app.invalidate()
 
@@ -321,10 +336,12 @@ class StudyApp:
             answer = self.answers.get()
         self.transcript.append(prompt + answer)
         self.current.unread = len(self.current.lines)
+        self.current.judging = None  # a verdict only belongs to the answer just given
         if answer.strip():
             if STOP not in prompt.actions:  # a yes/no or a choice: its question is not in the section yet
                 self.current.lines += ["", *clean(prompt.short).split("\n")]
-            self.current.lines.append("   ▶ " + clean(answer))
+            self.current.judging = Answer("   ▶ " + clean(answer))
+            self.current.lines.append(self.current.judging)
         self.current.top = None
         return answer
 

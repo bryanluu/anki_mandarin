@@ -151,6 +151,22 @@ def test_answers_reach_the_lesson_and_hints_stay_out_of_the_text():
     assert "✏️ 1/2 · Fill" in printed and "▶ 我需要材料" in printed and "(? helps)" in printed
 
 
+def test_your_answer_turns_green_yellow_or_red_once_judged():
+    app = tui.StudyApp(input=create_pipe_input(), output=DummyOutput())
+    app.section("practice")
+    for answer, verdict, style in (("我需要材料", "   ✅ Correct", "class:mark.good"), ("我要材料", "   🟡 Accepted, with a small slip", "class:mark.slip"),
+                                   ("材料我需要", "   ❌ Answer: 我需要材料", "class:mark.bad"), ("?材料", "   材料  cáiliào", None)):
+        app.answers.put(answer)
+        app.inp(ASK)
+        line = app.current.lines[-1]
+        assert line.style is None   # still being checked
+        app.out(verdict)
+        assert line.style == style, (answer, line.style)
+        app.body.width = 80
+        drawn = app.body.draw(line, "", 0, len(line))
+        assert (style or "class:mark") in [s for s, _ in drawn]
+
+
 def test_look_back_scroll_and_enter_returns_without_answering():
     got = []
 
