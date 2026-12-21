@@ -194,6 +194,68 @@ def test_look_back_scroll_and_enter_returns_without_answering():
     assert got == ["abcd"]
 
 
+def mouse(kind, x, y, button=None):
+    from prompt_toolkit.data_structures import Point
+    from prompt_toolkit.mouse_events import MouseButton, MouseEvent
+    return MouseEvent(Point(x=x, y=y), kind, button or MouseButton.LEFT, frozenset())
+
+
+def test_dragging_selects_and_letting_go_copies():
+    from prompt_toolkit.mouse_events import MouseEventType as M
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(30, 24))
+    app.section("practice")
+    app.out("   房东又向我介绍了一下房子里的东西，并告诉我")   # wraps at 30 columns
+    app.out("   second line")
+    body = app.body
+    body.create_content(30, 10)
+    assert len(body.shown) == 3
+    body.mouse_handler(mouse(M.MOUSE_DOWN, 3 + 2 * 2, 0))      # on 又
+    assert app.selection.start == (0, 5)
+    body.mouse_handler(mouse(M.MOUSE_MOVE, 6, 2))               # into "second"
+    assert "class:selected" in str(body.draw(*body.shown[1], row=1))
+    body.mouse_handler(mouse(M.MOUSE_UP, 6, 2, button=None))
+    data = app.app.output.raw.split("\x1b]52;c;")[1].split("\x07")[0]
+    assert base64.b64decode(data).decode() == "又向我介绍了一下房子里的东西，并告诉我\n   sec"
+    assert app.note.startswith("Copied: 又向我")
+    raw = app.app.output.raw
+    body.mouse_handler(mouse(M.MOUSE_DOWN, 4, 2))               # a plain click copies nothing
+    body.mouse_handler(mouse(M.MOUSE_UP, 4, 2))
+    assert app.app.output.raw == raw and app.selection is None
+
+
+def test_the_wheel_scrolls():
+    from prompt_toolkit.mouse_events import MouseEventType as M
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(30, 24))
+    app.section("practice")
+    for n in range(40):
+        app.out(f"line {n}")
+    app.current.unread = 40   # all read: the end is on screen
+    app.body.create_content(30, 10)
+    app.body.mouse_handler(mouse(M.SCROLL_UP, 0, 0))
+    assert app.current.top == 27
+
+
+def test_tabs_and_keys_can_be_clicked():
+    from prompt_toolkit.mouse_events import MouseEventType as M
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("reading")
+    app.out("text")
+    app.section("practice")
+    app.prompt = Prompt("Say it", "Say it", [("Enter", "skip"), ("!", "bad item"), STOP])
+    tab = next(f for f in app._tabs() if len(f) == 3 and "📖" in f[1])
+    tab[2](mouse(M.MOUSE_UP, 0, 0))
+    assert app.viewed is app.sections["reading"]
+    keys = {f[1]: f[2] for row in app._bar_rows() for f in row if len(f) == 3}
+    assert {"Esc", "^P", "^N", "^Y", "↑", "↓"} <= set(keys) and "^P/^N" not in keys
+    keys["Esc"](mouse(M.MOUSE_UP, 0, 0))
+    assert app.viewed is app.current
+    keys = {f[1]: f[2] for row in app._bar_rows() for f in row if len(f) == 3}
+    keys["!"](mouse(M.MOUSE_DOWN, 0, 0))
+    assert app.answers.empty()                                  # only on release
+    keys["!"](mouse(M.MOUSE_UP, 0, 0))
+    assert app.answers.get_nowait() == "!"
+
+
 def test_copy_sends_the_section_to_the_terminal_clipboard():
     def lesson(app):
         app.out("你好 test")

@@ -21,6 +21,7 @@ from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import BufferControl, FormattedTextControl, HSplit, Layout, UIContent, UIControl, VSplit, Window
 from prompt_toolkit.layout.dimension import Dimension
 from prompt_toolkit.layout.screen import Char
+from prompt_toolkit.mouse_events import MouseButton, MouseEventType
 from prompt_toolkit.output import create_output
 from prompt_toolkit.styles import Style
 from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
@@ -42,7 +43,7 @@ STYLE = Style.from_dict({
     "good": "#87d787", "slip": "#ffd75f", "bad": "bold #ff8787", "quiet": "#a8a8a8", "title": "bold #87d7ff",
     "count": "bold #ffd75f", "mark": "bg:#1c3a5f bold #afd7ff",
     "mark.good": "bg:#1f4a2a bold #afffaf", "mark.slip": "bg:#4a4214 bold #ffffaf", "mark.bad": "bg:#5f1f1f bold #ffd7d7", "blank": "bg:#ffd75f bold #000000", "pinyin": "#ffafd7",
-    "key": "bold #ffd75f", "name": "#808080", "word": "bold #ffffff", "right": "bold #87d787",
+    "key": "bold #ffd75f", "selected": "reverse", "name": "#808080", "word": "bold #ffffff", "right": "bold #87d787",
     "plain": "#e4e4e4", "pattern": "bold #87d7ff underline", "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
     **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
@@ -176,8 +177,9 @@ def join(chars, styles):
     return pieces
 
 
-def pack(pairs, width, sep=" · "):
-    """(key, meaning) pairs as styled rows that fit `width`, never splitting a pair."""
+def pack(pairs, width, sep=" · ", click=None):
+    """(key, meaning) pairs as styled rows that fit `width`, never splitting a pair. With `click`,
+    click(key) gives what a click on that key does (or None); "^P/^N" is two keys."""
     rows, row, used = [], [], 0
     for key, meaning in pairs:
         size = get_cwidth(key) + 1 + get_cwidth(meaning)
@@ -187,9 +189,25 @@ def pack(pairs, width, sep=" · "):
         if row:
             row.append(("class:bar", sep))
             used += len(sep)
-        row += [("class:bar.stop" if meaning == "stop" else "class:bar.key", key), ("class:bar", " " + meaning)]
+        style = "class:bar.stop" if meaning == "stop" else "class:bar.key"
+        parts = key.split("/") if click and "/" in key and all(click(k) for k in key.split("/")) else [key]
+        for n, part in enumerate(parts):
+            row += [(style, "/")] * bool(n) + [clicked(style, part, click and click(part))]
+        row.append(("class:bar", " " + meaning))
         used += size
     return rows + [row]
+
+
+def clicked(style, text, action):
+    """A piece of text that does `action` when clicked (on release), or plain text without one."""
+    if not action:
+        return (style, text)
+
+    def handler(event):
+        if event.event_type != MouseEventType.MOUSE_UP:
+            return NotImplemented
+        action()
+    return (style, text, handler)
 
 
 class Answer(str):
@@ -242,22 +260,89 @@ class Body(UIControl):
 
     def __init__(self, app):
         self.app, self.width, self.height, self.below = app, 80, 20, 0
+        self.first, self.shown = 0, []   # the rows on screen, for the mouse
 
     def create_content(self, width, height):
         self.width, self.height = width, height = max(1, width), max(1, height or 1)
         first, last, rows = self.app.on_screen().first_row(width, height)
         self.below = last - first
         shown = rows[first:first + height]
-        return UIContent(get_line=lambda i: self.draw(*shown[i]), line_count=len(shown), show_cursor=False)
+        self.first, self.shown = first, shown
+        return UIContent(get_line=lambda i: self.draw(*shown[i], row=first + i), line_count=len(shown), show_cursor=False)
 
-    def draw(self, line, pad, start, end):
+    def mouse_handler(self, event):
+        """The wheel scrolls; dragging selects, and letting go copies the selection."""
+        kind, app = event.event_type, self.app
+        if kind in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
+            app.scroll(-3 if kind == MouseEventType.SCROLL_UP else 3)
+            return None
+        if event.button != MouseButton.LEFT and kind != MouseEventType.MOUSE_UP:
+            return NotImplemented
+        spot = self.spot(event.position.y, event.position.x)
+        if kind == MouseEventType.MOUSE_DOWN:
+            app.selection = Selection(app.on_screen(), spot)
+        elif app.selection and kind == MouseEventType.MOUSE_MOVE:
+            app.selection.end = spot
+        elif app.selection and kind == MouseEventType.MOUSE_UP:
+            app.selection.end = spot
+            app.copy_selection()
+        return None
+
+    def spot(self, y, x):
+        """(row, character) under the screen cell (y, x)."""
+        y = max(0, min(y, len(self.shown) - 1))
+        if not self.shown:
+            return (0, 0)
+        line, pad, start, end = self.shown[y]
+        x -= get_cwidth(pad)
+        at = start
+        while at < end and x >= get_cwidth(line[at]):
+            x -= get_cwidth(line[at])
+            at += 1
+        return (self.first + y, at)
+
+    def draw(self, line, pad, start, end, row=None):
         if BAND.match(line):  # a section title, as a band across the screen
             text = pad + line[start:end]
             return [(f"class:section.{self.app.on_screen().key}", text + " " * (self.width - get_cwidth(text)))]
         styles = paint_in(line, self.app.on_screen().key, self.app)[start:end]
         if getattr(line, "style", None):  # your answer, coloured by how it was judged
             styles = [line.style if s == "class:mark" else s for s in styles]
+        picked = self.app.selection.columns(row, start, end, self.app.on_screen()) if self.app.selection and row is not None else None
+        if picked:
+            styles = [s + " class:selected" if picked[0] <= start + n < picked[1] else s for n, s in enumerate(styles)]
         return [("", pad), *join(line[start:end], styles)]
+
+
+class Selection:
+    """Text picked out with the mouse in one section: from `start` to `end`, each (row, character)."""
+
+    def __init__(self, section, spot):
+        self.section, self.start = section, spot
+        self.end = spot
+
+    def span(self):
+        return min(self.start, self.end), max(self.start, self.end)
+
+    def columns(self, row, start, end, section):
+        """The characters [from, to) of this row that are selected, or None."""
+        (r0, c0), (r1, c1) = self.span()
+        if section is not self.section or not r0 <= row <= r1 or (r0, c0) == (r1, c1):
+            return None
+        return (c0 if row == r0 else start, c1 if row == r1 else end)
+
+    def text(self, rows):
+        """The selected text: wrapped rows of one line are joined, lines keep their breaks."""
+        (r0, c0), (r1, c1) = self.span()
+        out, last = [], None
+        for n in range(r0, min(r1, len(rows) - 1) + 1):
+            line, _, start, end = rows[n]
+            piece = line[c0 if n == r0 else start:c1 if n == r1 else end]
+            if last is not None and not (line is last[0] and start == last[1]):
+                out.append("\n")
+            out.append(piece)
+            last = (line, end)
+        return original("".join(out))
 
 
 class Capture:
@@ -300,11 +385,12 @@ class StudyApp:
         self.material = material        # a Generation, or None when everything was given
         self.material_view = MaterialView(material) if material else None
         self.emphasis = None  # the grammar pattern's Chinese, picked out in the Grammar section
+        self.selection = None  # text picked out with the mouse
         self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
         self.app = Application(layout=self._layout(), key_bindings=self._keys(), style=STYLE, full_screen=True,
-                               mouse_support=False, input=input, output=output or create_output())
+                               mouse_support=True, input=input, output=output or create_output())
         if material:
             material.on_change = self.app.invalidate
 
@@ -483,12 +569,51 @@ class StudyApp:
     def section_text(self):
         return original("\n".join(self.viewed.content())).strip("\n")
 
-    def copy(self):
-        """Send the section to the terminal's clipboard (OSC 52). Whether the terminal took it is unknown."""
-        data = base64.b64encode(self.section_text().encode()).decode()
+    def send(self, text):
+        """To the terminal's clipboard (OSC 52). Whether the terminal took it is unknown."""
+        data = base64.b64encode(text.encode()).decode()
         self.app.output.write_raw(f"\x1b]52;c;{data}\x07")
         self.app.output.flush()
+
+    def copy(self):
+        self.send(self.section_text())
         self.note = f"Sent {self.viewed.title} to the clipboard. Nothing to paste? Use ^T instead."
+
+    def copy_selection(self):
+        """Letting go of the mouse: copy what was dragged over, like Claude Code. A plain click selects nothing."""
+        chosen = self.selection.text(self.on_screen().rows(self.body.width)[0]) if self.selection else ""
+        if not chosen.strip():
+            self.selection = None
+            return
+        self.send(chosen)
+        shown = chosen.replace("\n", " ")
+        self.note = f"Copied: {shown[:40]}{'…' if len(shown) > 40 else ''}"
+
+    def show(self, section):
+        """A click on a tab: look at that section, or go back to the lesson."""
+        if section is self.current:
+            self.viewed, self.current.top = self.current, None
+        else:
+            self.viewed = section
+            if section.top is None:
+                section.top = 0
+
+    def click_key(self, key):
+        """What a click on a key in the bottom bar does, or None."""
+        actions = {"Enter": lambda: self.buffer.validate_and_handle(), "Esc": self.back, "Tab": self.toggle_material,
+                   "^C": self._stop, "^C or :q": self._stop, "^Y": self.copy, "^T": self.text_view,
+                   "^P": lambda: self.look(-1), "^N": lambda: self.look(1), "↑": lambda: self.scroll(-1), "↓": lambda: self.scroll(1),
+                   "^B": lambda: self.scroll(-max(1, self.body.height - 2)), "^F": lambda: self.scroll(max(1, self.body.height - 2))}
+        if key in actions:
+            return actions[key]
+        if key in ("?word", "word"):
+            return lambda: self.buffer.insert_text("?" if key == "?word" else "")
+        if self.prompt is not None and key not in ("Enter",):
+            return lambda: self.prompt is not None and self._answer(key)  # "!", "?", "ok", "s", "r", "y"...
+        return None
+
+    def back(self):
+        self.viewed, self.current.top = self.current, None
 
     def text_view(self):
         """The section as plain text on the normal screen, to scroll and select like any other output."""
@@ -519,12 +644,13 @@ class StudyApp:
         late = planned and int(section.split("/")[0]) > planned
         left, keys = [], list(self.sections)
         for s in self.sections.values():
+            go = (lambda s=s: self.show(s)) if s.lines or s is self.current else None
             if s is self.viewed:
-                left.append((f"class:section.{s.key}", f" {s.emoji} {s.title} "))
+                left.append(clicked(f"class:section.{s.key}", f" {s.emoji} {s.title} ", go))
             elif s is self.current:
-                left.append(("class:tab.late", f" {s.emoji} {s.title} "))
+                left.append(clicked("class:tab.late", f" {s.emoji} {s.title} ", go))
             elif s.lines:
-                left += [("class:tabs", f" {s.emoji}"), ("class:tab.done", "✓ ")]
+                left += [clicked("class:tabs", f" {s.emoji}", go), clicked("class:tab.done", "✓ ", go)]
             elif keys.index(s.key) > keys.index(self.current.key) and self.plan_minutes.get(s.key, s.key == "finish"):
                 left.append(("class:tabs", f" {s.emoji} "))
         room = self._width() - fragment_list_width(left)
@@ -578,7 +704,7 @@ class StudyApp:
         actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
         actions = [("^C or :q", "stop") if pair == STOP else pair for pair in actions]
         keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material)
-        return pack(actions, self._width()) + pack(keys, self._width())
+        return pack(actions, self._width(), click=self.click_key) + pack(keys, self._width(), click=self.click_key)
 
     def _layout(self):
         def rows(get):
@@ -604,7 +730,7 @@ class StudyApp:
         def bind(*names, **how):
             def wrapper(fn):
                 def run(event):
-                    self.note = ""
+                    self.note, self.selection = "", None
                     fn()
                 for name in names:
                     kb.add(name, **how)(run)
@@ -620,7 +746,5 @@ class StudyApp:
         bind("tab")(self.toggle_material)
         bind("c-t")(self.text_view)
 
-        @bind("escape", eager=True)  # at once, instead of waiting for an Alt combination
-        def back():
-            self.viewed, self.current.top = self.current, None
+        bind("escape", eager=True)(self.back)  # at once, instead of waiting for an Alt combination
         return kb
