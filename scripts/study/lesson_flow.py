@@ -263,7 +263,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
                offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
                lesson_words=None, make_card=None, max_reviews=None, warmup=None, screen=None, material=None,
-               warmup_items=None, place=None, restarted=False, grammar_notes=None):
+               warmup_items=None, place=None, restarted=False, grammar_notes=None, tutor=None):
     """Run the whole guided lesson. Returns the run record, with timing. `screen` is the full-screen app.
     With `material` (a Generation) each part is fetched when its section begins, waiting for it if it is
     still being written; `warmup_items` is then how many warm-up items to plan for.
@@ -271,6 +271,8 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     pacer = Pacer(inp, out, clock, pause, screen)
     place = Place(date) if place is None else place
     run = {**new_run(), "sections": [s.id for s in day.sections], "lesson_date": place.lesson_date, "passed": []}
+    if tutor:  # it knows the lesson, and its questions and answers are saved with the run
+        tutor.day, run["tutor"] = day, tutor.record
     if restarted:
         run["restarted"] = True
     earlier = [r for r in place.records if r["how"] != "flagged"]
@@ -336,9 +338,13 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         intro(day, left, date, plan, time_left, pacer, out, place)
         warm_up(fetch("warmup", warmup), ask, pacer, out)
         text_result = fetch("reading", text_result)
+        if tutor:
+            tutor.texts = text_result
         items = (exercises or {}).get("items", []) if "practice" not in material else text_items(text_result)
         reading(text_result, items, ask, pacer, out, place, bool(screen))
         cards, complete = fetch("words", (cards, complete)) or ({}, False)
+        if tutor:
+            tutor.cards = cards
         word_cards(day, cards, pacer, out, place, bool(screen))
         grammar(day, pacer, out, place, bool(screen), lambda: fetch("grammar", grammar_notes) or {})
         if "practice" in material:  # the cloze comes with the text, the rest was written apart

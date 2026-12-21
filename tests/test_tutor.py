@@ -1,0 +1,71 @@
+"""Offline tests for the tutor. Run: python tests/test_tutor.py"""
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "study"))
+sys.path.insert(0, str(ROOT / "tests"))
+from prompt_toolkit.input import create_pipe_input  # noqa: E402
+
+import test_exercises as te  # noqa: E402
+import test_tui as tt  # noqa: E402
+import tui  # noqa: E402
+import tutor as t  # noqa: E402
+from prompts import STOP, Prompt  # noqa: E402
+
+
+def test_questions_for_the_tutor():
+    assert t.question("??What does 并 mean?") == "What does 并 mean?" and t.question("？？并") == "并"
+    assert t.question("?并") is None and t.question("??") is None and t.question("并") is None
+
+
+def test_the_tutor_knows_the_lesson_and_the_screen_and_keeps_a_record():
+    prompts = []
+    tutor = t.Tutor(lambda p: (prompts.append(p), {"answer": "**并** (bìng) joins two verb phrases."})[1])
+    tutor.day, tutor.cards = te.day(), {"材料": {"meanings": [{"gloss": "material"}]}}
+    assert tutor.ask("What is 并?", "   ▶ 我需要材料", "Practice") == "并 (bìng) joins two verb phrases."
+    assert "材料" in prompts[0] and "我需要材料" in prompts[0] and "What is 并?" in prompts[0]
+    tutor.ask("And 由于?")
+    assert "Earlier the student asked: What is 并?" in prompts[1]
+    assert [r["question"] for r in tutor.record] == ["What is 并?", "And 由于?"] and tutor.record[0]["section"] == "Practice"
+
+
+def test_a_failing_qwen_becomes_an_answer():
+    assert t.Tutor(lambda p: 1 / 0).ask("x").startswith("Sorry") and t.Tutor(lambda p: {}).ask("x").startswith("Sorry")
+
+
+def test_plain_mode_answers_questions_and_asks_again():
+    feed, said = iter(["??What is 并?", "A"]), []
+    ask = t.with_tutor(lambda p="": next(feed), said.append, t.Tutor(lambda p: {"answer": "It means and."}))
+    assert ask("Letter? ") == "A" and said == ["   🦉 It means and."]
+
+
+def test_the_app_opens_the_tutor_and_shows_its_answer():
+    tutor = t.Tutor(lambda p: {"answer": "Use 并 between two verb phrases.\nFor example ..."})
+    app = tui.StudyApp(input=create_pipe_input(), output=tt.Screen(100, 24), tutor=tutor)
+    app.section("practice")
+    app.prompt = Prompt("Say it", "Say it", [("Enter", "skip"), STOP])
+    app.buffer.text = "??What is 并?"
+    app.buffer.validate_and_handle()
+    assert app.answers.empty() and app.viewed is app.tutor_view   # not an answer to the lesson
+    for _ in range(100):
+        if not app.tutor_view.thinking:
+            break
+        time.sleep(0.01)
+    assert app.tutor_view.lines[-3:] == ["❓ What is 并?", "🦉 Use 并 between two verb phrases.", "   For example ..."]
+    app.buffer.text = "Thanks"
+    app.buffer.validate_and_handle()       # in the tutor, Enter asks
+    assert app.answers.empty()
+    assert any(f[1] == " 🦉 Tutor " for f in app._tabs()) and "ask" in tt.text(app._bar_rows()[0])
+    app.toggle_tutor()
+    assert app.viewed is app.current
+    keys = tt.text(sum(app._bar_rows(), []))
+    assert "^T tutor" in keys and "^R text view" in keys
+
+
+if __name__ == "__main__":
+    tests = [x for x in list(globals()) if x.startswith("test_")]
+    for x in tests:
+        globals()[x]()
+    print(f"{len(tests)} passed")

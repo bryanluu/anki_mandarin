@@ -29,13 +29,15 @@ from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 import names
 from lesson_flow import PLAN
 from prompts import STOP, Prompt
+from tutor import question
 
 SECTIONS = [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
-APP_KEYS = [("↑/↓", "scroll"), ("^B/^F", "page up/down"), ("^P/^N", "sections"), ("^Y", "copy"), ("^T", "text view")]
+APP_KEYS = [("↑/↓", "scroll"), ("^B/^F", "page up/down"), ("^P/^N", "sections"), ("^Y", "copy"), ("^R", "text view")]
+TUTOR_KEY = ("^T", "tutor")
 MATERIAL_KEY = ("Tab", "what Qwen is writing")
 # Each section's colour, for its tab and its title
 COLOURS = {"material": "#585858", "intro": "#005f87", "warmup": "#af5f00", "reading": "#005faf", "words": "#00875f",
-           "grammar": "#5f5faf", "practice": "#875faf", "finish": "#5f8700", "anki": "#5f5f87"}
+           "grammar": "#5f5faf", "practice": "#875faf", "tutor": "#875f00", "finish": "#5f8700", "anki": "#5f5f87"}
 STYLE = Style.from_dict({
     "tabs": "bg:#303030 #a8a8a8", "tab.done": "#87d787", "tab.item": "bold #ffffff", "tab.late": "bold #ffaf5f",
     "ask": "bold #87d7ff", "busy": "#d7af5f", "note": "#ffd75f", "line": "#585858",
@@ -43,12 +45,12 @@ STYLE = Style.from_dict({
     "good": "#87d787", "slip": "#ffd75f", "bad": "bold #ff8787", "quiet": "#a8a8a8", "title": "bold #87d7ff",
     "count": "bold #ffd75f", "mark": "bg:#1c3a5f bold #afd7ff",
     "mark.good": "bg:#1f4a2a bold #afffaf", "mark.slip": "bg:#4a4214 bold #ffffaf", "mark.bad": "bg:#5f1f1f bold #ffd7d7", "blank": "bg:#ffd75f bold #000000", "pinyin": "#ffafd7",
-    "key": "bold #ffd75f", "selected": "reverse", "name": "#808080", "word": "bold #ffffff", "right": "bold #87d787",
+    "key": "bold #ffd75f", "selected": "reverse", "tutor": "#e4e4e4", "name": "#808080", "word": "bold #ffffff", "right": "bold #87d787",
     "plain": "#e4e4e4", "pattern": "bold #87d7ff underline", "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
     **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
 LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "⏳": "class:busy", "·": "class:quiet", "█": "class:good", "░": "class:good", "💡": "class:quiet", "🎒": "class:quiet",
-               "🧐": "class:quiet", "💬": "class:plain", "🧩": "class:plain", "🔀": "class:slip"}
+               "🧐": "class:quiet", "💬": "class:plain", "🧩": "class:plain", "🔀": "class:slip", "🦉": "class:tutor", "❓": "class:ask"}
 VERDICTS = {"✅": "class:mark.good", "🟡": "class:mark.slip", "❌": "class:mark.bad"}  # how your answer was judged
 BAND = re.compile(r"\S  \S")          # a section title: "📖  Reading 1/1"
 COUNT = re.compile(r"(?<=^. )\d+/\d+")  # a question title: "🌐 2/4 · Translate"
@@ -255,6 +257,16 @@ class MaterialView(Section):
         return [clean(x) for x in (f"{self.emoji}  {self.title}   {ready}", "", *self.material.describe())]
 
 
+class TutorView(Section):
+    """Questions to the tutor and its answers. ^T opens it."""
+
+    def __init__(self):
+        super().__init__("tutor", "🦉", "Tutor")
+        self.lines = ["🦉  Tutor", "", "   Ask anything about today's lesson, in English or Chinese, and press Enter.",
+                      "   ??question asks from any question in the lesson. Esc goes back."]
+        self.thinking = False
+
+
 class Body(UIControl):
     """The viewed section, wrapped and scrolled."""
 
@@ -368,7 +380,7 @@ class Capture:
 # ------------------------------------------------------------------------- app
 
 class StudyApp:
-    def __init__(self, input=None, output=None, clock=time.monotonic, material=None):
+    def __init__(self, input=None, output=None, clock=time.monotonic, material=None, tutor=None):
         self.clock = clock
         self.sections = {k: Section(k, e, t) for k, e, t in SECTIONS}
         self.current = self.viewed = self.sections["intro"]
@@ -386,6 +398,8 @@ class StudyApp:
         self.material_view = MaterialView(material) if material else None
         self.emphasis = None  # the grammar pattern's Chinese, picked out in the Grammar section
         self.selection = None  # text picked out with the mouse
+        self.tutor = tutor     # a Tutor, or None
+        self.tutor_view = TutorView() if tutor else None
         self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
@@ -511,6 +525,13 @@ class StudyApp:
 
     # -- answering
     def _accept(self, buffer):
+        text = " ".join(buffer.text.split("\n")).strip()
+        if self.tutor and (self.viewed is self.tutor_view or question(text)):
+            if self.viewed is self.tutor_view and text and not question(text):
+                self.ask_tutor(text)
+            elif question(text):
+                self.ask_tutor(question(text))
+            return False
         if self.viewed is not self.current:  # Enter comes back first, so nothing is sent unseen
             self.viewed = self.current
             return True
@@ -552,7 +573,7 @@ class StudyApp:
             self.material_view.top = 0
 
     def look(self, step):
-        if self.viewed is self.material_view:
+        if self.viewed in (self.material_view, self.tutor_view):
             self.viewed = self.current
             return
         near = self.visible_sections()
@@ -601,7 +622,7 @@ class StudyApp:
     def click_key(self, key):
         """What a click on a key in the bottom bar does, or None."""
         actions = {"Enter": lambda: self.buffer.validate_and_handle(), "Esc": self.back, "Tab": self.toggle_material,
-                   "^C": self._stop, "^C or :q": self._stop, "^Y": self.copy, "^T": self.text_view,
+                   "^C": self._stop, "^C or :q": self._stop, "^Y": self.copy, "^R": self.text_view, "^T": self.toggle_tutor,
                    "^P": lambda: self.look(-1), "^N": lambda: self.look(1), "↑": lambda: self.scroll(-1), "↓": lambda: self.scroll(1),
                    "^B": lambda: self.scroll(-max(1, self.body.height - 2)), "^F": lambda: self.scroll(max(1, self.body.height - 2))}
         if key in actions:
@@ -611,6 +632,33 @@ class StudyApp:
         if self.prompt is not None and key not in ("Enter",):
             return lambda: self.prompt is not None and self._answer(key)  # "!", "?", "ok", "s", "r", "y"...
         return None
+
+    def toggle_tutor(self):
+        if self.tutor_view:
+            self.viewed = self.current if self.viewed is self.tutor_view else self.tutor_view
+            if self.viewed is self.current:
+                self.current.top = None
+
+    def ask_tutor(self, asked):
+        """Ask in the background, so the screen stays alive; the answer appears in the tutor's section."""
+        view = self.tutor_view
+        self.viewed, view.top = view, None
+        if view.thinking:
+            self.note = "The tutor is still answering. Ask again in a moment."
+            return
+        shown = self.current.content()[-25:]
+        screen = original("\n".join(shown + ([self.last_prompt] if self.last_prompt else [])))
+        view.unread = len(view.lines)
+        view.lines += ["", "❓ " + clean(asked)]
+        view.thinking = True
+
+        def work():
+            answer = self.tutor.ask(asked, screen, self.current.title)
+            lines = clean(answer).split("\n")
+            view.lines += ["🦉 " + lines[0], *("   " + line for line in lines[1:])]
+            view.thinking = False
+            self.app.invalidate()
+        threading.Thread(target=work, daemon=True).start()
 
     def back(self):
         self.viewed, self.current.top = self.current, None
@@ -653,6 +701,9 @@ class StudyApp:
                 left += [clicked("class:tabs", f" {s.emoji}", go), clicked("class:tab.done", "✓ ", go)]
             elif keys.index(s.key) > keys.index(self.current.key) and self.plan_minutes.get(s.key, s.key == "finish"):
                 left.append(("class:tabs", f" {s.emoji} "))
+        if self.tutor_view:
+            mine = self.viewed is self.tutor_view
+            left.append(clicked("class:section.tutor" if mine else "class:tabs", " 🦉 Tutor " if mine else " 🦉 ", self.toggle_tutor))
         room = self._width() - fragment_list_width(left)
         time_used = ("class:tab.late" if late else "class:tabs", section)
         written = []
@@ -688,6 +739,9 @@ class StudyApp:
             text, style = self.note, "class:note"
         elif self.viewed is self.material_view:
             text, style = f"Tab or Esc returns to {self.current.title}.", "class:note"
+        elif self.viewed is self.tutor_view:
+            text, style = ("⏳ The tutor is thinking..." if self.tutor_view.thinking else
+                           f"Ask the tutor. Esc returns to {self.current.title}."), "class:ask"
         elif self.viewed is not self.current:
             text, style = f"Looking back at {self.viewed.title}. Esc returns to {self.current.title}.", "class:note"
         elif prompt is None:
@@ -701,9 +755,12 @@ class StudyApp:
 
     def _bar_rows(self):
         back = self.viewed is not self.current
-        actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
+        if self.viewed is self.tutor_view:
+            actions = [("Enter", "ask"), ("Esc", "back to the lesson")]
+        else:
+            actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
         actions = [("^C or :q", "stop") if pair == STOP else pair for pair in actions]
-        keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material)
+        keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material) + [TUTOR_KEY] * bool(self.tutor)
         return pack(actions, self._width(), click=self.click_key) + pack(keys, self._width(), click=self.click_key)
 
     def _layout(self):
@@ -744,7 +801,8 @@ class StudyApp:
         bind("c-n")(lambda: self.look(1))
         bind("c-y")(self.copy)
         bind("tab")(self.toggle_material)
-        bind("c-t")(self.text_view)
+        bind("c-r")(self.text_view)
+        bind("c-t")(self.toggle_tutor)
 
         bind("escape", eager=True)(self.back)  # at once, instead of waiting for an Alt combination
         return kb

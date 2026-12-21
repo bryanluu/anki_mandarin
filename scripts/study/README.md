@@ -39,12 +39,14 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | `?word` or `?sentence` | look it up, then return to the question (at multiple-choice questions and "Press Enter" pauses, such as in New words and Grammar, the word alone is enough) |
 | `ok` | say that a sentence to correct is already right |
 | `!` | flag a bad item, which isn't counted |
+| `??question` | ask the tutor (also in plain mode) |
 | `:q` or `Ctrl-C` | stop the lesson |
 
 *   **Word bag (🎒):** blanks and translations show the answers mixed with other words from the same text.
 *   **Grading:** exact matches count at once. Otherwise Qwen judges the answer as correct, acceptable or wrong.
 *   **Look-ups:** a word already in the deck is made due today. At the end you choose which unknown words get a card.
 *   **Grey words** are names of people and places, not study material.
+*   **Tutor (🦉):** ask Qwen anything about the lesson, in English or Chinese. It knows today's texts, words and grammar and what is on your screen, and answers in English with examples. It will give answers when you ask, so use it as you see fit. The questions and answers are saved in the study log.
 
 ### Keys
 
@@ -56,7 +58,8 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | `Esc` | back to the current section |
 | `Tab` | see what Qwen is writing |
 | `Ctrl-Y` | copy |
-| `Ctrl-T` | plain text view, for selecting text |
+| `Ctrl-T` | open or close the tutor |
+| `Ctrl-R` | plain text view, for selecting text |
 
 **Mouse:** click a section tab to look at it, or a key in the bottom bar to use it. The wheel scrolls. Drag over text to select it; letting go copies it to your clipboard. In tmux this needs `set -g mouse on`.
 
@@ -108,6 +111,7 @@ Only `data/reference/` is in Git. To add a textbook, put its lesson file there a
 | `ai_lesson.py` | entry point, day planning, card generation |
 | `lesson_flow.py` | runs the sections and keeps the time |
 | `tui.py`, `prompts.py` | the full-screen app and its key bar |
+| `tutor.py` | the tutor |
 | `generation.py` | writes the lesson in the background |
 | `lesson_text.py`, `exercises.py` | readings, questions and grading |
 | `warmup.py`, `resume.py` | missed items and unfinished lessons, both read from the study logs |
