@@ -28,15 +28,28 @@ from pathlib import Path
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _paths import DATA_DIR, REPO_ROOT  # noqa: E402
+from _paths import DATA_DIR  # noqa: E402
 
 PDF = DATA_DIR / "HSK标准教程4下.pdf"
-PROMPT = REPO_ROOT / "prompts" / "hsk4b_vision_extraction.txt"
 PAGES = DATA_DIR / "hsk4b_pages"
 OUTPUT = DATA_DIR / "reference" / "hsk4b_lessons_enriched.json"
 OFFSET = 10  # PDF page = book page + 10
 STARTS = {11: 2, 12: 15, 13: 28, 14: 42, 15: 56, 16: 72, 17: 86, 18: 100, 19: 114, 20: 127, 21: 141}
 INDEX_PAGES = range(151, 165)
+PAGE_PROMPT = """This is one page of the textbook HSK标准教程4下 (HSK Standard Course 4B). Extract only what is printed on this page.
+
+A lesson has five texts (课文 1 to 5). Each text has a black box with its number, sometimes a title line next to it (texts 4 and 5 have none), the text itself, and beside it a grey box 生词 with numbered new words: word, pinyin, part of speech (n. v. adj. adv. prep. conj. part. m. num. pron. int. onom. mod. pref. suf., sometimes missing) and English meaning. A word may have a * before it.
+A lesson also has five notes (注释 1 to 5). Each note has a black box with its number, the name of a grammar point, an explanation in Chinese and English, and numbered example sentences after 例如.
+
+Reply with ONLY a JSON object:
+{"texts": [{"number": 1, "title": "printed title or empty", "dialogue": true, "summary": "one short Chinese sentence saying who does what or what it is about", "words": [{"word": "...", "pinyin": "...", "pos": "n.", "english": "...", "star": false}]}],
+ "notes": [{"number": 1, "name": "...", "pattern": "the fixed pattern the explanation names, with …… for the gaps, or empty", "use": "what it expresses, in at most 12 English words", "examples": ["..."]}]}
+
+Rules:
+- Copy words, pinyin (with tone marks), meanings and example sentences exactly as printed. Leave out the numbers in front of them.
+- "dialogue" is true if speaker names stand in front of the lines.
+- Do NOT include proper nouns (专有名词), warm-up (热身), pinyin texts (拼音课文), practice (练一练, 做一做, 练习), comparisons (比一比), expansion (扩展), application (运用), culture (文化) or questions about the texts.
+- If a page has no texts use "texts": []. If it has no numbered notes use "notes": []."""
 INDEX_PROMPT = """This is a page of the vocabulary list at the back of a Chinese textbook. Each table row has: word, pinyin, part of speech (may be empty), English meaning, lesson number (11 to 20). Some tables have an extra last column; ignore it.
 Copy every row, in order, exactly as printed. Do not skip or invent rows. Ignore letter headings, the table of abbreviations, and tables without lesson numbers.
 Reply with ONLY a JSON object: {"table": "title of the table if printed on this page, else empty", "rows": [["word","pinyin","pos","meaning",11]]}"""
@@ -165,7 +178,7 @@ def main():
     parser.add_argument("--lesson", type=int, choices=range(11, 21), help="only this lesson (nothing is saved as the result)")
     parser.add_argument("--redo", type=int, nargs="*", default=[], help="PDF pages to read again")
     args = parser.parse_args()
-    prompt, index = PROMPT.read_text(encoding="utf-8"), {}
+    prompt, index = PAGE_PROMPT, {}
     print("Vocabulary list")
     for page in INDEX_PAGES:
         data = read_page(page, INDEX_PROMPT, args.redo)

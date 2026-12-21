@@ -81,6 +81,10 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     ```bash
     python scripts/generate/build_hsk_wordlist.py
     ```
+*   **`extract_hsk4_lessons_vision.py`**: Reads the 4A textbook with Qwen's vision, one lesson at a time. This is how the 4A lessons were made. Needs the PDF in `data/` and Ollama.
+    ```bash
+    python scripts/generate/extract_hsk4_lessons_vision.py data/新HSK教程4上.pdf --start-page 11 --end-page 21 --out data/lesson1.json
+    ```
 *   **`extract_hsk4b_lessons.py`**: Reads the scanned HSK 4B textbook (2014 edition) with Qwen's vision and checks the result against the book's word list. Needs the PDF in `data/` and Ollama.
     ```bash
     python scripts/generate/extract_hsk4b_lessons.py
