@@ -42,11 +42,11 @@ STYLE = Style.from_dict({
     "good": "#87d787", "slip": "#ffd75f", "bad": "bold #ff8787", "quiet": "#a8a8a8", "title": "bold #87d7ff",
     "count": "bold #ffd75f", "mark": "bg:#1c3a5f bold #afd7ff", "blank": "bg:#ffd75f bold #000000", "pinyin": "#ffafd7",
     "key": "bold #ffd75f", "name": "#808080", "word": "bold #ffffff", "right": "bold #87d787",
-    "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
+    "plain": "#e4e4e4", "pattern": "bold #87d7ff underline", "who0": "bold #5fd7d7", "who1": "bold #ffaf87", "who2": "bold #afafff", "who3": "bold #afd75f",
     **{f"section.{key}": f"bg:{colour} bold #ffffff" for key, colour in COLOURS.items()}})
 # How a line looks, by how it starts (after the indent)
 LINE_STYLES = {"✅": "class:good", "🟡": "class:slip", "⚠": "class:slip", "❌": "class:bad", "▶": "class:mark", "⏳": "class:busy", "·": "class:quiet", "█": "class:good", "░": "class:good", "💡": "class:quiet", "🎒": "class:quiet",
-               "🧐": "class:quiet"}
+               "🧐": "class:quiet", "💬": "class:plain", "🧩": "class:plain", "🔀": "class:slip"}
 BAND = re.compile(r"\S  \S")          # a section title: "📖  Reading 1/1"
 COUNT = re.compile(r"(?<=^. )\d+/\d+")  # a question title: "🌐 2/4 · Translate"
 BLANK = re.compile(r"_{4}")
@@ -129,8 +129,13 @@ def paint(line):
     return _paint(line, names.pattern())  # the pattern changes when you look up a new name
 
 
+def paint_in(line, key, app):
+    """paint, with the grammar pattern picked out in the Grammar section."""
+    return _paint(line, names.pattern(), app.emphasis if key == "grammar" else None)
+
+
 @lru_cache(maxsize=4096)
-def _paint(line, name_pattern):
+def _paint(line, name_pattern, emphasis=None):
     start = original(line.lstrip(" "))[:1]
     emoji = line[:1] and get_cwidth(line[0]) == 2 and not CHINESE.match(line) and not line[0].isalnum()
     base = LINE_STYLES.get(start) or ("class:title" if emoji and start not in "，。！？：；（）" else "")
@@ -155,6 +160,8 @@ def _paint(line, name_pattern):
     speaker = SPEAKER.match(line)
     if speaker:
         mark(SPEAKER, f"class:who{SPEAKERS.setdefault(speaker.group(1), len(SPEAKERS)) % 4}", 1)
+    if emphasis:
+        mark(emphasis, "class:pattern")
     mark(BLANK, "class:blank")
     return styles
 
@@ -239,7 +246,7 @@ class Body(UIControl):
         if BAND.match(line):  # a section title, as a band across the screen
             text = pad + line[start:end]
             return [(f"class:section.{self.app.on_screen().key}", text + " " * (self.width - get_cwidth(text)))]
-        return [("", pad), *join(line[start:end], paint(line)[start:end])]
+        return [("", pad), *join(line[start:end], paint_in(line, self.app.on_screen().key, self.app)[start:end])]
 
 
 class Capture:
@@ -281,6 +288,7 @@ class StudyApp:
         self.terminal = sys.stdout
         self.material = material        # a Generation, or None when everything was given
         self.material_view = MaterialView(material) if material else None
+        self.emphasis = None  # the grammar pattern's Chinese, picked out in the Grammar section
         self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
@@ -335,6 +343,11 @@ class StudyApp:
             self.current, self.progress = new, None
             new.unread, new.top = len(new.lines), None
         self.app.invalidate()
+
+    def emphasise(self, fragments):
+        """Pick out these bits of Chinese (the day's grammar patterns) in the Grammar section."""
+        found = sorted(fragments, key=len, reverse=True)
+        self.emphasis = re.compile("|".join(map(re.escape, found))) if found else None
 
     def loading(self, job):
         """The section waits for this job, or, with None, no longer. Waiting does not count as study time."""

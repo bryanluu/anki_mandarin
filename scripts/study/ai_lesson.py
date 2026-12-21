@@ -39,6 +39,7 @@ from lesson_text import build_lesson_text, show_grammar, show_reading, write_jso
 from exercises import COUNTS, GENERATORS, build_exercises, show_exercises  # noqa: E402
 from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
+from grammar_notes import build_grammar_notes  # noqa: E402
 import names  # noqa: E402
 from resume import Place, ask_how, find_place  # noqa: E402
 from generation import Generation  # noqa: E402
@@ -525,6 +526,10 @@ def main():
         cards, failed = build_cards(day, cache(), writer, limit=args.limit, regenerate=rewrite, out=out)
         return (cards, not failed and args.limit is None), [f"card for {w} could not be generated: {why}" for w, why in failed.items()]
 
+    def write_grammar(out):
+        notes, failed = build_grammar_notes(day, cache(), writer, regenerate=rewrite, out=out)
+        return notes, [f"notes on {s} could not be written: {why}" for s, why in failed.items()]
+
     def write_practice(out):
         text_result = material.jobs["reading"].result if "reading" in material else None
         return build_exercises(day, text_result, cache(), place.lesson_date, writer, regenerate=rewrite, out=out), []
@@ -534,6 +539,7 @@ def main():
     if not args.no_dialogue:
         material.add("reading", "📖", "Reading", write_reading, len(day.sections) + 1)
     material.add("words", "🆕", "New words", write_cards, len(day.new_words[:args.limit]))
+    material.add("grammar", "📐", "Grammar", write_grammar, sum(1 for s in day.sections if s.grammar))
     if not args.skip_exercises:
         material.add("practice", "✏️", "Practice", write_practice, sum(1 for n in (COUNTS[k] for k in GENERATORS) if n))
 
@@ -557,7 +563,7 @@ def main():
         for w in day.new_words:
             if w["word"] in cards:
                 show_card(cards[w["word"]])
-        show_grammar(day.sections)
+        show_grammar(day.sections, material.jobs["grammar"].result)
         if exercises:
             show_exercises(exercises)
         if complete:

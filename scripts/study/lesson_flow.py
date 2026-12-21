@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.pos_labels import LABELS  # noqa: E402
 from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
 from exercises import ask_items, finish_run, log_run, new_run, text_items, with_bags  # noqa: E402
+from grammar_notes import fragments  # noqa: E402
 from lookup import Lookup, lookup_query  # noqa: E402
 from anki_inject import norm  # noqa: E402
 from prompts import STOP, Prompt  # noqa: E402
@@ -202,7 +203,8 @@ def word_cards(day, cards, pacer, out, place=None, look_back=False):
             place.did(f"words:{w['word']}")
 
 
-def grammar(day, pacer, out, place=None, look_back=False):
+def grammar(day, pacer, out, place=None, look_back=False, notes=None):
+    """The day's grammar points. `notes` gives the English notes ({section id: note}) when called."""
     place = Place("") if place is None else place
     points = [s for s in day.sections if s.grammar]
     if not points:
@@ -215,13 +217,24 @@ def grammar(day, pacer, out, place=None, look_back=False):
         pacer.show("grammar")
     else:
         pacer.start("grammar")
+    found = (notes() if callable(notes) else notes) or {}
     header(out, "📐", "Grammar", "done earlier" if done else "")
+    if hasattr(pacer.screen, "emphasise"):
+        pacer.screen.emphasise({f for s in points for f in fragments(s.grammar)})
     for s in points:
-        g = s.grammar
+        g, note = s.grammar, found.get(s.id) or {}
         pattern = g.get("pattern")
-        out(f"\n📐 {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" else "") + f"   ({s.id})")
+        out(f"\n📐 {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" and pattern != g.get("name") else "") + f"   ({s.id})")
+        if note:
+            out(f"   💬 {note['meaning']}")
+            out(f"   🧩 {note['structure']}")
+            for tip in note["usage"]:
+                out(f"   • {tip}")
+        translations = note.get("translations", [])
         for n, e in enumerate(g.get("examples", []), 1):
-            out(f"   {n}. {e}")
+            out(f"   {n}. {e}" + (f" ({translations[n - 1]})" if n <= len(translations) else ""))
+        if note.get("other_uses"):
+            out(f"   🔀 {note['other_uses']}")
     if not done:
         pacer.wait("Press Enter for practice")
         place.did("grammar")
@@ -250,7 +263,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                llm, inp=input, out=print, session_minutes=SESSION_MINUTES, anki_minutes=None,
                offer_limits=True, sync=True, complete=True, pause=True, clock=time.time,
                lesson_words=None, make_card=None, max_reviews=None, warmup=None, screen=None, material=None,
-               warmup_items=None, place=None, restarted=False):
+               warmup_items=None, place=None, restarted=False, grammar_notes=None):
     """Run the whole guided lesson. Returns the run record, with timing. `screen` is the full-screen app.
     With `material` (a Generation) each part is fetched when its section begins, waiting for it if it is
     still being written; `warmup_items` is then how many warm-up items to plan for.
@@ -327,7 +340,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         reading(text_result, items, ask, pacer, out, place, bool(screen))
         cards, complete = fetch("words", (cards, complete)) or ({}, False)
         word_cards(day, cards, pacer, out, place, bool(screen))
-        grammar(day, pacer, out, place, bool(screen))
+        grammar(day, pacer, out, place, bool(screen), lambda: fetch("grammar", grammar_notes) or {})
         if "practice" in material:  # the cloze comes with the text, the rest was written apart
             written = (fetch("practice", None) or {}).get("items", [])
             items = [i for i in items if i["kind"] == "cloze"] + [i for i in written if i["kind"] not in ("mcq", "cloze")]

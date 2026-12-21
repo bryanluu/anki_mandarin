@@ -347,13 +347,20 @@ def show_reading(result, answers=True):
         print(f"\nFailed ({key}, rerun to retry): {why}")
 
 
-def show_grammar(sections):
+def show_grammar(sections, notes=None):
     print("\n== Grammar ==")
+    notes = notes or {}
     for s in sections:
         g = s.grammar
         if not g:
             continue
         pattern = g.get("pattern")
         print(f"{s.id}: {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" else ""))
+        note = notes.get(s.id) or {}
+        if note:
+            print(f"  {note['meaning']}\n  {note['structure']}" + "".join(f"\n  - {u}" for u in note["usage"]))
+        translations = note.get("translations", [])
         for n, e in enumerate(g.get("examples", []), 1):
-            print(f"  {n}. {e}")
+            print(f"  {n}. {e}" + (f" ({translations[n - 1]})" if n <= len(translations) else ""))
+        if note.get("other_uses"):
+            print(f"  Also: {note['other_uses']}")
