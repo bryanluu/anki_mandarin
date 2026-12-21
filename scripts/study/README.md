@@ -36,7 +36,7 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 |---|---|
 | `Enter` | skip the question |
 | `?` | show or hide the pinyin of the blanks |
-| `?word` or `?sentence` | look it up, then return to the question (at multiple-choice questions the word alone is enough) |
+| `?word` or `?sentence` | look it up, then return to the question (at multiple-choice questions and "Press Enter" pauses, such as in New words and Grammar, the word alone is enough) |
 | `ok` | say that a sentence to correct is already right |
 | `!` | flag a bad item, which isn't counted |
 | `:q` or `Ctrl-C` | stop the lesson |
