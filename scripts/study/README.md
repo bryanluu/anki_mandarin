@@ -25,7 +25,7 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | 🔥 Warm-up | Up to 6 items you missed in earlier lessons, if any are due |
 | 📖 Reading | A dialogue for each text, with comprehension questions |
 | 🆕 New words | The cards that will be added to Anki |
-| 📐 Grammar | The textbook's grammar points and examples |
+| 📐 Grammar | The textbook's grammar points, explained in English by Qwen, with the pattern picked out in the examples |
 | ✏️ Practice | Retell cloze, fill in the blank, rearrange, translate, correct the sentence |
 | 🏁 Finish | Your score, adding the cards, the deck's daily limits, AnkiWeb sync |
 | 🗂️ Anki | Review for the time left of the 55 minutes (10 to 40) |
