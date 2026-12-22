@@ -29,11 +29,14 @@ from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 import names
 from lesson_flow import PLAN
 from prompts import STOP, Prompt
+from exercises import NO_CHANGE, squash
 from tutor import question
 
 SECTIONS = [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
 APP_KEYS = [("↑/↓", "scroll"), ("^B/^F", "page up/down"), ("^P/^N", "sections"), ("^Y", "copy"), ("^R", "text view")]
 TUTOR_KEY = ("^T", "tutor")
+STOP_KEYS = "Esc Esc, ^C or :q"
+ESC_SECONDS = 3
 MATERIAL_KEY = ("Tab", "what Qwen is writing")
 # Each section's colour, for its tab and its title
 COLOURS = {"material": "#585858", "intro": "#005f87", "warmup": "#af5f00", "reading": "#005faf", "words": "#00875f",
@@ -394,6 +397,7 @@ class StudyApp:
         self.material_view = MaterialView(material) if material else None
         self.emphasis = None  # the grammar pattern's Chinese, picked out in the Grammar section
         self.selection = None  # text picked out with the mouse
+        self.esc_pressed = float("-inf")  # when Esc was last pressed in the lesson: twice stops it
         self.tutor = tutor     # a Tutor, or None
         self.tutor_view = TutorView() if tutor else None
         self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
@@ -618,7 +622,7 @@ class StudyApp:
     def click_key(self, key):
         """What a click on a key in the bottom bar does, or None."""
         actions = {"Enter": lambda: self.buffer.validate_and_handle(), "Esc": self.back, "Tab": self.toggle_material,
-                   "^C": self._stop, "^C or :q": self._stop, "^Y": self.copy, "^R": self.text_view, "^T": self.toggle_tutor,
+                   "^C": self._stop, STOP_KEYS: self._stop, "^Y": self.copy, "^R": self.text_view, "^T": self.toggle_tutor,
                    "^P": lambda: self.look(-1), "^N": lambda: self.look(1), "↑": lambda: self.scroll(-1), "↓": lambda: self.scroll(1),
                    "^B": lambda: self.scroll(-max(1, self.body.height - 2)), "^F": lambda: self.scroll(max(1, self.body.height - 2))}
         if key in actions:
@@ -657,7 +661,16 @@ class StudyApp:
         threading.Thread(target=work, daemon=True).start()
 
     def back(self):
-        self.viewed, self.current.top = self.current, None
+        """Esc: back to the lesson. In the lesson itself, twice within ESC_SECONDS stops it, like :q."""
+        if self.viewed is not self.current:
+            self.viewed, self.current.top = self.current, None
+            return
+        if self.clock() - self.esc_pressed < ESC_SECONDS:
+            self.esc_pressed = float("-inf")
+            self._stop()
+            return
+        self.esc_pressed = self.clock()
+        self.note = "Press Esc again to stop the lesson."
 
     def text_view(self):
         """The section as plain text on the normal screen, to scroll and select like any other output."""
@@ -755,9 +768,36 @@ class StudyApp:
             actions = [("Enter", "ask"), ("Esc", "back to the lesson")]
         else:
             actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
-        actions = [("^C or :q", "stop") if pair == STOP else pair for pair in actions]
+        actions = [(STOP_KEYS, "stop") if pair == STOP else pair for pair in actions]
+        full = pack(actions, self._width(), click=self.click_key)
+        sends = self.enter_does(self.buffer.text, actions) if self.viewed is self.current else None
+        if sends:  # only what applies to what was typed; the bar keeps its height
+            shown = pack([("Enter", sends)] + [pair for pair in actions if pair[1] == "stop"], self._width(), click=self.click_key)
+            full = shown + [[]] * (len(full) - len(shown))
         keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material) + [TUTOR_KEY] * bool(self.tutor)
-        return pack(actions, self._width(), click=self.click_key) + pack(keys, self._width(), click=self.click_key)
+        return full + pack(keys, self._width(), click=self.click_key)
+
+    def enter_does(self, typed, actions):
+        """What Enter will do with what was typed, or None when nothing is typed or this is a choice (y/N...)."""
+        text = typed.strip()
+        enter = dict(actions).get("Enter")
+        if not text or enter not in ("skip", "continue"):
+            return None
+        labels = dict(actions)
+        if self.tutor and question(text):
+            return "ask the tutor"
+        if text == ":q" and any(meaning == "stop" for meaning in labels.values()):
+            return "stop"
+        if text in ("?", "？") and labels.get("?") in ("show pinyin", "hide pinyin"):
+            return labels["?"]
+        if text == "!" and labels.get("!") == "bad item":
+            return "flag bad item"
+        if "ok" in labels and squash(text) in {squash(x) for x in NO_CHANGE}:
+            return "already correct"
+        looks = "look up" in labels.values()
+        if looks and (text[:1] in ("?", "？") or (("word" in labels or enter == "continue") and CHINESE.search(text))):
+            return "look up"
+        return "continue" if enter == "continue" else "answer"
 
     def _layout(self):
         def rows(get):

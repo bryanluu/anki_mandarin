@@ -235,6 +235,50 @@ def test_the_wheel_scrolls():
     assert app.current.top == 27
 
 
+def test_enter_says_it_sends_what_was_typed():
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("practice")
+    app.prompt = Prompt("Say it", "Say it", [("Enter", "skip"), ("!", "bad item"), STOP])
+    assert "Enter skip" in text(app._bar_rows()[0])
+    rows = len(app._bar_rows())
+    app.buffer.text = "D"
+    assert text(app._bar_rows()[0]) == "Enter answer · Esc Esc, ^C or :q stop" and len(app._bar_rows()) == rows
+    fix = [("Enter", "skip"), ("?", "show pinyin"), ("ok", "already correct"), ("?word", "look up"), ("!", "bad item"), STOP]
+    for typed, does in (("?材料", "look up"), ("?", "show pinyin"), ("!", "flag bad item"), ("没问题", "already correct"), (":q", "stop"), ("我需要材料", "answer")):
+        assert app.enter_does(typed, fix) == does, typed
+    mcq = [("Enter", "skip"), ("word", "look up"), ("!", "bad item"), STOP]
+    assert app.enter_does("材料", mcq) == "look up" and app.enter_does("B", mcq) == "answer"
+    assert app.enter_does("!", [("Enter", "skip"), STOP]) == "answer"       # no ! here: it is an answer
+    assert app.enter_does("y", [("Enter", "no"), ("y", "yes")]) is None      # a choice keeps its keys
+    app.prompt = Prompt("Press Enter", "Press Enter", [("Enter", "continue"), ("?word", "look up"), STOP])
+    app.buffer.text = "名词"
+    assert "Enter look up" in text(app._bar_rows()[0])
+    app.buffer.text = "ok"
+    assert app.enter_does("ok", app.prompt.actions) == "continue"
+    app.buffer.text = " "
+    assert "Enter continue" in text(app._bar_rows()[0]) and "look up" in text(app._bar_rows()[0])
+
+
+def test_esc_twice_in_the_lesson_stops_it_but_esc_elsewhere_goes_back():
+    now = [100.0]
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24), clock=lambda: now[0])
+    app.section("reading")
+    app.out("text")
+    app.section("practice")
+    app.prompt = Prompt("Say it", "Say it", [("Enter", "skip"), STOP])
+    app.viewed = app.sections["reading"]
+    app.back()                                   # looking back: Esc returns
+    assert app.viewed is app.current and app.answers.empty()
+    app.back()                                   # in the lesson: asks first
+    assert app.answers.empty() and "Esc again" in app.note
+    now[0] += 5
+    app.back()                                   # too late: asks again
+    assert app.answers.empty()
+    now[0] += 1
+    app.back()
+    assert app.answers.get_nowait() == ":q"
+
+
 def test_tabs_and_keys_can_be_clicked():
     from prompt_toolkit.mouse_events import MouseEventType as M
     app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
@@ -396,7 +440,7 @@ def test_colours_survive_wrapping_and_titles_fill_the_row():
 def test_stop_shows_both_keys_and_late_time_stands_out():
     app = tui.StudyApp(DummyInput(), Screen())
     app.prompt = ASK
-    assert "^C or :q stop" in text(app._bar_rows()[0])
+    assert "Esc Esc, ^C or :q stop" in text(app._bar_rows()[0])
     now = 0.0
     app.clock = lambda: now
     app.entered = now
