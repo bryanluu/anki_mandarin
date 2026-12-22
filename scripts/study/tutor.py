@@ -80,10 +80,15 @@ def question(text):
 
 
 def with_tutor(inp, out, tutor):
-    """Plain mode: an input function that answers ??questions with the tutor and then asks again."""
+    """Plain mode: an input function that answers ??questions with the tutor (and shows the help for
+    :help), then asks again."""
     def ask(prompt=""):
         while True:
             answer = inp(prompt)
+            if answer.strip() == ":help":
+                import help as help_page  # noqa: PLC0415
+                out("\n".join(help_page.lines()))
+                continue
             asked = question(answer)
             if asked is None:
                 return answer
