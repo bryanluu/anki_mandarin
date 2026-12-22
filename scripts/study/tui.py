@@ -760,6 +760,9 @@ class StudyApp:
         else:
             actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
         actions = [("^C or :q", "stop") if pair == STOP else pair for pair in actions]
+        if self.buffer.text.strip() and self.viewed is self.current:  # Enter sends what was typed
+            sends = "look up" if ("Enter", "continue") in actions else "answer"
+            actions = [("Enter", sends) if pair[0] == "Enter" and pair[1] in ("skip", "continue") else pair for pair in actions]
         keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material) + [TUTOR_KEY] * bool(self.tutor)
         return pack(actions, self._width(), click=self.click_key) + pack(keys, self._width(), click=self.click_key)
 

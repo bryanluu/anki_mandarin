@@ -235,6 +235,19 @@ def test_the_wheel_scrolls():
     assert app.current.top == 27
 
 
+def test_enter_says_it_sends_what_was_typed():
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("practice")
+    app.prompt = Prompt("Say it", "Say it", [("Enter", "skip"), ("!", "bad item"), STOP])
+    assert "Enter skip" in text(app._bar_rows()[0])
+    app.buffer.text = "D"
+    assert "Enter answer" in text(app._bar_rows()[0]) and "skip" not in text(app._bar_rows()[0])
+    app.prompt = Prompt("Press Enter", "Press Enter", [("Enter", "continue"), ("?word", "look up"), STOP])
+    assert "Enter look up" in text(app._bar_rows()[0])
+    app.buffer.text = " "
+    assert "Enter continue" in text(app._bar_rows()[0])
+
+
 def test_tabs_and_keys_can_be_clicked():
     from prompt_toolkit.mouse_events import MouseEventType as M
     app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
