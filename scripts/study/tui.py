@@ -31,16 +31,18 @@ from lesson_flow import PLAN
 from prompts import STOP, Prompt
 from exercises import NO_CHANGE, squash
 from tutor import question
+import help as help_page
 
 SECTIONS = [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
 APP_KEYS = [("↑/↓", "scroll"), ("^B/^F", "page up/down"), ("^P/^N", "sections"), ("^Y", "copy"), ("^R", "text view")]
 TUTOR_KEY = ("^T", "tutor")
+HELP_KEY = ("^G", "help")
 STOP_KEYS = "Esc Esc, ^C or :q"
 ESC_SECONDS = 3
 MATERIAL_KEY = ("Tab", "what Qwen is writing")
 # Each section's colour, for its tab and its title
 COLOURS = {"material": "#585858", "intro": "#005f87", "warmup": "#af5f00", "reading": "#005faf", "words": "#00875f",
-           "grammar": "#5f5faf", "practice": "#875faf", "tutor": "#875f00", "finish": "#5f8700", "anki": "#5f5f87"}
+           "grammar": "#5f5faf", "practice": "#875faf", "tutor": "#875f00", "help": "#005f5f", "finish": "#5f8700", "anki": "#5f5f87"}
 STYLE = Style.from_dict({
     "tabs": "bg:#303030 #a8a8a8", "tab.done": "#87d787", "tab.item": "bold #ffffff", "tab.late": "bold #ffaf5f",
     "ask": "bold #87d7ff", "busy": "#d7af5f", "note": "#ffd75f", "line": "#585858",
@@ -270,6 +272,14 @@ class TutorView(Section):
         self.thinking = False
 
 
+class HelpView(Section):
+    """Every key and how to answer. ^G, the ❔ tab or :help opens it."""
+
+    def __init__(self, keys):
+        super().__init__("help", "❔", "Help")
+        self.lines = [clean(line) for line in help_page.lines(keys, {k: (e, t) for k, e, t in SECTIONS})]
+
+
 class Body(UIControl):
     """The viewed section, wrapped and scrolled."""
 
@@ -400,6 +410,9 @@ class StudyApp:
         self.esc_pressed = float("-inf")  # when Esc was last pressed in the lesson: twice stops it
         self.tutor = tutor     # a Tutor, or None
         self.tutor_view = TutorView() if tutor else None
+        keys = [("Esc", "back to the lesson; in the lesson itself, twice stops it"), ("^C", "stop the lesson (like :q)"),
+                *APP_KEYS, *([MATERIAL_KEY] if material else []), *([TUTOR_KEY] if tutor else []), HELP_KEY]
+        self.help_view = HelpView(keys)
         self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
@@ -526,6 +539,9 @@ class StudyApp:
     # -- answering
     def _accept(self, buffer):
         text = " ".join(buffer.text.split("\n")).strip()
+        if text == ":help":
+            self.toggle_help() if self.viewed is not self.help_view else None
+            return False
         if self.tutor and (self.viewed is self.tutor_view or question(text)):
             if self.viewed is self.tutor_view and text and not question(text):
                 self.ask_tutor(text)
@@ -573,7 +589,7 @@ class StudyApp:
             self.material_view.top = 0
 
     def look(self, step):
-        if self.viewed in (self.material_view, self.tutor_view):
+        if self.viewed in (self.material_view, self.tutor_view, self.help_view):
             self.viewed = self.current
             return
         near = self.visible_sections()
@@ -622,7 +638,7 @@ class StudyApp:
     def click_key(self, key):
         """What a click on a key in the bottom bar does, or None."""
         actions = {"Enter": lambda: self.buffer.validate_and_handle(), "Esc": self.back, "Tab": self.toggle_material,
-                   "^C": self._stop, STOP_KEYS: self._stop, "^Y": self.copy, "^R": self.text_view, "^T": self.toggle_tutor,
+                   "^C": self._stop, STOP_KEYS: self._stop, "^Y": self.copy, "^R": self.text_view, "^T": self.toggle_tutor, "^G": self.toggle_help,
                    "^P": lambda: self.look(-1), "^N": lambda: self.look(1), "↑": lambda: self.scroll(-1), "↓": lambda: self.scroll(1),
                    "^B": lambda: self.scroll(-max(1, self.body.height - 2)), "^F": lambda: self.scroll(max(1, self.body.height - 2))}
         if key in actions:
@@ -632,6 +648,13 @@ class StudyApp:
         if self.prompt is not None and key not in ("Enter",):
             return lambda: self.prompt is not None and self._answer(key)  # "!", "?", "ok", "s", "r", "y"...
         return None
+
+    def toggle_help(self):
+        self.viewed = self.current if self.viewed is self.help_view else self.help_view
+        if self.viewed is self.help_view:
+            self.help_view.top = 0
+        else:
+            self.current.top = None
 
     def toggle_tutor(self):
         if self.tutor_view:
@@ -713,6 +736,8 @@ class StudyApp:
         if self.tutor_view:
             mine = self.viewed is self.tutor_view
             left.append(clicked("class:section.tutor" if mine else "class:tabs", " 🦉 Tutor " if mine else " 🦉 ", self.toggle_tutor))
+        mine = self.viewed is self.help_view
+        left.append(clicked("class:section.help" if mine else "class:tabs", " ❔ Help " if mine else " ❔ ", self.toggle_help))
         room = self._width() - fragment_list_width(left)
         time_used = ("class:tab.late" if late else "class:tabs", section)
         written = []
@@ -748,6 +773,8 @@ class StudyApp:
             text, style = self.note, "class:note"
         elif self.viewed is self.material_view:
             text, style = f"Tab or Esc returns to {self.current.title}.", "class:note"
+        elif self.viewed is self.help_view:
+            text, style = f"Esc or ^G returns to {self.current.title}.", "class:note"
         elif self.viewed is self.tutor_view:
             text, style = ("⏳ The tutor is thinking..." if self.tutor_view.thinking else
                            f"Ask the tutor. Esc returns to {self.current.title}."), "class:ask"
@@ -774,7 +801,7 @@ class StudyApp:
         if sends:  # only what applies to what was typed; the bar keeps its height
             shown = pack([("Enter", sends)] + [pair for pair in actions if pair[1] == "stop"], self._width(), click=self.click_key)
             full = shown + [[]] * (len(full) - len(shown))
-        keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material) + [TUTOR_KEY] * bool(self.tutor)
+        keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material) + [TUTOR_KEY] * bool(self.tutor) + [HELP_KEY]
         return full + pack(keys, self._width(), click=self.click_key)
 
     def enter_does(self, typed, actions):
@@ -786,6 +813,8 @@ class StudyApp:
         labels = dict(actions)
         if self.tutor and question(text):
             return "ask the tutor"
+        if text == ":help":
+            return "show help"
         if text == ":q" and any(meaning == "stop" for meaning in labels.values()):
             return "stop"
         if text in ("?", "？") and labels.get("?") in ("show pinyin", "hide pinyin"):
@@ -839,6 +868,7 @@ class StudyApp:
         bind("tab")(self.toggle_material)
         bind("c-r")(self.text_view)
         bind("c-t")(self.toggle_tutor)
+        bind("c-g")(self.toggle_help)
 
         bind("escape", eager=True)(self.back)  # at once, instead of waiting for an Alt combination
         return kb

@@ -64,6 +64,31 @@ def test_the_app_opens_the_tutor_and_shows_its_answer():
     assert "^T tutor" in keys and "^R text view" in keys
 
 
+
+def test_help_opens_with_ctrl_g_its_tab_or_colon_help_and_lists_every_key():
+    app = tui.StudyApp(input=create_pipe_input(), output=tt.Screen(120, 24), tutor=t.Tutor(lambda p: {}))
+    app.section("practice")
+    app.prompt = Prompt("Say it", "Say it", [("Enter", "skip"), STOP])
+    page = "\n".join(app.help_view.lines)
+    for key in ("^G", "^T", "^R", "^Y", "^P/^N", "Esc", "??question", "?word", ":q", "Drag over text"):
+        assert key in page, key
+    app.toggle_help()
+    assert app.viewed is app.help_view and "^G returns" in tt.text(app._ask_rows())
+    app.back()
+    assert app.viewed is app.current
+    app.buffer.text = ":help"
+    assert "Enter show help" in tt.text(app._bar_rows()[0])
+    app.buffer.validate_and_handle()
+    assert app.viewed is app.help_view and app.answers.empty()
+    tab = next(f for f in app._tabs() if len(f) == 3 and "❔" in f[1])
+    assert "Help" in tab[1]
+    assert "^G help" in tt.text(sum(app._bar_rows(), []))
+
+
+def test_plain_mode_prints_the_help():
+    feed, said = iter([":help", "A"]), []
+    assert t.with_tutor(lambda p="": next(feed), said.append, t.Tutor())("? ") == "A" and "??question" in said[0]
+
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
     for x in tests:

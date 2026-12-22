@@ -40,6 +40,7 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | `ok` | say that a sentence to correct is already right |
 | `!` | flag a bad item, which isn't counted |
 | `??question` | ask the tutor (also in plain mode) |
+| `:help` | show the help page (also in plain mode) |
 | `:q`, `Ctrl-C` or `Esc` twice | stop the lesson |
 
 *   **Word bag (🎒):** blanks and translations show the answers mixed with other words from the same text.
@@ -60,6 +61,7 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | `Ctrl-Y` | copy |
 | `Ctrl-T` | open or close the tutor |
 | `Ctrl-R` | plain text view, for selecting text |
+| `Ctrl-G` | help: every key and how to answer (also `:help`, or the ❔ tab) |
 
 **Mouse:** click a section tab to look at it, or a key in the bottom bar to use it. The wheel scrolls. Drag over text to select it; letting go copies it to your clipboard. In tmux this needs `set -g mouse on`.
 
@@ -112,6 +114,7 @@ Only `data/reference/` is in Git. To add a textbook, put its lesson file there a
 | `lesson_flow.py` | runs the sections and keeps the time |
 | `tui.py`, `prompts.py` | the full-screen app and its key bar |
 | `tutor.py` | the tutor |
+| `help.py` | the help page |
 | `generation.py` | writes the lesson in the background |
 | `lesson_text.py`, `exercises.py` | readings, questions and grading |
 | `warmup.py`, `resume.py` | missed items and unfinished lessons, both read from the study logs |
