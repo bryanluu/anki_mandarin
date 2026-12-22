@@ -209,7 +209,7 @@ def test_dragging_selects_and_letting_go_copies():
     body = app.body
     body.create_content(30, 10)
     assert len(body.shown) == 3
-    body.mouse_handler(mouse(M.MOUSE_DOWN, 3 + 2 * 2, 0))      # on 又
+    body.mouse_handler(mouse(M.MOUSE_DOWN, 5, 0))               # on 又: prompt_toolkit counts characters, not columns
     assert app.selection.start == (0, 5)
     body.mouse_handler(mouse(M.MOUSE_MOVE, 6, 2))               # into "second"
     assert "class:selected" in str(body.draw(*body.shown[1], row=1))

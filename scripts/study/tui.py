@@ -301,17 +301,13 @@ class Body(UIControl):
         return None
 
     def spot(self, y, x):
-        """(row, character) under the screen cell (y, x)."""
+        """(row, character) at row y, character x of what is drawn there. prompt_toolkit has already
+        turned the screen column into a character position, so a Chinese character counts once."""
         y = max(0, min(y, len(self.shown) - 1))
         if not self.shown:
             return (0, 0)
         line, pad, start, end = self.shown[y]
-        x -= get_cwidth(pad)
-        at = start
-        while at < end and x >= get_cwidth(line[at]):
-            x -= get_cwidth(line[at])
-            at += 1
-        return (self.first + y, at)
+        return (self.first + y, max(start, min(end, start + x - len(pad))))
 
     def draw(self, line, pad, start, end, row=None):
         if BAND.match(line):  # a section title, as a band across the screen
