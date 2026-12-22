@@ -40,7 +40,7 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | `ok` | say that a sentence to correct is already right |
 | `!` | flag a bad item, which isn't counted |
 | `??question` | ask the tutor (also in plain mode) |
-| `:q` or `Ctrl-C` | stop the lesson |
+| `:q`, `Ctrl-C` or `Esc` twice | stop the lesson |
 
 *   **Word bag (🎒):** blanks and translations show the answers mixed with other words from the same text.
 *   **Grading:** exact matches count at once. Otherwise Qwen judges the answer as correct, acceptable or wrong.
@@ -55,7 +55,7 @@ The app opens full screen. Qwen writes the lesson in the background while you st
 | `↑` / `↓` | scroll |
 | `Ctrl-B` / `Ctrl-F` (or `PgUp` / `PgDn`) | page up / down |
 | `Ctrl-P` / `Ctrl-N` | look at other sections |
-| `Esc` | back to the current section |
+| `Esc` | back to the current section (in the lesson itself, press it twice within 3 seconds to stop) |
 | `Tab` | see what Qwen is writing |
 | `Ctrl-Y` | copy |
 | `Ctrl-T` | open or close the tutor |

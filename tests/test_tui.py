@@ -248,6 +248,26 @@ def test_enter_says_it_sends_what_was_typed():
     assert "Enter continue" in text(app._bar_rows()[0])
 
 
+def test_esc_twice_in_the_lesson_stops_it_but_esc_elsewhere_goes_back():
+    now = [100.0]
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24), clock=lambda: now[0])
+    app.section("reading")
+    app.out("text")
+    app.section("practice")
+    app.prompt = Prompt("Say it", "Say it", [("Enter", "skip"), STOP])
+    app.viewed = app.sections["reading"]
+    app.back()                                   # looking back: Esc returns
+    assert app.viewed is app.current and app.answers.empty()
+    app.back()                                   # in the lesson: asks first
+    assert app.answers.empty() and "Esc again" in app.note
+    now[0] += 5
+    app.back()                                   # too late: asks again
+    assert app.answers.empty()
+    now[0] += 1
+    app.back()
+    assert app.answers.get_nowait() == ":q"
+
+
 def test_tabs_and_keys_can_be_clicked():
     from prompt_toolkit.mouse_events import MouseEventType as M
     app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
@@ -409,7 +429,7 @@ def test_colours_survive_wrapping_and_titles_fill_the_row():
 def test_stop_shows_both_keys_and_late_time_stands_out():
     app = tui.StudyApp(DummyInput(), Screen())
     app.prompt = ASK
-    assert "^C or :q stop" in text(app._bar_rows()[0])
+    assert "Esc Esc, ^C or :q stop" in text(app._bar_rows()[0])
     now = 0.0
     app.clock = lambda: now
     app.entered = now
