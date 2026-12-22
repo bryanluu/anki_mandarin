@@ -29,6 +29,7 @@ from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 import names
 from lesson_flow import PLAN
 from prompts import STOP, Prompt
+from exercises import NO_CHANGE, squash
 from tutor import question
 
 SECTIONS = [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
@@ -772,11 +773,35 @@ class StudyApp:
         else:
             actions = [("Esc", "back to the lesson")] if back else list(self.prompt.actions) if self.prompt is not None else [("^C", "stop")]
         actions = [(STOP_KEYS, "stop") if pair == STOP else pair for pair in actions]
-        if self.buffer.text.strip() and self.viewed is self.current:  # Enter sends what was typed
-            sends = "look up" if ("Enter", "continue") in actions else "answer"
-            actions = [("Enter", sends) if pair[0] == "Enter" and pair[1] in ("skip", "continue") else pair for pair in actions]
+        full = pack(actions, self._width(), click=self.click_key)
+        sends = self.enter_does(self.buffer.text, actions) if self.viewed is self.current else None
+        if sends:  # only what applies to what was typed; the bar keeps its height
+            shown = pack([("Enter", sends)] + [pair for pair in actions if pair[1] == "stop"], self._width(), click=self.click_key)
+            full = shown + [[]] * (len(full) - len(shown))
         keys = APP_KEYS + [MATERIAL_KEY] * bool(self.material) + [TUTOR_KEY] * bool(self.tutor)
-        return pack(actions, self._width(), click=self.click_key) + pack(keys, self._width(), click=self.click_key)
+        return full + pack(keys, self._width(), click=self.click_key)
+
+    def enter_does(self, typed, actions):
+        """What Enter will do with what was typed, or None when nothing is typed or this is a choice (y/N...)."""
+        text = typed.strip()
+        enter = dict(actions).get("Enter")
+        if not text or enter not in ("skip", "continue"):
+            return None
+        labels = dict(actions)
+        if self.tutor and question(text):
+            return "ask the tutor"
+        if text == ":q" and any(meaning == "stop" for meaning in labels.values()):
+            return "stop"
+        if text in ("?", "？") and labels.get("?") in ("show pinyin", "hide pinyin"):
+            return labels["?"]
+        if text == "!" and labels.get("!") == "bad item":
+            return "flag bad item"
+        if "ok" in labels and squash(text) in {squash(x) for x in NO_CHANGE}:
+            return "already correct"
+        looks = "look up" in labels.values()
+        if looks and (text[:1] in ("?", "？") or (("word" in labels or enter == "continue") and CHINESE.search(text))):
+            return "look up"
+        return "continue" if enter == "continue" else "answer"
 
     def _layout(self):
         def rows(get):
