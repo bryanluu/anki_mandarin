@@ -54,11 +54,13 @@ class Pacer:
             self.seconds[key] = self.seconds.get(key, 0) + (self.clock() - began)
             self._open = None
 
-    def wait(self, prompt="Press Enter to continue", section=None):
-        """Wait for Enter. A word typed here is looked up (with or without ?), then it waits again."""
+    def wait(self, prompt="Press Enter to continue", section=None, pinyin=None):
+        """Wait for Enter. A word typed here is looked up (with or without ?), then it waits again.
+        With `pinyin`, a bare ? calls it (it shows what was just read, with pinyin)."""
         if not self.pause:
             return
-        actions = [("Enter", "continue"), *([("?word", "look up")] if self.lookup else []), STOP]
+        actions = [("Enter", "continue"), *([("?", "show pinyin")] if pinyin else []),
+                   *([("?word", "look up")] if self.lookup else []), STOP]
         before = ""
         while True:
             try:
@@ -67,6 +69,10 @@ class Pacer:
                 raise Quit
             if answer.strip() == ":q":
                 raise Quit
+            if pinyin and answer.strip() in ("?", "？"):
+                pinyin()
+                before = "↩️ "
+                continue
             query = lookup_query(answer, {"kind": "pause"}) if self.lookup else None
             if query is None:
                 return
@@ -203,8 +209,10 @@ def word_cards(day, cards, pacer, out, place=None, look_back=False):
             place.did(f"words:{w['word']}")
 
 
-def grammar(day, pacer, out, place=None, look_back=False, notes=None):
-    """The day's grammar points. `notes` gives the English notes ({section id: note}) when called."""
+def grammar(day, pacer, out, place=None, look_back=False, notes=None, known=None):
+    """The day's grammar points. `notes` gives the English notes ({section id: note}) when called;
+    `known` is the textbook's pinyin of its words, used before the note's."""
+    known = known or {}
     place = Place("") if place is None else place
     points = [s for s in day.sections if s.grammar]
     if not points:
@@ -225,6 +233,9 @@ def grammar(day, pacer, out, place=None, look_back=False, notes=None):
         g, note = s.grammar, found.get(s.id) or {}
         pattern = g.get("pattern")
         out(f"\n📐 {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" and pattern != g.get("name") else "") + f"   ({s.id})")
+        sounds = [(w, known.get(w) or note.get("pinyin", {}).get(w)) for w in sorted(fragments(g), key=lambda w: (g.get("pattern") or g.get("name") or "").find(w))]
+        if any(p for _, p in sounds):
+            out("   🔤 " + " · ".join(f"{w} {p}" for w, p in sounds if p))
         if note:
             out(f"   💬 {note['meaning']}")
             out(f"   🧩 {note['structure']}")
@@ -235,8 +246,15 @@ def grammar(day, pacer, out, place=None, look_back=False, notes=None):
             out(f"   {n}. {e}" + (f" ({translations[n - 1]})" if n <= len(translations) else ""))
         if note.get("other_uses"):
             out(f"   🔀 {note['other_uses']}")
+    def examples_with_pinyin():
+        for s in points:
+            note = found.get(s.id) or {}
+            for n, (e, p) in enumerate(zip(s.grammar.get("examples", []), note.get("example_pinyin") or []), 1):
+                out(f"   {n}. {e}\n      {p or '(no pinyin for this one)'}")
+        if not any(any((found.get(s.id) or {}).get("example_pinyin") or []) for s in points):
+            out("   (No pinyin for these examples.)")
     if not done:
-        pacer.wait("Press Enter for practice")
+        pacer.wait("Press Enter for practice", pinyin=examples_with_pinyin)
         place.did("grammar")
 
 
@@ -346,7 +364,8 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         if tutor:
             tutor.cards = cards
         word_cards(day, cards, pacer, out, place, bool(screen))
-        grammar(day, pacer, out, place, bool(screen), lambda: fetch("grammar", grammar_notes) or {})
+        grammar(day, pacer, out, place, bool(screen), lambda: fetch("grammar", grammar_notes) or {},
+                {w: info.get("pinyin") for w, info in (lesson_words or {}).items() if info.get("pinyin")})
         if "practice" in material:  # the cloze comes with the text, the rest was written apart
             written = (fetch("practice", None) or {}).get("items", [])
             items = [i for i in items if i["kind"] == "cloze"] + [i for i in written if i["kind"] not in ("mcq", "cloze")]

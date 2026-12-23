@@ -18,7 +18,7 @@ SECTIONS = {
 ANSWERING = [
     ("Enter", "with nothing typed: skip the question, or continue at a pause"),
     ("Enter", "with text: send it; the bar says what will happen (answer, look up...)"),
-    ("?", "alone, at a blank: show or hide its pinyin"),
+    ("?", "alone, at a blank or after the grammar: show the pinyin"),
     ("?word", "look a word or sentence up, then back to the question"),
     ("word", "at a multiple-choice question or a pause, Chinese alone looks it up"),
     ("ok", "at a correction question: the sentence is already right (also 对, 没问题)"),
