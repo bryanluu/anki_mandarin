@@ -243,17 +243,13 @@ class Lookup:
             self.one_word("".join(CJK.findall(text)), section, text)
 
     def show_phrase(self, found, section, text=""):
+        """The translation and the words, then back to the question. Nothing is kept: to keep one of the
+        words (and choose at the end whether it gets a card), look it up on its own."""
         self.out(f"\n   🔎 {text}\n      {found['translation']}")
-        for n, w in enumerate(found["words"], 1):
-            self.out(f"      {n}. {w['word']}  {w['pinyin']}  {w['gloss']}")
-        try:
-            picked = self.inp(Prompt("      Look up and keep any of these? Numbers (e.g. 1 3), or Enter for none\n      ▶ ",
-                                     "Look up and keep any of these?", [("1 3", "pick by number"), ("Enter", "none")]))
-        except EOFError:
-            return
-        for n in re.findall(r"\d+", picked):
-            if 1 <= int(n) <= len(found["words"]):
-                self.one_word(found["words"][int(n) - 1]["word"], section, text)
+        for w in found["words"]:
+            self.out(f"      • {w['word']}  {w['pinyin']}  {w['gloss']}")
+        if found["words"]:
+            self.out("      💡 To keep one of these words, look it up on its own.")
 
     def record(self, word, status, pinyin, gloss, section, query):
         names.add(word, pinyin)

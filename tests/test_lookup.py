@@ -148,18 +148,14 @@ def test_todays_new_word_is_not_flagged():
     assert not look.pending() and "today's new words" in text(out) and look.run["lookups"][0]["status"] == "today"
 
 
-def test_phrase_shows_a_breakdown_and_flags_only_what_you_pick():
+def test_phrase_shows_a_breakdown_and_asks_nothing():
     phrase = {"is_word": False, "translation": "I want to be a teacher.",
               "words": [{"word": "想", "pinyin": "xiǎng", "gloss": "want"}, {"word": "当", "pinyin": "dāng", "gloss": "to be"}]}
-    pick = {"想": IDENT and dict(IDENT, word="想", pinyin="xiǎng", pos=["verb"], gloss="want",
-                                example={"zh": "我想喝水。", "en": "I want water."})}
-    look, out, calls = make(replies=[phrase, pick["想"]], inp=lambda p="": "1")
+    asked = []
+    look, out, calls = make(replies=[phrase], inp=lambda p="": asked.append(p) or "1")
     look("我想当教师。", {"kind": "mcq"})
-    assert "I want to be a teacher." in text(out) and "1. 想" in text(out) and "2. 当" in text(out)
-    assert [x["word"] for x in look.pending()] == ["想"]
-    look, out, calls = make(replies=[phrase], inp=lambda p="": "")
-    look("我想当教师。", {"kind": "mcq"})
-    assert not look.pending()
+    assert "I want to be a teacher." in text(out) and "• 想  xiǎng  want" in text(out) and "• 当" in text(out)
+    assert "look it up on its own" in text(out) and not asked and not look.pending()
 
 
 def test_a_broken_anki_does_not_end_the_lesson():
