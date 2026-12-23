@@ -369,6 +369,26 @@ def timing_table(pacer, plan, out):
         out(f"   ⏸️ Breaks (over {AWAY_AFTER // 60} min on one question) are kept in the log but not counted.")
 
 
+START_REVIEW = Prompt("\n   ⏎ Press Enter to start the review (p: pause first; a pause isn't timed) ",
+                      "Press Enter to start the review", [("Enter", "start the review"), ("p", "pause first")])
+PAUSED = Prompt("\n   ⏸️ Paused, and not timed. ⏎ Press Enter to start the review ", "Paused. Press Enter to start the review",
+                [("Enter", "start the review")])
+
+
+def pause_before_review(inp, out, clock):
+    """Ask before the Anki review starts; p pauses first. Returns the seconds paused (0 without a pause).
+    The review's clock starts after this, so the pause counts nowhere."""
+    try:
+        if inp(START_REVIEW).strip().lower() != "p":
+            return 0
+        began = clock()
+        out("\n☕ Take your time. The review starts when you're back.")
+        inp(PAUSED)
+        return clock() - began
+    except (EOFError, KeyboardInterrupt):
+        return 0
+
+
 def anki_minutes_left(pacer, session_minutes, override=None):
     if override:
         return override
@@ -534,6 +554,9 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
             out(f"   ⏲️ Set a timer for {minutes} minutes.")
             out(f"   About {info['reviews']} reviews + {n_new} new cards"
                 + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
+            paused = pause_before_review(inp, out, pacer.clock)
+            if paused:
+                run["paused_seconds"] = round(paused, 1)
             pacer.start("anki")
             try:
                 done = inp(Prompt("\n   ⏎ Press Enter when you have finished the review (b: finished after a break; its time won't count) ",

@@ -31,7 +31,7 @@ RULE = re.compile(r"^\s*[━─=\-]{6,}\s*$")
 TAGS = {"class:title": "b", "class:word": "b", "class:key": "b", "class:right": "u", "class:pinyin": "i",
         "class:blank": "code", "class:pattern": "u", "class:mark": "code"}
 TYPED = {"word", "?word"}    # keys that are typed, not pressed: no button
-ICONS = {"b": "⏸️"}          # keys whose button shows an icon instead of the key
+ICONS = {"b": "⏸️", "p": "☕"}          # keys whose button shows an icon instead of the key
 OVER = "That question is over."
 COMMANDS = [("lesson", "start or continue today's lesson"), ("stop", "stop the lesson, like :q"),
             ("ignore", "don't count a part's time (you were interrupted)"),

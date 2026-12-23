@@ -377,6 +377,8 @@ def test_after_the_sleep_timer_the_bot_says_lesson_continues():
 def test_the_break_button_has_an_icon():
     flat = [b["text"] for row in tc.buttons([("Enter", "review finished"), ("b", "finished after a break")]) for b in row]
     assert flat == ["⏎ review finished", "⏸️ finished after a break"]
+    flat = [b["text"] for row in tc.buttons([("Enter", "start the review"), ("p", "pause first")]) for b in row]
+    assert flat == ["⏎ start the review", "☕ pause first"]
 
 
 def test_ignore_during_a_lesson_and_after_it():

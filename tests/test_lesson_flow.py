@@ -246,6 +246,24 @@ def test_finished_after_a_break_leaves_the_review_out():
     assert any("finished after a break" in str(p) for p in prompts)
 
 
+def test_a_pause_before_the_review_counts_nowhere():
+    prompts = []
+
+    def inp(prompt=""):
+        prompts.append(str(prompt))
+        return "p" if "start the review (p" in str(prompt) else ""
+    with tempfile.TemporaryDirectory() as d:
+        result, out, *_ = run(d, [], inp=inp)
+    asked = [p for p in prompts if "review" in p]
+    assert "Press Enter to start the review (p" in asked[0] and "Paused" in asked[1] and "finished the review" in asked[2]
+    assert result["paused_seconds"] > 0 and "Take your time" in out and "anki" not in result["timing"]["ignored"]
+    with tempfile.TemporaryDirectory() as d:       # Enter starts the review at once, with no pause logged
+        result, out, *_ = run(d, [], inp=lambda prompt="": "")
+    assert "paused_seconds" not in result and "Take your time" not in out
+    clock = iter([0, 900])
+    assert f.pause_before_review(lambda p="": "p", [].append, lambda: next(clock)) == 900
+
+
 def test_anki_minutes_override_and_clamps():
     p = f.Pacer(clock=Clock(step=60))
     p.start("reading")
