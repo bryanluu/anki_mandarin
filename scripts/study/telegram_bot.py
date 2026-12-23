@@ -164,31 +164,26 @@ class Bot:
             else:
                 self.chat.send("Send /ignore again at the next question.")
             return
+        from resume import countable, last_run  # noqa: PLC0415
         found = last_run(self.logs)
         if not found:
             self.chat.send("There's no lesson to change yet.")
             return
         day, index, run = found
-        timing = run["timing"]
-        parts = [(k, e, t) for k, e, t in parts_of() if k in timing.get("seconds", {}) and k not in (timing.get("ignored") or [])]
+        parts = countable(run)
         if not parts:
             self.chat.send(f"Nothing left to change in the lesson of {day}.")
             return
-        keyboard = [[{"text": f"{e} {t} ({timing['seconds'][k] / 60:.0f} min)", "callback_data": f"i:{day}:{index}:{k}"}]
-                    for k, e, t in parts]
+        keyboard = [[{"text": f"{e} {t} ({minutes:.0f} min)", "callback_data": f"i:{day}:{index}:{k}"}]
+                    for k, e, t, minutes in parts]
         self.chat.send(f"🚫 Which part of the lesson of {day} shouldn't count? Its time stays in the log.",
                        {"inline_keyboard": keyboard})
 
     def ignored(self, data, message):
         """A part picked after /ignore: mark it in that day's log."""
-        from lesson_text import write_json  # noqa: PLC0415
+        from resume import mark_ignored, parts_of  # noqa: PLC0415
         day, index, key = data.split(":")
-        path = self.logs / f"{day}.json"
-        log = json.loads(path.read_text(encoding="utf-8"))
-        timing = log["runs"][int(index)].setdefault("timing", {})
-        if key not in timing.setdefault("ignored", []):
-            timing["ignored"].append(key)
-        write_json(path, log)
+        mark_ignored(self.logs, day, index, key)
         title = dict((k, t) for k, _, t in parts_of()).get(key, key)
         try:
             self.chat.telegram("editMessageReplyMarkup", chat_id=self.chat.owner, message_id=message,
@@ -206,25 +201,6 @@ class Bot:
         else:
             self.chat.stopping = True
             self.chat.send("⏹ Stopping at the next question.")
-
-
-def parts_of():
-    """(key, emoji, title) of each part of a lesson, in order."""
-    from lesson_flow import PLAN  # noqa: PLC0415
-    return [(k, e, t) for k, e, t, _ in PLAN] + [("anki", "🗂️", "Anki review")]
-
-
-def last_run(logs):
-    """(day, run index, run) of the most recent run with timing, or None."""
-    for path in sorted(Path(logs).glob("*.json"), reverse=True):
-        try:
-            runs = json.loads(path.read_text(encoding="utf-8")).get("runs", [])
-        except (OSError, ValueError):
-            continue
-        for index in range(len(runs) - 1, -1, -1):
-            if runs[index].get("timing", {}).get("seconds"):
-                return path.stem, index, runs[index]
-    return None
 
 
 def lesson_runner(argv, chat):

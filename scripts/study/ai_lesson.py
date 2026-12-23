@@ -41,7 +41,7 @@ from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
 from grammar_notes import build_grammar_notes  # noqa: E402
 import names  # noqa: E402
-from resume import Place, ask_how, find_place  # noqa: E402
+from resume import Place, ask_how, find_place, ignore_parts  # noqa: E402
 from generation import Generation  # noqa: E402
 from tutor import Tutor, with_tutor  # noqa: E402
 from warmup import build_queue, build_warmup, due_items, fresh_target, load_logs  # noqa: E402
@@ -468,7 +468,12 @@ def main(argv=None, screen=None):
     parser.add_argument("--plain", action="store_true", help="print line by line instead of the full-screen app")
     parser.add_argument("--limits-only", action="store_true",
                         help="only size and offer the deck's daily limits for the cards now in the deck, then sync")
+    parser.add_argument("--ignore", nargs="?", const="", metavar="PART",
+                        help="leave a part of the last lesson out of the timing (e.g. anki); without PART, asks which")
     args = parser.parse_args(argv)
+    if args.ignore is not None:  # only the log changes: no lesson, no Ollama, no Anki
+        ignore_parts(STUDY_LOGS_DIR, part=args.ignore or None)
+        return
     if args.limits_only:  # no lesson, no Ollama
         minutes = args.anki_minutes or logged_anki_minutes(STUDY_LOGS_DIR / f"{args.date}.json") or 30
         print(f"Using {minutes} min for Anki" + ("" if args.anki_minutes else " (from this day's lesson; --anki-minutes sets it)"))
@@ -602,6 +607,8 @@ def main(argv=None, screen=None):
     names.load(STUDY_LOGS_DIR, NAMES_FILE)
     tutor = Tutor()
     app = screen(material, tutor) if screen else full_screen(args.plain, material, tutor)
+    if app is not None and hasattr(app, "on_ignore"):  # :ignore at the app's last screen
+        app.on_ignore = lambda inp, out: ignore_parts(STUDY_LOGS_DIR, inp, out)
     try:
         app.run(lesson) if app else lesson()
     except KeyboardInterrupt:

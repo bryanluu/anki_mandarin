@@ -301,6 +301,20 @@ def test_keys_typing_and_the_mouse_count_as_being_there_and_clear_the_sleep_noti
     assert app.active_at > 0 and app.note.startswith("👋 Welcome back")
 
 
+def test_ignore_at_the_last_screen_then_enter_closes():
+    import threading
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("finish")
+    asked = []
+    app.on_ignore = lambda inp, out: asked.append(1)
+    thread = threading.Thread(target=app._ask_to_close, daemon=True)
+    thread.start()
+    app.answers.put(":ignore")
+    app.answers.put("")
+    thread.join(2)
+    assert not thread.is_alive() and asked == [1] and (":ignore", "leave a part's time out") in app.prompt.actions
+
+
 def test_tabs_and_keys_can_be_clicked():
     from prompt_toolkit.mouse_events import MouseEventType as M
     app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))

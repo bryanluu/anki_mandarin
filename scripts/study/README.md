@@ -77,7 +77,7 @@ Missed and skipped items come back in the warm-up the next day. A correct answer
 
 **Breaks.** The log keeps each section's real time, and marks breaks in it (`away_seconds`). The Anki block, the deck's limits and a later run the same day leave breaks out. The sleep timer: after 8 minutes with no key, click or message, a notice; after 10, the lesson stops and saves your place, and that wait is a break. The Anki review and yes/no questions are not timed. In plain mode, a question that takes over 10 minutes counts as a break.
 
-**Not counting a part.** If a part wasn't a fair measure (you were interrupted, or fell asleep in the Anki review), type `:ignore` at any question to leave the current part's time out (`/ignore` in Telegram, which also works after the lesson). At the end of the Anki review, **⏸️ finished after a break** (`b`) does the same for the review. The time stays in the log, under `ignored`; the time table shows it as not counted.
+**Not counting a part.** If a part wasn't a fair measure (you were interrupted, or fell asleep in the Anki review), type `:ignore` at any question to leave the current part's time out (`/ignore` in Telegram, which also works after the lesson). At the end of the Anki review, **⏸️ finished after a break** (`b`) does the same for the review. Afterwards, `:ignore` at the app's last screen, `ai_lesson.py --ignore` or `/ignore` in Telegram lists the last lesson's parts to pick from. The time stays in the log, under `ignored`; the time table shows it as not counted.
 
 ### From your phone (Telegram)
 
@@ -125,6 +125,7 @@ Its output: `journalctl --user -u anki-mandarin-bot -f`. After changing the code
 | `--no-warmup`, `--no-dialogue`, `--skip-exercises` | leave parts out |
 | `--no-limits`, `--no-sync` | leave the deck limits alone, don't sync |
 | `--limits-only` | only set the deck's daily limits, then sync |
+| `--ignore [PART]` | leave a part of the last lesson out of the timing (e.g. `anki`); without PART, asks which |
 
 `--help` lists them all.
 

@@ -200,6 +200,40 @@ def test_breaks_and_ignored_runs_do_not_use_up_the_days_time():
         assert round(place(d).minutes) == 6   # the intro is not counted either
 
 
+def test_parts_of_the_last_lesson_can_be_left_out_afterwards():
+    finished = {"timing": {"seconds": {"reading": 900, "practice": 660, "anki": 4140}}}
+    with folder() as d:
+        d = Path(d)
+        out = []
+        assert r.ignore_parts(d, lambda p="": "", out.append) == [] and "no lesson" in out[-1]
+        (d / "2026-12-22.json").write_text(json.dumps({"runs": [{"timing": {"seconds": {"intro": 60}}}]}))
+        (d / "2026-12-23.json").write_text(json.dumps({"runs": [finished, {"items": []}]}))   # the last run with timing
+        asked = []
+        assert r.ignore_parts(d, lambda p="": asked.append(p) or "3", out.append) == ["anki"]
+        assert "3. 🗂️ Anki review (69 min)" in "\n".join(out) and "Anki review on 2026-12-23 won't count" in out[-1]
+        saved = json.loads((d / "2026-12-23.json").read_text())["runs"][0]["timing"]
+        assert saved["ignored"] == ["anki"] and saved["seconds"]["anki"] == 4140             # the time is kept
+        assert r.ignore_parts(d, out=out.append, part="Reading") == ["reading"]              # by title or key
+        assert r.ignore_parts(d, out=out.append, part="anki") == [] and "No part called" in out[-1]
+        assert r.ignore_parts(d, lambda p="": "", out.append) == []                          # Enter: none
+        r.ignore_parts(d, lambda p="": "1", out.append)
+        assert r.ignore_parts(d, lambda p="": "1", out.append) == [] and "Nothing left" in out[-1]
+
+
+def test_ai_lesson_ignore_changes_only_the_log():
+    saved = a.STUDY_LOGS_DIR
+    with folder() as d:
+        Path(d, "2026-12-23.json").write_text(json.dumps({"runs": [{"timing": {"seconds": {"anki": 600}}}]}))
+        a.STUDY_LOGS_DIR = Path(d)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as printed:
+                a.main(["--ignore", "anki"])
+        finally:
+            a.STUDY_LOGS_DIR = saved
+        assert "won't count" in printed.getvalue()
+        assert json.loads(Path(d, "2026-12-23.json").read_text())["runs"][0]["timing"]["ignored"] == ["anki"]
+
+
 def test_the_app_shows_passed_sections_for_looking_back_without_asking():
     class Screen:
         stopping = False

@@ -418,6 +418,7 @@ class StudyApp:
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
         self.active_at = time.time()    # the last key, click or scroll: the lesson's sleep timer watches it
+        self.on_ignore = None           # set by ai_lesson: :ignore at the last screen
         self.buffer.on_text_changed += lambda _: self.stir()
         self.app = Application(layout=self._layout(), key_bindings=self._keys(), style=STYLE, full_screen=True,
                                mouse_support=True, input=input, output=output or create_output())
@@ -535,9 +536,15 @@ class StudyApp:
         return self.result
 
     def _ask_to_close(self):
-        self.prompt = self.last_prompt = Prompt("Press Enter to close", "All done. Press Enter to close", [("Enter", "close")])
-        self.app.invalidate()
-        self.answers.get()
+        """The last screen. :ignore here leaves a part of the lesson out of the timing (on_ignore)."""
+        actions = [("Enter", "close")] + ([(":ignore", "leave a part's time out")] if self.on_ignore else [])
+        while True:
+            self.prompt = self.last_prompt = Prompt("Press Enter to close", "All done. Press Enter to close", actions)
+            self.app.invalidate()
+            answer = self.answers.get()
+            if not (self.on_ignore and answer.strip().lower() == ":ignore"):
+                return
+            self.on_ignore(self.inp, self.out)
 
     def _exit(self):
         if self.app.is_running and not self.app.future.done():
