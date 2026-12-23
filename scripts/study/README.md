@@ -75,6 +75,35 @@ The whole lesson is also printed to the terminal when you leave.
 
 Missed and skipped items come back in the warm-up the next day. A correct answer brings the item back 3 days later, and a second one retires it.
 
+### From your phone (Telegram)
+
+The lesson also runs as a Telegram chat with your own bot (`@anki_mandarin_bot`). Each question is a message, with its keys as buttons. Lookups, `??question` and `:help` work as in the app.
+
+| Command | What it does |
+|---|---|
+| `/lesson` | start or continue today's lesson (flags after it go to `ai_lesson.py`) |
+| `/stop` | stop the lesson, like `:q` |
+| `/restart` | begin the lesson again, same material |
+| `/redo` | begin it again, everything written anew |
+| `/help` | how to answer, and the commands |
+
+The bot runs on this computer, next to Anki and Ollama, so the computer must be on. Before each lesson it checks both. If Anki is closed, the bot opens it: on the desktop when someone is logged in, otherwise with no screen (after a reboot, for example). A headless Anki can't be seen; to use Anki on the desktop again, close it with `flatpak kill net.ankiweb.Anki` and open it as usual. `/start` shows whether Anki and Ollama are up. The bot answers only its owner's chat. The token and the owner's chat id are in `~/.config/anki_mandarin/telegram.json`, which is never committed.
+
+**Setting it up (once):**
+
+1. In Telegram, message @BotFather, send `/newbot`, and keep the token it gives you.
+2. Save the token (paste it when the command waits; it is not shown):
+   ```bash
+   mkdir -p ~/.config/anki_mandarin && read -rs T && printf '{"token": "%s"}\n' "$T" > ~/.config/anki_mandarin/telegram.json && chmod 600 ~/.config/anki_mandarin/telegram.json
+   ```
+3. Run `python scripts/study/telegram_bot.py` and send the bot a message. It replies with your chat id and the command that saves it (`--owner ID`). Stop the bot (Ctrl-C) and run that command.
+4. Install it as a service, so it starts with the computer and restarts by itself:
+   ```bash
+   systemctl --user enable --now "$PWD/scripts/study/anki-mandarin-bot.service"
+   ```
+
+Its output: `journalctl --user -u anki-mandarin-bot -f`. After changing the code, restart it: `systemctl --user restart anki-mandarin-bot`. It runs the code of the branch that is checked out.
+
 ### Options
 
 | Flag | Effect |
@@ -120,6 +149,7 @@ Only `data/reference/` is in Git. To add a textbook, put its lesson file there a
 | `warmup.py`, `resume.py` | missed items and unfinished lessons, both read from the study logs |
 | `lookup.py`, `names.py` | word look-ups and grey names |
 | `anki_inject.py` | adds and checks cards, daily limits, sync |
+| `telegram_chat.py`, `telegram_bot.py` | the lesson as a Telegram chat, and the bot |
 | `check_judge.py` | tries Qwen's grading on fixed answers (needs Ollama) |
 
 The tests need neither Anki nor Ollama:

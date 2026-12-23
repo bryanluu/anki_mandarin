@@ -77,6 +77,52 @@ def test_grammar_shows_the_note_and_picks_out_the_pattern():
     f.grammar(day(), f.Pacer(inp=lambda p="": ""), lines.append)   # without notes, as before
 
 
+SOUNDS = {"pinyin": {"并": "bìng"}, "example_pinyin": ["tā kǎo shàng le dà xué bìng shēn qǐng dào le jiǎng xué jīn 。", "wǒ bìng méi yǒu dā yìng nǐ 。"]}
+
+
+def test_pinyin_is_kept_when_good_and_left_out_when_not():
+    assert g.check({**NOTE, **SOUNDS}, BING["examples"])["pinyin"] == {"并": "bìng"}
+    bad = g.check({**NOTE, "pinyin": {"并": "bing"}, "example_pinyin": ["only one"]}, BING["examples"])
+    assert bad["pinyin"] == {} and bad["example_pinyin"] == []       # the note itself is still fine
+    assert g.fits("我并没有答应你。", "wǒ bìng méi yǒu dā yìng nǐ.")
+    assert not g.fits("我并没有答应你。", "wǒ méi yǒu dā yìng nǐ.")          # 并 left out
+    assert not g.fits("她想当医生。", "tā xiǎng dāng yīshēng.")              # syllables joined
+    assert g.fits("高铁速度（sùdù, speed）真快。", "gāo tiě sù dù (sùdù, speed) zhēn kuài.")
+    left_out = g.check({**NOTE, **SOUNDS, "example_pinyin": [SOUNDS["example_pinyin"][0], "wǒ méi yǒu dā yìng nǐ 。"]}, BING["examples"])
+    assert left_out["example_pinyin"] == [SOUNDS["example_pinyin"][0], ""]   # only the bad one goes
+
+
+def test_pinyin_that_leaves_something_out_is_asked_for_again():
+    replies = iter([{**SOUNDS, "example_pinyin": [SOUNDS["example_pinyin"][0], "wǒ méi yǒu nǐ"]}, SOUNDS])
+    asked = []
+    found = g.write_pinyin(BING, lambda p: asked.append(p) or next(replies))
+    assert found["example_pinyin"] == SOUNDS["example_pinyin"] and len(asked) == 2 and "left out" in asked[1]
+
+
+def test_a_cached_note_without_pinyin_gets_it_once():
+    with tempfile.TemporaryDirectory() as d:
+        cache = Path(d) / "day.json"
+        cache.write_text(json.dumps({g.KEY: {"4A-L02-T3": {"name": "并", **NOTE}}}))
+        asked = []
+        notes, _ = g.build_grammar_notes(day(), cache, lambda p: asked.append(p) or SOUNDS, out=lambda *_: None)
+        assert notes["4A-L02-T3"]["pinyin"] == {"并": "bìng"} and len(asked) == 1 and "Words: 并" in asked[0]
+        g.build_grammar_notes(day(), cache, lambda p: asked.append(p) or SOUNDS, out=lambda *_: None)
+        assert len(asked) == 1                                         # saved: not asked again
+        assert json.loads(cache.read_text())[g.KEY]["4A-L02-T3"]["example_pinyin"] == SOUNDS["example_pinyin"]
+
+
+def test_grammar_shows_the_patterns_pinyin_and_question_mark_shows_the_examples():
+    lines, answers = [], iter(["?", ""])
+    pacer = f.Pacer(inp=lambda p="": next(answers))
+    f.grammar(day(), pacer, lines.append, notes=lambda: {"4A-L02-T3": {"name": "并", **NOTE, **SOUNDS}})
+    text = "\n".join(map(str, lines))
+    assert "🔤 并 bìng" in text and "wǒ bìng méi yǒu dā yìng nǐ" in text
+    lines.clear()
+    f.grammar(day(), f.Pacer(inp=lambda p="": ""), lines.append, notes=lambda: {"4A-L02-T3": {"name": "并", **NOTE, **SOUNDS}},
+              known={"并": "bìng (textbook)"})
+    assert "🔤 并 bìng (textbook)" in "\n".join(map(str, lines))  # the textbook's pinyin comes first
+
+
 def test_the_pattern_is_coloured_only_in_the_grammar_section():
     class App:
         emphasis = None

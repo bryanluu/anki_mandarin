@@ -443,7 +443,8 @@ def full_screen(plain=False, material=None, tutor=None):
     return StudyApp(material=material, tutor=tutor)
 
 
-def main():
+def main(argv=None, screen=None):
+    """`screen(material, tutor)` gives another screen for the lesson, such as the Telegram chat."""
     parser = argparse.ArgumentParser(description="AI-assisted daily HSK 4 lesson")
     parser.add_argument("--dry-run", action="store_true", help="print everything with answers instead of running the lesson")
     parser.add_argument("--section", help="start from this section id, e.g. 4A-L03-T2")
@@ -467,7 +468,7 @@ def main():
     parser.add_argument("--plain", action="store_true", help="print line by line instead of the full-screen app")
     parser.add_argument("--limits-only", action="store_true",
                         help="only size and offer the deck's daily limits for the cards now in the deck, then sync")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.limits_only:  # no lesson, no Ollama
         minutes = args.anki_minutes or logged_anki_minutes(STUDY_LOGS_DIR / f"{args.date}.json") or 30
         print(f"Using {minutes} min for Anki" + ("" if args.anki_minutes else " (from this day's lesson; --anki-minutes sets it)"))
@@ -600,7 +601,7 @@ def main():
                           place=place, restarted=restarted, tutor=tutor, **ui)
     names.load(STUDY_LOGS_DIR, NAMES_FILE)
     tutor = Tutor()
-    app = full_screen(args.plain, material, tutor)
+    app = screen(material, tutor) if screen else full_screen(args.plain, material, tutor)
     try:
         app.run(lesson) if app else lesson()
     except KeyboardInterrupt:
