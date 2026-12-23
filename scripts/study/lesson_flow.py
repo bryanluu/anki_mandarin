@@ -146,7 +146,7 @@ class Pacer:
         self.asleep = True
         self.out(f"\n💤 Time's up: {STOP_AFTER / 60:.0f} minutes with no answer, so the lesson stopped. Your place is saved,"
                  " and the wait isn't counted as study time." if answer == ASLEEP else
-                 "\n⏹ Stopped for now. Your place is saved, and the time on this question isn't counted as study time.")
+                 "\n⏹ Lesson stopped. Your place is saved, and the time on this question isn't counted as study time.")
         return ":q"
 
     def counted(self, key):

@@ -178,7 +178,7 @@ class Chat:
         self.commands = {}                # "/name": function(arguments), set by the bot
         self.tutor = None                 # answers ??questions
         self.choices = []                 # the last question's choices, for asking it again after a lookup
-        self.slept = False                # the sleep timer (or Stop for now) ended the lesson
+        self.slept = False                # the sleep timer (or Stop the lesson) ended the lesson
         self.active_at = time.time()      # your last message or button: the lesson's sleep timer watches it
         self.notices = []                 # sleep timer notices whose buttons are still there
         self.busy = threading.Event()     # set while the lesson works on an answer: "typing..."
@@ -206,7 +206,7 @@ class Chat:
             if answer in (ASLEEP, GONE):
                 self.slept = True
                 self.close_keyboard()
-                self.clear_notices("💤 Stopped" if answer == ASLEEP else "⏹ Stopped for now")
+                self.clear_notices("💤 Lesson stopped" if answer == ASLEEP else "⏹ Lesson stopped")
                 return answer
             self.transcript.append(prompt + answer)
             asked = question(answer)
@@ -251,8 +251,8 @@ class Chat:
             self.key = key
 
     def notice(self, text):
-        """The sleep timer's warning, with a button to keep going and one to stop for now."""
-        keyboard = [[{"text": "👋 I'm here", "callback_data": "w:here"}, {"text": "⏹ Stop for now", "callback_data": "w:gone"}]]
+        """The sleep timer's warning, with a button to keep going and one to stop the lesson."""
+        keyboard = [[{"text": "👋 I'm here", "callback_data": "w:here"}, {"text": "⏹ Stop the lesson", "callback_data": "w:gone"}]]
         self.notices.append(self.send(html.escape(text, quote=False), {"inline_keyboard": keyboard}))
 
     def clear_notices(self, chosen=None):
@@ -361,7 +361,7 @@ class Chat:
             self.telegram("answerCallbackQuery", callback_query_id=query["id"])
             if not self.notices:
                 return  # an old notice: nothing waits on it
-            self.clear_notices("⏹ Stopped for now" if gone else "👋 I'm here")
+            self.clear_notices("⏹ Lesson stopped" if gone else "👋 I'm here")
             if gone:
                 self.close_keyboard()
                 self.answers.put(GONE)

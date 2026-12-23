@@ -371,7 +371,7 @@ def test_after_the_sleep_timer_the_bot_says_lesson_continues():
     until(lambda: chat.waiting)
     chat.answers.put(tc.ASLEEP)
     until(lambda: not bot.running())
-    assert "/lesson continues from here" in fake.sent()[-1]["text"]
+    assert "Send /lesson to continue" in fake.sent()[-1]["text"]
 
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]

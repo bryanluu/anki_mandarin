@@ -208,7 +208,7 @@ def test_stop_for_now_marks_the_whole_wait_away_and_some_waits_have_no_timer():
         p, ask, lines = sleepy_pacer(screen, warn=60, stop=120)
         p.start("reading")
         screen.answers.put(f.GONE)
-        assert ask(QUESTION) == ":q" and p.asleep and "reading" in p.away and "Stopped for now" in "".join(lines)
+        assert ask(QUESTION) == ":q" and p.asleep and "reading" in p.away and "⏹ Lesson stopped" in "".join(lines)
         p, ask, _ = sleepy_pacer(Sleepy(), warn=0.05, stop=0.1)
         p.start("anki")                    # the review is not timed
         threading.Timer(0.3, lambda: p.screen.answers.put("")).start()
