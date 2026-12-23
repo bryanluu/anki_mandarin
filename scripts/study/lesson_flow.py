@@ -383,8 +383,16 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         """This section's material: the value given, or what was written in the background."""
         if key not in material:
             return value
+        running = pacer._open[0] if pacer._open else None
         pacer.stop()  # waiting is not study time
         pacer.show(show or key)
+        try:
+            return wait_for(key, value)
+        finally:
+            if running == key:  # a section that fetches its material once begun (grammar) goes on being timed
+                pacer.start(running)
+
+    def wait_for(key, value):
         while True:
             job = material.jobs[key]
             if not job.finished.is_set():

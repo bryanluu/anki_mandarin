@@ -192,6 +192,25 @@ def lesson(answers, **change):
         return tf.run(d, answers, material=gen(**makes), warmup_items=0)
 
 
+def test_the_grammar_section_is_timed_after_its_notes_arrive():
+    """The grammar section begins, then fetches its notes: its clock must go on after the wait."""
+    import dataclasses
+    setup = tf.setup
+
+    def with_grammar(tmp, **kw):
+        day, text, ex = setup(tmp, **kw)
+        point = {"name": "并", "pattern": "并 + 不/没", "examples": ["我并不知道。"]}
+        day.sections[:] = [dataclasses.replace(day.sections[0], grammar=point), *day.sections[1:]]
+        return day, text, ex
+    tf.setup = with_grammar
+    try:
+        run, *_ = lesson([""] * 60, grammar=lambda out: ({}, []))
+    finally:
+        tf.setup = setup
+    # the test clock moves a minute per reading: one before the notes are fetched, more while they are read
+    assert run["timing"]["seconds"]["grammar"] >= 120
+
+
 def test_lesson_from_background_material_is_the_same_as_before():
     with tempfile.TemporaryDirectory() as d:
         before = tf.run(d, [""] * 60)
