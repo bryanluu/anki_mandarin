@@ -220,6 +220,32 @@ def test_stop_for_now_marks_the_whole_wait_away_and_some_waits_have_no_timer():
         f.WARN_AFTER, f.STOP_AFTER = warn, stop
 
 
+def test_ignore_marks_the_current_sections_time_and_asks_again():
+    answers, lines = iter([":ignore", "B"]), []
+    p = f.Pacer(inp=lambda prompt="": next(answers), out=lines.append, clock=Clock(step=60))
+    ask = p.timed(p.inp)
+    p.start("reading")
+    assert ask(QUESTION) == "B" and p.ignored == ["reading"] and "📖" not in "".join(lines)
+    assert "Reading's time won't count" in "".join(lines)
+    p.stop()
+    assert p.counted("reading") == 0 and p.lesson_minutes() == 0 and p.seconds["reading"] > 0   # kept, not counted
+    table = []
+    f.timing_table(p, {"reading": 6}, table.append)
+    assert "   📖 Reading: " in "".join(table) and "🚫 not counted" in "".join(table) and "   Total: 0 min (plan 6)" in table
+
+
+def test_finished_after_a_break_leaves_the_review_out():
+    prompts = []
+
+    def inp(prompt=""):
+        prompts.append(prompt)
+        return "b" if "finished the review" in str(prompt) else ""
+    with tempfile.TemporaryDirectory() as d:
+        result, out, *_ = run(d, [], inp=inp)
+    assert result["timing"]["ignored"] == ["anki"] and "🗂️ Anki review" in out and "🚫 not counted" in out
+    assert any("finished after a break" in str(p) for p in prompts)
+
+
 def test_anki_minutes_override_and_clamps():
     p = f.Pacer(clock=Clock(step=60))
     p.start("reading")

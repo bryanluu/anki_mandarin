@@ -104,6 +104,7 @@ def find_place(logs_dir, sections, completed, date, saved_sections, out=print):
         if day == date:
             timing = run.get("timing", {})
             if not timing.get("ignore"):  # a run marked by hand: its times are not study time
-                away = timing.get("away_seconds") or {}
-                place.minutes += sum(max(0, v - away.get(k, 0)) for k, v in timing.get("seconds", {}).items() if k != "anki") / 60
+                away, ignored = timing.get("away_seconds") or {}, set(timing.get("ignored") or [])
+                place.minutes += sum(max(0, v - away.get(k, 0)) for k, v in timing.get("seconds", {}).items()
+                                     if k != "anki" and k not in ignored) / 60
     return place

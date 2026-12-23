@@ -244,7 +244,7 @@ def test_enter_says_it_sends_what_was_typed():
     app.buffer.text = "D"
     assert text(app._bar_rows()[0]) == "Enter answer · Esc Esc, ^C or :q stop" and len(app._bar_rows()) == rows
     fix = [("Enter", "skip"), ("?", "show pinyin"), ("ok", "already correct"), ("?word", "look up"), ("!", "bad item"), STOP]
-    for typed, does in (("?材料", "look up"), ("?", "show pinyin"), ("!", "flag bad item"), ("没问题", "already correct"), (":q", "stop"), ("我需要材料", "answer")):
+    for typed, does in ((":ignore", "don't count this part's time"), ("?材料", "look up"), ("?", "show pinyin"), ("!", "flag bad item"), ("没问题", "already correct"), (":q", "stop"), ("我需要材料", "answer")):
         assert app.enter_does(typed, fix) == does, typed
     mcq = [("Enter", "skip"), ("word", "look up"), ("!", "bad item"), STOP]
     assert app.enter_does("材料", mcq) == "look up" and app.enter_does("B", mcq) == "answer"

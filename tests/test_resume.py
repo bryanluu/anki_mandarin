@@ -194,6 +194,10 @@ def test_breaks_and_ignored_runs_do_not_use_up_the_days_time():
     with folder() as d:
         Path(d, f"{DAY}.json").write_text(json.dumps({"date": DAY, "runs": [run, ignored]}))
         assert round(place(d).minutes) == 7   # 1 + 46 - 40; the Anki review and the ignored run count nothing
+    run["timing"]["ignored"] = ["intro"]
+    with folder() as d:
+        Path(d, f"{DAY}.json").write_text(json.dumps({"date": DAY, "runs": [run]}))
+        assert round(place(d).minutes) == 6   # the intro is not counted either
 
 
 def test_the_app_shows_passed_sections_for_looking_back_without_asking():

@@ -21,7 +21,10 @@ from pathlib import Path
 
 import requests
 
-from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, help_lines, ipv4_only, load_config
+from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, TelegramError, help_lines, ipv4_only, load_config
+
+ROOT = Path(__file__).resolve().parents[2]
+LOGS = ROOT / "data" / "study_logs"
 
 DONE = "🏁 The lesson has ended. /lesson starts or continues one."
 ANKI_URL, OLLAMA_URL = "http://127.0.0.1:8765", "http://127.0.0.1:11434"
@@ -100,7 +103,10 @@ class Bot:
         self.chat, self.run_lesson, self.thread = chat, run_lesson, None
         self.check = check or (lambda: ready(chat.send))   # Ollama and Anki before a lesson
         self.state = state or status
+        self.logs = LOGS
+        chat.presses["i:"] = self.ignored
         chat.commands.update({"/start": self.start, "/lesson": self.lesson, "/stop": self.stop, "/help": self.help,
+                              "/ignore": self.ignore,
                               "/restart": lambda rest="": self.lesson(f"--restart {rest}"),
                               "/redo": lambda rest="": self.lesson(f"--regenerate {rest}")})
 
@@ -148,6 +154,49 @@ class Bot:
         except Exception:  # noqa: BLE001
             traceback.print_exc()
 
+    def ignore(self, _rest=""):
+        """During a lesson: the current section's time won't count. After one: pick a part of the last lesson."""
+        from lesson_flow import IGNORE  # noqa: PLC0415
+        if self.running():
+            if self.chat.waiting:
+                self.chat.close_keyboard()
+                self.chat.answers.put(IGNORE)
+            else:
+                self.chat.send("Send /ignore again at the next question.")
+            return
+        found = last_run(self.logs)
+        if not found:
+            self.chat.send("There's no lesson to change yet.")
+            return
+        day, index, run = found
+        timing = run["timing"]
+        parts = [(k, e, t) for k, e, t in parts_of() if k in timing.get("seconds", {}) and k not in (timing.get("ignored") or [])]
+        if not parts:
+            self.chat.send(f"Nothing left to change in the lesson of {day}.")
+            return
+        keyboard = [[{"text": f"{e} {t} ({timing['seconds'][k] / 60:.0f} min)", "callback_data": f"i:{day}:{index}:{k}"}]
+                    for k, e, t in parts]
+        self.chat.send(f"🚫 Which part of the lesson of {day} shouldn't count? Its time stays in the log.",
+                       {"inline_keyboard": keyboard})
+
+    def ignored(self, data, message):
+        """A part picked after /ignore: mark it in that day's log."""
+        from lesson_text import write_json  # noqa: PLC0415
+        day, index, key = data.split(":")
+        path = self.logs / f"{day}.json"
+        log = json.loads(path.read_text(encoding="utf-8"))
+        timing = log["runs"][int(index)].setdefault("timing", {})
+        if key not in timing.setdefault("ignored", []):
+            timing["ignored"].append(key)
+        write_json(path, log)
+        title = dict((k, t) for k, _, t in parts_of()).get(key, key)
+        try:
+            self.chat.telegram("editMessageReplyMarkup", chat_id=self.chat.owner, message_id=message,
+                               reply_markup={"inline_keyboard": [[{"text": f"🚫 {title}", "callback_data": "done"}]]})
+        except TelegramError:
+            pass
+        self.chat.send(html.escape(f"🚫 {title} on {day} won't count. /ignore again for another part.", quote=False))
+
     def stop(self, _rest=""):
         if not self.running():
             self.chat.send("No lesson is running. /lesson starts one.")
@@ -157,6 +206,25 @@ class Bot:
         else:
             self.chat.stopping = True
             self.chat.send("⏹ Stopping at the next question.")
+
+
+def parts_of():
+    """(key, emoji, title) of each part of a lesson, in order."""
+    from lesson_flow import PLAN  # noqa: PLC0415
+    return [(k, e, t) for k, e, t, _ in PLAN] + [("anki", "🗂️", "Anki review")]
+
+
+def last_run(logs):
+    """(day, run index, run) of the most recent run with timing, or None."""
+    for path in sorted(Path(logs).glob("*.json"), reverse=True):
+        try:
+            runs = json.loads(path.read_text(encoding="utf-8")).get("runs", [])
+        except (OSError, ValueError):
+            continue
+        for index in range(len(runs) - 1, -1, -1):
+            if runs[index].get("timing", {}).get("seconds"):
+                return path.stem, index, runs[index]
+    return None
 
 
 def lesson_runner(argv, chat):

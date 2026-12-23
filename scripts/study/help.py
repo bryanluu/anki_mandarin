@@ -25,6 +25,7 @@ ANSWERING = [
     ("!", "flag a bad question; it isn't counted"),
     ("??question", "ask the tutor"),
     (":help", "this page"),
+    (":ignore", "don't count this section's time (you were interrupted); it stays in the log"),
     (":q", "stop the lesson; the next run continues where you stopped"),
 ]
 

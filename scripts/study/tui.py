@@ -835,6 +835,8 @@ class StudyApp:
             return "ask the tutor"
         if text == ":help":
             return "show help"
+        if text.lower() == ":ignore" and any(meaning == "stop" for meaning in labels.values()):
+            return "don't count this part's time"
         if text == ":q" and any(meaning == "stop" for meaning in labels.values()):
             return "stop"
         if text in ("?", "？") and labels.get("?") in ("show pinyin", "hide pinyin"):

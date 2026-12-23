@@ -28,6 +28,8 @@ AWAY_AFTER = 10 * 60  # plain mode: seconds on one question; beyond this it is a
 # The sleep timer: seconds with no sign of you, then a notice, then a stop. 10 minutes covers every answer
 # logged up to December 2026 (median 1.4 min; comprehension questions, with the reading, up to 10.2).
 WARN_AFTER, STOP_AFTER = 8 * 60, 10 * 60
+IGNORE = ":ignore"  # typed at any question: don't count the current section's time
+TITLES = {**{k: t for k, _, t, _ in PLAN}, "anki": "The Anki review", "finish": "Results"}
 
 
 def sleep_notice():
@@ -51,6 +53,7 @@ class Pacer:
         self.seconds, self._open = {}, None
         self.away = {}  # breaks per section: time beyond AWAY_AFTER on one question. Kept in seconds, not counted
         self.asleep = False  # the sleep timer stopped the lesson
+        self.ignored = []    # sections whose time you said not to count (:ignore); kept in the log, not counted
         self.tick = 1.0      # how often the sleep timer looks
         self.lookup = None  # a Lookup: "?word" (or bare Chinese) at a pause looks it up
 
@@ -103,6 +106,15 @@ class Pacer:
         of you, a notice; after STOP_AFTER the lesson stops (":q") and that wait is a break. Plain mode cannot
         show a notice while it waits, so there a wait longer than AWAY_AFTER is a break, beyond AWAY_AFTER."""
         def ask(prompt=""):
+            while True:
+                answer = asked(prompt)
+                if answer.strip().lower() != IGNORE:
+                    return answer
+                key = self._open[0] if self._open else None
+                self.ignore(key)
+                self.out(f"\n   🚫 {TITLES.get(key, 'This part')}'s time won't count." if key else "\n   🚫 Nothing is being timed just now.")
+
+        def asked(prompt=""):
             key = self._open[0] if self._open else None
             timer = key not in (None, "anki") and STOP in getattr(prompt, "actions", ()) and hasattr(self.screen, "active_at")
             began = self.clock()
@@ -150,8 +162,15 @@ class Pacer:
         return ":q"
 
     def counted(self, key):
-        """Seconds of study in this section: its time without breaks."""
+        """Seconds of study in this section: its time without breaks, or none if it is not to count."""
+        if key in self.ignored:
+            return 0.0
         return max(0.0, self.seconds.get(key, 0) - self.away.get(key, 0))
+
+    def ignore(self, key):
+        """Don't count this section's time (it stays in the log)."""
+        if key and key not in self.ignored:
+            self.ignored.append(key)
 
     def lesson_minutes(self):
         return sum(self.counted(k) for k in self.seconds if k != "anki") / 60
@@ -339,6 +358,9 @@ def timing_table(pacer, plan, out):
     for key, emoji, title in rows:
         if key in pacer.seconds:
             minutes, away = pacer.seconds[key] / 60, pacer.away.get(key, 0) / 60
+            if key in pacer.ignored:
+                out(f"   {emoji} {title}: {minutes:.0f} min (🚫 not counted, plan {plan[key]})")
+                continue
             total += minutes - away
             note = f"⏸️ {away:.0f} away, " if away >= 1 else ""
             out(f"   {emoji} {title}: {minutes:.0f} min ({note}plan {plan[key]}, {minutes - away - plan[key]:+.0f})")
@@ -514,11 +536,14 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
                 + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
             pacer.start("anki")
             try:
-                inp(Prompt("\n   ⏎ Press Enter when you have finished the review ", "Press Enter when you have finished the review",
-                           [("Enter", "review finished")]))
+                done = inp(Prompt("\n   ⏎ Press Enter when you have finished the review (b: finished after a break; its time won't count) ",
+                                  "Press Enter when you have finished the review",
+                                  [("Enter", "review finished"), ("b", "finished after a break")]))
             except (EOFError, KeyboardInterrupt):
-                pass
+                done = ""
             pacer.stop()
+            if done.strip().lower() == "b":
+                pacer.ignore("anki")
             run["anki_minutes_planned"] = minutes
     pacer.show("finish")
     if not lookups_done:
@@ -526,6 +551,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     lookup.summary(out)
     timing_table(pacer, plan, out)
     run["timing"] = {"seconds": {k: round(v, 1) for k, v in pacer.seconds.items()}, "plan_minutes": plan,
-                     "session_minutes": session_minutes, "away_seconds": {k: round(v, 1) for k, v in pacer.away.items()}}
+                     "session_minutes": session_minutes, "away_seconds": {k: round(v, 1) for k, v in pacer.away.items()},
+                     "ignored": list(pacer.ignored)}
     log_run(log_path, date, run)
     return run

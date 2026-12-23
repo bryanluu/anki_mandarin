@@ -373,6 +373,44 @@ def test_after_the_sleep_timer_the_bot_says_lesson_continues():
     until(lambda: not bot.running())
     assert "Send /lesson to continue" in fake.sent()[-1]["text"]
 
+
+def test_the_break_button_has_an_icon():
+    flat = [b["text"] for row in tc.buttons([("Enter", "review finished"), ("b", "finished after a break")]) for b in row]
+    assert flat == ["⏎ review finished", "⏸️ finished after a break"]
+
+
+def test_ignore_during_a_lesson_and_after_it():
+    import json as js
+    import tempfile
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER)
+    got = []
+
+    def lesson(argv, chat):
+        chat.attach(None)
+        got.append(chat.inp(Prompt("Which?", "Which?", [("Enter", "skip"), STOP])))
+    bot = tb.Bot(chat, lesson, check=lambda: True, state=lambda: "")
+    chat.receive(text_message("/lesson"))
+    until(lambda: chat.waiting)
+    chat.receive(text_message("/ignore"))
+    until(lambda: not bot.running())
+    assert got == [":ignore"]                         # the lesson's own :ignore does the rest
+    with tempfile.TemporaryDirectory() as d:
+        bot.logs = Path(d)
+        chat.receive(text_message("/ignore"))
+        assert "no lesson" in fake.sent()[-1]["text"]
+        run = {"timing": {"seconds": {"reading": 600, "anki": 4140}, "ignored": ["reading"]}}
+        (Path(d) / "2026-12-23.json").write_text(js.dumps({"runs": [{"items": []}, run]}))
+        chat.receive(text_message("/ignore"))
+        keyboard = fake.sent()[-1]["reply_markup"]["inline_keyboard"]
+        assert [row[0]["text"] for row in keyboard] == ["🗂️ Anki review (69 min)"]   # reading is already left out
+        chat.receive(press(OWNER, fake.next_id, keyboard[0][0]["callback_data"]))
+        saved = js.loads((Path(d) / "2026-12-23.json").read_text())
+        assert saved["runs"][1]["timing"]["ignored"] == ["reading", "anki"]
+        assert "Anki review on 2026-12-23 won't count" in fake.sent()[-1]["text"]
+        chat.receive(text_message("/ignore"))
+        assert "Nothing left" in fake.sent()[-1]["text"]
+
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
     for x in tests:

@@ -31,8 +31,10 @@ RULE = re.compile(r"^\s*[━─=\-]{6,}\s*$")
 TAGS = {"class:title": "b", "class:word": "b", "class:key": "b", "class:right": "u", "class:pinyin": "i",
         "class:blank": "code", "class:pattern": "u", "class:mark": "code"}
 TYPED = {"word", "?word"}    # keys that are typed, not pressed: no button
+ICONS = {"b": "⏸️"}          # keys whose button shows an icon instead of the key
 OVER = "That question is over."
 COMMANDS = [("lesson", "start or continue today's lesson"), ("stop", "stop the lesson, like :q"),
+            ("ignore", "don't count a part's time (you were interrupted)"),
             ("restart", "start the lesson again, same material"), ("redo", "start the lesson again, all written anew"),
             ("help", "how to answer, and the commands")]
 
@@ -156,6 +158,8 @@ def buttons(actions, choices=()):
             keys.append(("⏹ stop", ":q"))
         elif first == "Enter":
             keys.append((f"⏎ {what}", ""))
+        elif first in ICONS:
+            keys.append((f"{ICONS[first]} {what}", first))
         else:
             keys.append((f"{first} · {what}", first))
     rows += [keys[i:i + 3] for i in range(0, len(keys), 3)]
@@ -176,6 +180,7 @@ class Chat:
         self.plan_minutes, self.session_minutes = {}, 0
         self.transcript = []
         self.commands = {}                # "/name": function(arguments), set by the bot
+        self.presses = {}                 # "prefix:": function(rest of the button's data, message id), set by the bot
         self.tutor = None                 # answers ??questions
         self.choices = []                 # the last question's choices, for asking it again after a lookup
         self.slept = False                # the sleep timer (or Stop the lesson) ended the lesson
@@ -355,6 +360,11 @@ class Chat:
         chat = query.get("message", {}).get("chat", {}).get("id")
         message = query.get("message", {}).get("message_id")
         data = query.get("data", "")
+        handler = next((fn for prefix, fn in self.presses.items() if data.startswith(prefix)), None)
+        if chat == self.owner and handler:
+            self.telegram("answerCallbackQuery", callback_query_id=query["id"])
+            handler(data.split(":", 1)[1], query.get("message", {}).get("message_id"))
+            return
         if chat == self.owner and data.startswith("w:"):
             self.active_at = time.time()
             gone = data == "w:gone" and self.waiting
