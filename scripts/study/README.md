@@ -87,7 +87,7 @@ The lesson also runs as a Telegram chat with your own bot (`@anki_mandarin_bot`)
 | `/redo` | begin it again, everything written anew |
 | `/help` | how to answer, and the commands |
 
-The bot runs on this computer, next to Anki and Ollama, so the computer must be on and Anki open. It answers only its owner's chat. The token and the owner's chat id are in `~/.config/anki_mandarin/telegram.json`, which is never committed.
+The bot runs on this computer, next to Anki and Ollama, so the computer must be on. Before each lesson it checks both. If Anki is closed, the bot opens it: on the desktop when someone is logged in, otherwise with no screen (after a reboot, for example). A headless Anki can't be seen; to use Anki on the desktop again, close it with `flatpak kill net.ankiweb.Anki` and open it as usual. `/start` shows whether Anki and Ollama are up. The bot answers only its owner's chat. The token and the owner's chat id are in `~/.config/anki_mandarin/telegram.json`, which is never committed.
 
 **Setting it up (once):**
 

@@ -10,22 +10,96 @@ in ~/.config/anki_mandarin/telegram.json, which is never committed. See telegram
 import argparse
 import html
 import json
+import os
 import shlex
+import subprocess
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
+
+import requests
 
 from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, help_lines, ipv4_only, load_config
 
 DONE = "🏁 That's the lesson. /lesson starts the next one."
+ANKI_URL, OLLAMA_URL = "http://127.0.0.1:8765", "http://127.0.0.1:11434"
+ANKI_APP = "net.ankiweb.Anki"  # the Flatpak
+# Without a desktop (after a reboot, before anyone logs in) Anki runs with no screen. Its web view's sandbox
+# cannot start there and crashes Anki at once, so it is turned off for that case only.
+HEADLESS = ["--env=QT_QPA_PLATFORM=offscreen", "--env=QTWEBENGINE_DISABLE_SANDBOX=1",
+            "--env=QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox --disable-gpu",
+            "--nosocket=wayland", "--nosocket=x11", "--nosocket=fallback-x11"]
+
+
+def anki_up():
+    try:
+        return requests.post(ANKI_URL, json={"action": "version", "version": 6}, timeout=3).json().get("result") is not None
+    except (requests.RequestException, ValueError):
+        return False
+
+
+def ollama_up():
+    try:
+        return requests.get(OLLAMA_URL + "/api/tags", timeout=3).ok
+    except requests.RequestException:
+        return False
+
+
+def desktop():
+    """True when a desktop session is there to show Anki on."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    wayland = os.environ.get("WAYLAND_DISPLAY")
+    return bool(wayland and Path(runtime, wayland).exists())
+
+
+def open_anki(on_desktop=None, popen=subprocess.Popen):
+    """Start Anki: on the desktop if there is one, else with no screen. Does not wait."""
+    on_desktop = desktop() if on_desktop is None else on_desktop
+    env = dict(os.environ)
+    if not on_desktop:
+        for name in ("DISPLAY", "WAYLAND_DISPLAY"):
+            env.pop(name, None)
+    command = ["flatpak", "run", *([] if on_desktop else HEADLESS), ANKI_APP]
+    popen(command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+          start_new_session=True)
+    return on_desktop
+
+
+def ready(send, anki=anki_up, ollama=ollama_up, start_anki=open_anki, wait=90, sleep=time.sleep):
+    """Check that Ollama and Anki are there before a lesson, opening Anki if it is closed. Says what is
+    wrong and returns False if the lesson cannot start."""
+    if not ollama():
+        send("⚠️ Ollama isn't running on the computer, so the lesson can't be written or checked.\n"
+             "On the computer: <code>sudo systemctl start ollama</code>")
+        return False
+    if anki():
+        return True
+    on_desktop = start_anki()
+    send("🗂️ Anki wasn't open, so I'm opening it " + ("on the desktop..." if on_desktop else "without a screen (nobody is logged in)..."))
+    for _ in range(int(wait / 2)):
+        sleep(2)
+        if anki():
+            send("✅ Anki is open.")
+            return True
+    send("⚠️ Anki didn't start. Open it on the computer, then send /lesson again.")
+    return False
+
+
+def status():
+    """One line on Anki and Ollama, for /start."""
+    mark = {True: "✅", False: "❌"}
+    return f"{mark[anki_up()]} Anki · {mark[ollama_up()]} Ollama"
 
 
 class Bot:
     """The commands. `run_lesson(argv, chat)` runs one lesson with the chat as its screen."""
 
-    def __init__(self, chat, run_lesson):
+    def __init__(self, chat, run_lesson, check=None, state=None):
         self.chat, self.run_lesson, self.thread = chat, run_lesson, None
+        self.check = check or (lambda: ready(chat.send))   # Ollama and Anki before a lesson
+        self.state = state or status
         chat.commands.update({"/start": self.start, "/lesson": self.lesson, "/stop": self.stop, "/help": self.help,
                               "/restart": lambda rest="": self.lesson(f"--restart {rest}"),
                               "/redo": lambda rest="": self.lesson(f"--regenerate {rest}")})
@@ -34,7 +108,8 @@ class Bot:
         return self.thread is not None and self.thread.is_alive()
 
     def start(self, _rest=""):
-        self.chat.send("👋 <b>Your HSK 4 lessons</b>\n/lesson starts or continues today's lesson.\n/help shows how to answer.")
+        self.chat.send("👋 <b>Your HSK 4 lessons</b>\n/lesson starts or continues today's lesson.\n/help shows how to answer.\n"
+                       + self.state())
 
     def help(self, _rest=""):
         self.chat.send_lines(help_lines())
@@ -55,6 +130,8 @@ class Bot:
     def _run(self, argv):
         end = DONE
         try:
+            if not self.check():
+                return
             self.run_lesson(argv, self.chat)
         except SystemExit as e:  # the lesson's own "can't go on" messages, such as Ollama not running
             if e.code not in (None, 0):

@@ -232,7 +232,7 @@ def test_lesson_stop_and_help_commands():
             return
         chat.out(f"You said {answer}")
     chat = tc.Chat(fake, OWNER)
-    bot = tb.Bot(chat, lesson)
+    bot = tb.Bot(chat, lesson, check=lambda: True, state=lambda: "")
     chat.receive(text_message("/stop"))
     assert "No lesson" in fake.sent()[-1]["text"]
     chat.receive(text_message("/lesson --restart"))
@@ -265,7 +265,7 @@ def test_a_lesson_that_cannot_go_on_says_why():
     def lesson(argv, chat):
         print("Checking Ollama")
         sys.exit("Ollama is not running.")
-    bot = tb.Bot(chat, lambda argv, chat: chat.run(lambda screen: lesson(argv, screen)))
+    bot = tb.Bot(chat, lambda argv, chat: chat.run(lambda screen: lesson(argv, screen)), check=lambda: True, state=lambda: "")
     chat.receive(text_message("/lesson"))
     until(lambda: not bot.running())
     texts = [m["text"] for m in fake.sent()]
@@ -280,6 +280,44 @@ def test_the_owner_is_saved_to_the_settings(tmp=Path(__file__).parent / "_telegr
         assert tc.load_config(tmp) == {"token": "T", "owner": 42} and oct(tmp.stat().st_mode)[-3:] == "600"
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def test_before_a_lesson_ollama_and_anki_are_checked_and_anki_is_opened():
+    said, opened = [], []
+    assert not tb.ready(said.append, ollama=lambda: False, anki=lambda: True)
+    assert "Ollama isn't running" in said[-1]
+    said.clear()
+    assert tb.ready(said.append, ollama=lambda: True, anki=lambda: True) and not said
+    answers = iter([False, False, True])                            # closed, still starting, open
+    assert tb.ready(said.append, ollama=lambda: True, anki=lambda: next(answers),
+                    start_anki=lambda: opened.append(1) or False, sleep=lambda s: None)
+    assert opened and "without a screen" in said[0] and said[-1] == "✅ Anki is open."
+    said.clear()
+    assert not tb.ready(said.append, ollama=lambda: True, anki=lambda: False, start_anki=lambda: True,
+                        wait=6, sleep=lambda s: None)
+    assert "on the desktop" in said[0] and "didn't start" in said[-1]
+
+
+def test_anki_opens_on_the_desktop_or_with_no_screen():
+    calls = []
+    popen = lambda command, **kw: calls.append((command, kw["env"]))  # noqa: E731
+    assert tb.open_anki(on_desktop=True, popen=popen) and calls[-1][0] == ["flatpak", "run", tb.ANKI_APP]
+    assert not tb.open_anki(on_desktop=False, popen=popen)
+    command, env = calls[-1]
+    assert "--env=QT_QPA_PLATFORM=offscreen" in command and "--env=QTWEBENGINE_DISABLE_SANDBOX=1" in command
+    assert command[-1] == tb.ANKI_APP and "WAYLAND_DISPLAY" not in env and "DISPLAY" not in env
+
+
+def test_a_lesson_does_not_start_when_the_checks_fail():
+    fake, ran = Fake(), []
+    chat = tc.Chat(fake, OWNER)
+    bot = tb.Bot(chat, lambda argv, chat: ran.append(argv), check=lambda: False, state=lambda: "✅ Anki")
+    chat.receive(text_message("/lesson"))
+    until(lambda: not bot.running())
+    assert not ran and tb.DONE not in fake.sent()[-1]["text"]
+    chat.receive(text_message("/start"))
+    assert "✅ Anki" in fake.sent()[-1]["text"]
+
 
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
