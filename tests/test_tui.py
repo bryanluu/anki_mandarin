@@ -20,7 +20,7 @@ import lesson_flow as f  # noqa: E402
 import test_lesson_flow as tf  # noqa: E402
 import test_warmup as tw  # noqa: E402
 import tui  # noqa: E402
-from prompts import STOP, Prompt  # noqa: E402
+from prompts import STOP, YES_NO, Prompt  # noqa: E402
 
 ENTER, CTRL_C, ESC, PGUP, PGDN, CTRL_P, CTRL_Y = "\r", "\x03", "\x1b", "\x1b[5~", "\x1b[6~", "\x10", "\x19"
 ASK = Prompt("   Say it (? helps)\n   ▶ ", "Say it", [("Enter", "skip"), ("!", "bad item"), STOP])
@@ -279,6 +279,18 @@ def test_esc_twice_in_the_lesson_stops_it_but_esc_elsewhere_goes_back():
     assert app.answers.get_nowait() == ":q"
 
 
+def test_yes_no_questions_show_y_and_n_and_say_what_enter_does():
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("finish")
+    app.prompt = Prompt("Add the cards? [y/N] ", "Add the cards?", YES_NO)
+    assert text(app._bar_rows()[0]) == "y yes · n/Enter no"
+    keys = {f[1]: f[2] for f in app._bar_rows()[0] if len(f) == 3}
+    assert {"y", "n", "Enter"} <= set(keys)
+    for typed, does in (("y", "yes"), ("YES", "yes"), ("n", "no"), ("no", "no"), ("maybe", "no")):
+        app.buffer.text = typed
+        assert text(app._bar_rows()[0]).startswith(f"Enter {does}"), typed
+
+
 def test_tabs_and_keys_can_be_clicked():
     from prompt_toolkit.mouse_events import MouseEventType as M
     app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
@@ -319,7 +331,7 @@ def test_ctrl_c_stops_like_q_and_takes_the_default_elsewhere():
 
     def lesson(app):
         got.append(app.inp(ASK))
-        got.append(app.inp(Prompt("Sure? [y/N] ", "Sure?", [("y", "yes"), ("Enter", "no")])))
+        got.append(app.inp(Prompt("Sure? [y/N] ", "Sure?", YES_NO)))
 
     def user(app, press, answer):
         for n in (1, 2):

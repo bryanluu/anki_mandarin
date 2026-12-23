@@ -28,7 +28,7 @@ from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 
 import names
 from lesson_flow import PLAN
-from prompts import STOP, Prompt
+from prompts import STOP, YES_NO, Prompt
 from exercises import NO_CHANGE, squash
 from tutor import question
 import help as help_page
@@ -807,6 +807,8 @@ class StudyApp:
     def enter_does(self, typed, actions):
         """What Enter will do with what was typed, or None when nothing is typed or this is a choice (y/N...)."""
         text = typed.strip()
+        if text and tuple(actions) == YES_NO:  # y or yes means yes, anything else no
+            return "yes" if text.lower() in ("y", "yes") else "no"
         enter = dict(actions).get("Enter")
         if not text or enter not in ("skip", "continue"):
             return None
