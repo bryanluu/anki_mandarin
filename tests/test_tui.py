@@ -291,6 +291,16 @@ def test_yes_no_questions_show_y_and_n_and_say_what_enter_does():
         assert text(app._bar_rows()[0]).startswith(f"Enter {does}"), typed
 
 
+def test_keys_typing_and_the_mouse_count_as_being_there_and_clear_the_sleep_notice():
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("practice")
+    app.active_at = 0
+    app.notice("⏰ Still there?")
+    assert app.note.startswith("⏰") and "Any key keeps going" in app.note
+    app.buffer.text = "B"
+    assert app.active_at > 0 and app.note == ""
+
+
 def test_tabs_and_keys_can_be_clicked():
     from prompt_toolkit.mouse_events import MouseEventType as M
     app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))

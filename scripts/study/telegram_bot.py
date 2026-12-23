@@ -23,7 +23,7 @@ import requests
 
 from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, help_lines, ipv4_only, load_config
 
-DONE = "🏁 That's the lesson. /lesson starts the next one."
+DONE = "🏁 The lesson has ended. /lesson starts or continues one."
 ANKI_URL, OLLAMA_URL = "http://127.0.0.1:8765", "http://127.0.0.1:11434"
 ANKI_APP = "net.ankiweb.Anki"  # the Flatpak
 # Without a desktop (after a reboot, before anyone logs in) Anki runs with no screen. Its web view's sandbox

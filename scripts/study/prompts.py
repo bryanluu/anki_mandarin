@@ -5,6 +5,9 @@ Plain mode prints a Prompt like any other string, hints included. The full-scree
 """
 STOP = (":q", "stop")
 YES_NO = (("y", "yes"), ("n/Enter", "no"))  # the keys of a [y/N] question: y or yes, else no
+# What a screen answers instead of you: nobody was there for STOP_AFTER (the sleep timer), or you chose
+# "Stop for now" at its notice. The lesson stops; the time since the question is a break.
+ASLEEP, GONE = "\x00asleep", "\x00gone"
 
 
 class Prompt(str):

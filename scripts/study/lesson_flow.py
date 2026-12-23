@@ -4,6 +4,7 @@ Everything is generated before this runs. Here each section is shown, you press 
 and the time each one took is recorded, so the Anki review at the end can fit the time that is left.
 """
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from exercises import ask_items, finish_run, log_run, new_run, text_items, with_
 from grammar_notes import fragments  # noqa: E402
 from lookup import Lookup, lookup_query  # noqa: E402
 from anki_inject import norm  # noqa: E402
-from prompts import STOP, YES_NO, Prompt  # noqa: E402
+from prompts import ASLEEP, GONE, STOP, YES_NO, Prompt  # noqa: E402
 from resume import Place  # noqa: E402
 
 RULE = "━" * 34
@@ -23,7 +24,9 @@ PLAN = [("intro", "🎓", "Intro", 1), ("warmup", "🔥", "Warm-up", 0), ("readi
         ("practice", "✏️", "Practice", 8)]
 SESSION_MINUTES = 55
 ANKI_MIN, ANKI_MAX = 10, 40
-AWAY_AFTER = 5 * 60  # seconds on one question; beyond this it is a break, not study time
+AWAY_AFTER = 5 * 60  # plain mode: seconds on one question; beyond this it is a break, not study time
+WARN_AFTER, STOP_AFTER = 4 * 60, 5 * 60  # the sleep timer: seconds with no sign of you, then a notice, then a stop
+SLEEP_NOTICE = "⏰ Still there? In 1 minute the lesson stops and saves your place."
 WARMUP_ITEM_MINUTES = 1
 
 
@@ -38,6 +41,8 @@ class Pacer:
         self.inp, self.out, self.clock, self.pause, self.screen = inp, out, clock, pause, screen
         self.seconds, self._open = {}, None
         self.away = {}  # breaks per section: time beyond AWAY_AFTER on one question. Kept in seconds, not counted
+        self.asleep = False  # the sleep timer stopped the lesson
+        self.tick = 1.0      # how often the sleep timer looks
         self.lookup = None  # a Lookup: "?word" (or bare Chinese) at a pause looks it up
 
     def show(self, key):
@@ -82,19 +87,57 @@ class Pacer:
             before = "↩️ "
 
     def timed(self, inp):
-        """inp, but a wait longer than AWAY_AFTER was a break: what is beyond it is marked as away in that
-        section. The section's time still has it all (for stats); planning leaves the break out.
-        Not in the Anki block, where the wait for Enter is the review itself."""
+        """inp, with breaks marked as away in the section (its time still has them all, for stats; planning
+        leaves them out). Not in the Anki block, where the wait for Enter is the review itself.
+
+        With a screen that can (the app, the Telegram chat), a sleep timer: after WARN_AFTER with no sign
+        of you, a notice; after STOP_AFTER the lesson stops (":q") and that wait is a break. Plain mode cannot
+        show a notice while it waits, so there a wait longer than AWAY_AFTER is a break, beyond AWAY_AFTER."""
         def ask(prompt=""):
+            key = self._open[0] if self._open else None
+            timer = key not in (None, "anki") and STOP in getattr(prompt, "actions", ()) and hasattr(self.screen, "active_at")
             began = self.clock()
+            if timer:
+                return self._with_timer(inp, prompt, key, began)
             try:
                 return inp(prompt)
             finally:
                 extra = self.clock() - began - AWAY_AFTER
-                if extra > 0 and self._open and self._open[0] != "anki":
-                    key = self._open[0]
+                if extra > 0 and key not in (None, "anki"):
                     self.away[key] = self.away.get(key, 0) + extra
         return ask
+
+    def _with_timer(self, inp, prompt, key, began):
+        screen, done = self.screen, threading.Event()
+        shown = time.time()
+        screen.active_at = max(getattr(screen, "active_at", 0) or 0, shown)
+        idle = {"seconds": 0.0}
+
+        def watch():
+            warned = False
+            while not done.wait(self.tick):
+                idle["seconds"] = time.time() - max(shown, screen.active_at)
+                if idle["seconds"] >= STOP_AFTER:
+                    screen.answers.put(ASLEEP)
+                    return
+                if idle["seconds"] >= WARN_AFTER and not warned:
+                    screen.notice(SLEEP_NOTICE)
+                    warned = True
+                elif idle["seconds"] < WARN_AFTER:
+                    warned = False  # you were back: the next quiet spell gets its own notice
+        threading.Thread(target=watch, daemon=True).start()
+        try:
+            answer = inp(prompt)
+        finally:
+            done.set()
+        if answer not in (ASLEEP, GONE):
+            return answer
+        away = idle["seconds"] if answer == ASLEEP else self.clock() - began
+        self.away[key] = self.away.get(key, 0) + away
+        self.asleep = True
+        self.out("\n💤 Stopped: you were away. Your place is saved; the next lesson continues from here."
+                 if answer == ASLEEP else "\n💤 Stopped for now. Your place is saved; the next lesson continues from here.")
+        return ":q"
 
     def counted(self, key):
         """Seconds of study in this section: its time without breaks."""
@@ -417,7 +460,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     add = complete or unwritten
     if add and not finished:
         try:
-            add = inp(Prompt("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ",
+            add = not pacer.asleep and inp(Prompt("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ",
                              "You stopped early. Add the cards to Anki and mark the day done anyway?",
                              YES_NO)).strip().lower() in ("y", "yes")
         except EOFError:

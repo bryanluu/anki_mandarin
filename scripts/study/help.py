@@ -49,5 +49,7 @@ def lines(keys=None, names=None):
             "   Looked-up words already in your deck are made due today. Unknown ones are listed,",
             "   and at the end you choose which get a card.",
             "   Grey words are names of people and places, not study material.",
-            "   An unfinished lesson continues where it stopped, the same day or the next."]
+            "   An unfinished lesson continues where it stopped, the same day or the next.",
+            "   Sleep timer: after 4 minutes with no key, click or message, a notice; after 5 the lesson",
+            "   stops and saves your place. That wait is logged as a break and not counted as study time."]
     return out

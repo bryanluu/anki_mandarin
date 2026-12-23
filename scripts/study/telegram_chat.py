@@ -21,7 +21,7 @@ from pathlib import Path
 
 import names
 import requests
-from prompts import STOP, Prompt
+from prompts import ASLEEP, GONE, STOP, Prompt
 from tui import CHOICE, Capture, _paint
 from tutor import question
 
@@ -178,6 +178,8 @@ class Chat:
         self.commands = {}                # "/name": function(arguments), set by the bot
         self.tutor = None                 # answers ??questions
         self.choices = []                 # the last question's choices, for asking it again after a lookup
+        self.active_at = time.time()      # your last message or button: the lesson's sleep timer watches it
+        self.notices = []                 # sleep timer notices whose buttons are still there
         self.busy = threading.Event()     # set while the lesson works on an answer: "typing..."
         self.lock = threading.Lock()
 
@@ -200,6 +202,10 @@ class Chat:
             self.waiting = True
             answer = self.answers.get()
             self.waiting = False
+            if answer in (ASLEEP, GONE):
+                self.close_keyboard()
+                self.clear_notices("💤 Stopped" if answer == ASLEEP else "⏹ Stopped for now")
+                return answer
             self.transcript.append(prompt + answer)
             asked = question(answer)
             if answer.strip() in (":help", "/help"):
@@ -240,6 +246,21 @@ class Chat:
         if key != self.key:
             self.flush()
             self.key = key
+
+    def notice(self, text):
+        """The sleep timer's warning, with a button to keep going and one to stop for now."""
+        keyboard = [[{"text": "👋 I'm here", "callback_data": "w:here"}, {"text": "⏹ Stop for now", "callback_data": "w:gone"}]]
+        self.notices.append(self.send(html.escape(text, quote=False), {"inline_keyboard": keyboard}))
+
+    def clear_notices(self, chosen=None):
+        for message in self.notices:
+            markup = {"inline_keyboard": [[{"text": chosen, "callback_data": "done"}]]} if chosen else {"inline_keyboard": []}
+            try:
+                self.telegram("editMessageReplyMarkup", chat_id=self.owner, message_id=message, reply_markup=markup)
+            except TelegramError:
+                pass
+            chosen = None
+        self.notices = []
 
     def emphasise(self, fragments):
         found = sorted(fragments, key=len, reverse=True)
@@ -310,6 +331,9 @@ class Chat:
         text = message.get("text")
         if chat is None or text is None:
             return
+        if chat == self.owner:
+            self.active_at = time.time()
+            self.clear_notices()
         if chat != self.owner:
             hint = (f"\nTo make it yours, run on the computer: python scripts/study/telegram_bot.py --owner {chat}"
                     if self.owner is None else "")
@@ -328,6 +352,17 @@ class Chat:
         chat = query.get("message", {}).get("chat", {}).get("id")
         message = query.get("message", {}).get("message_id")
         data = query.get("data", "")
+        if chat == self.owner and data.startswith("w:"):
+            self.active_at = time.time()
+            gone = data == "w:gone" and self.waiting
+            self.telegram("answerCallbackQuery", callback_query_id=query["id"], text="" if gone else "👍 Carry on")
+            self.clear_notices("⏹ Stopped for now" if gone else "👋 I'm here")
+            if gone:
+                self.close_keyboard()
+                self.answers.put(GONE)
+            return
+        if chat == self.owner:
+            self.active_at = time.time()
         if chat != self.owner or not data.startswith("k:"):
             self.telegram("answerCallbackQuery", callback_query_id=query["id"])
             return

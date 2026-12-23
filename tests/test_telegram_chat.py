@@ -329,6 +329,32 @@ def test_a_lesson_does_not_start_when_the_checks_fail():
     assert "✅ Anki" in fake.sent()[-1]["text"]
 
 
+def test_the_sleep_notice_has_buttons_to_keep_going_or_stop_for_now():
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER)
+    thread, got = ask(chat, Prompt("Which?", "Which?", [("Enter", "skip"), STOP]))
+    chat.active_at = 0
+    chat.notice("⏰ Still there?")
+    keys = [b["callback_data"] for b in fake.sent()[-1]["reply_markup"]["inline_keyboard"][0]]
+    assert keys == ["w:here", "w:gone"] and chat.notices == [102]
+    chat.receive(press(OWNER, 102, "w:here"))
+    assert chat.active_at > 0 and not chat.notices and not got and chat.waiting
+    edit = [p for m, p in fake.calls if m == "editMessageReplyMarkup"][-1]
+    assert edit["message_id"] == 102 and edit["reply_markup"]["inline_keyboard"][0][0]["text"] == "👋 I'm here"
+    chat.notice("⏰ Still there?")
+    chat.receive(press(OWNER, 103, "w:gone"))
+    thread.join(1)
+    assert got == [tc.GONE] and not chat.notices
+
+
+def test_any_message_from_you_counts_as_being_there():
+    chat = tc.Chat(Fake(), OWNER)
+    chat.active_at = 0
+    chat.receive(text_message("hello", chat=7))
+    assert chat.active_at == 0
+    chat.receive(text_message("A"))
+    assert chat.active_at > 0
+
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
     for x in tests:

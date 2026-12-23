@@ -28,7 +28,7 @@ from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 
 import names
 from lesson_flow import PLAN
-from prompts import STOP, YES_NO, Prompt
+from prompts import ASLEEP, GONE, STOP, YES_NO, Prompt
 from exercises import NO_CHANGE, squash
 from tutor import question
 import help as help_page
@@ -298,6 +298,7 @@ class Body(UIControl):
     def mouse_handler(self, event):
         """The wheel scrolls; dragging selects, and letting go copies the selection."""
         kind, app = event.event_type, self.app
+        app.stir()
         if kind in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
             app.scroll(-3 if kind == MouseEventType.SCROLL_UP else 3)
             return None
@@ -416,6 +417,8 @@ class StudyApp:
         self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
+        self.active_at = time.time()    # the last key, click or scroll: the lesson's sleep timer watches it
+        self.buffer.on_text_changed += lambda _: self.stir()
         self.app = Application(layout=self._layout(), key_bindings=self._keys(), style=STYLE, full_screen=True,
                                mouse_support=True, input=input, output=output or create_output())
         if material:
@@ -447,6 +450,9 @@ class StudyApp:
             self.prompt = self.last_prompt = prompt
             self.app.invalidate()
             answer = self.answers.get()
+        if answer in (ASLEEP, GONE):  # the sleep timer stopped the lesson: nothing was typed
+            self.note = ""
+            return answer
         self.transcript.append(prompt + answer)
         self.current.unread = len(self.current.lines)
         self.current.judging = None  # a verdict only belongs to the answer just given
@@ -472,6 +478,17 @@ class StudyApp:
                 self.viewed = new
             self.current, self.progress = new, None
             new.unread, new.top = len(new.lines), None
+        self.app.invalidate()
+
+    def stir(self):
+        """You are there: the sleep timer starts again, and its notice goes."""
+        self.active_at = time.time()
+        if self.note.startswith("⏰"):
+            self.note = ""
+
+    def notice(self, text):
+        """The sleep timer's warning, in the note line; any key keeps going."""
+        self.note = f"{text} Any key keeps going."
         self.app.invalidate()
 
     def emphasise(self, fragments):
@@ -855,6 +872,7 @@ class StudyApp:
             def wrapper(fn):
                 def run(event):
                     self.note, self.selection = "", None
+                    self.stir()
                     fn()
                 for name in names:
                     kb.add(name, **how)(run)
