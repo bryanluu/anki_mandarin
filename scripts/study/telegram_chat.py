@@ -33,6 +33,7 @@ TAGS = {"class:title": "b", "class:word": "b", "class:key": "b", "class:right": 
 TYPED = {"word", "?word"}    # keys that are typed, not pressed: no button
 OVER = "That question is over."
 COMMANDS = [("lesson", "start or continue today's lesson"), ("stop", "stop the lesson, like :q"),
+            ("restart", "start the lesson again, same material"), ("redo", "start the lesson again, all written anew"),
             ("help", "how to answer, and the commands")]
 
 

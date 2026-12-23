@@ -3,8 +3,8 @@
 Run:   python scripts/study/telegram_bot.py           (keeps running; stop with Ctrl-C)
 Owner: python scripts/study/telegram_bot.py --owner ID  (once: only this chat id is answered)
 
-In the chat: /lesson starts or continues today's lesson (flags after it go to ai_lesson.py, e.g.
-/lesson --restart), /stop stops it like :q, /help shows how to answer. Settings (bot token, owner) are
+In the chat: /lesson starts or continues today's lesson (flags after it go to ai_lesson.py), /stop stops
+it like :q, /restart and /redo begin it again (same material, or written anew), /help shows how to answer. Settings (bot token, owner) are
 in ~/.config/anki_mandarin/telegram.json, which is never committed. See telegram_chat.py.
 """
 import argparse
@@ -26,7 +26,9 @@ class Bot:
 
     def __init__(self, chat, run_lesson):
         self.chat, self.run_lesson, self.thread = chat, run_lesson, None
-        chat.commands.update({"/start": self.start, "/lesson": self.lesson, "/stop": self.stop, "/help": self.help})
+        chat.commands.update({"/start": self.start, "/lesson": self.lesson, "/stop": self.stop, "/help": self.help,
+                              "/restart": lambda rest="": self.lesson(f"--restart {rest}"),
+                              "/redo": lambda rest="": self.lesson(f"--regenerate {rest}")})
 
     def running(self):
         return self.thread is not None and self.thread.is_alive()

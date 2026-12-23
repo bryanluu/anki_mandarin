@@ -248,6 +248,12 @@ def test_lesson_stop_and_help_commands():
     chat.receive(text_message("A"))
     until(lambda: not bot.running())
     assert "You said A" in fake.sent()[-2]["text"] and tb.DONE in fake.sent()[-1]["text"]
+    for command, flag in (("/restart", "--restart"), ("/redo", "--regenerate")):
+        chat.receive(text_message(command))
+        until(lambda: chat.waiting)
+        assert ran[-1] == [flag]
+        chat.receive(text_message("/stop"))
+        until(lambda: not bot.running())
     chat.receive(text_message("/help"))
     assert "/stop" in fake.sent()[-1]["text"] and "??question" in "".join(m["text"] for m in fake.sent()[-3:])
 
