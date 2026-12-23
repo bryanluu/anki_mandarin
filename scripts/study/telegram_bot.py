@@ -21,9 +21,12 @@ from pathlib import Path
 
 import requests
 
-from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, help_lines, ipv4_only, load_config
+from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, TelegramError, help_lines, ipv4_only, load_config
 
-DONE = "🏁 That's the lesson. /lesson starts the next one."
+ROOT = Path(__file__).resolve().parents[2]
+LOGS = ROOT / "data" / "study_logs"
+
+DONE = "🏁 The lesson has ended. /lesson starts or continues one."
 ANKI_URL, OLLAMA_URL = "http://127.0.0.1:8765", "http://127.0.0.1:11434"
 ANKI_APP = "net.ankiweb.Anki"  # the Flatpak
 # Without a desktop (after a reboot, before anyone logs in) Anki runs with no screen. Its web view's sandbox
@@ -100,7 +103,10 @@ class Bot:
         self.chat, self.run_lesson, self.thread = chat, run_lesson, None
         self.check = check or (lambda: ready(chat.send))   # Ollama and Anki before a lesson
         self.state = state or status
+        self.logs = LOGS
+        chat.presses["i:"] = self.ignored
         chat.commands.update({"/start": self.start, "/lesson": self.lesson, "/stop": self.stop, "/help": self.help,
+                              "/ignore": self.ignore,
                               "/restart": lambda rest="": self.lesson(f"--restart {rest}"),
                               "/redo": lambda rest="": self.lesson(f"--regenerate {rest}")})
 
@@ -133,6 +139,8 @@ class Bot:
             if not self.check():
                 return
             self.run_lesson(argv, self.chat)
+            if self.chat.slept:
+                end = "▶️ Send /lesson to continue from here."
         except SystemExit as e:  # the lesson's own "can't go on" messages, such as Ollama not running
             if e.code not in (None, 0):
                 end = f"⚠️ The lesson stopped: {e.code}"
@@ -145,6 +153,45 @@ class Bot:
             self.chat.send(html.escape(end, quote=False))
         except Exception:  # noqa: BLE001
             traceback.print_exc()
+
+    def ignore(self, rest=""):
+        """During a lesson: the current section's time won't count. After one: pick a part of the last lesson,
+        or of the lesson of the date given (/ignore 2026-12-20)."""
+        from lesson_flow import IGNORE  # noqa: PLC0415
+        if self.running():
+            if self.chat.waiting:
+                self.chat.close_keyboard()
+                self.chat.answers.put(IGNORE)
+            else:
+                self.chat.send("Send /ignore again at the next question.")
+            return
+        from resume import DAY, ignorable  # noqa: PLC0415
+        asked = rest.strip()
+        if asked and not DAY.match(asked):
+            self.chat.send("Give a date as YYYY-MM-DD, e.g. /ignore 2026-12-20, or nothing for the last lesson.")
+            return
+        day, parts = ignorable(self.logs, asked or None)
+        if not parts:
+            self.chat.send(f"Nothing to change in the lesson of {day}." if day else "There's no lesson to change yet.")
+            return
+        several = len({i for i, *_ in parts}) > 1
+        keyboard = [[{"text": f"{e} {t} ({minutes:.0f} min)" + (f" · {started[11:16]}" if several else ""),
+                      "callback_data": f"i:{day}:{i}:{k}"}] for i, started, k, e, t, minutes in parts]
+        self.chat.send(f"🚫 Which part of the lesson of {day} shouldn't count? Its time stays in the log.",
+                       {"inline_keyboard": keyboard})
+
+    def ignored(self, data, message):
+        """A part picked after /ignore: mark it in that day's log."""
+        from resume import mark_ignored, parts_of  # noqa: PLC0415
+        day, index, key = data.split(":")
+        mark_ignored(self.logs, day, index, key)
+        title = dict((k, t) for k, _, t in parts_of()).get(key, key)
+        try:
+            self.chat.telegram("editMessageReplyMarkup", chat_id=self.chat.owner, message_id=message,
+                               reply_markup={"inline_keyboard": [[{"text": f"🚫 {title}", "callback_data": "done"}]]})
+        except TelegramError:
+            pass
+        self.chat.send(html.escape(f"🚫 {title} on {day} won't count. /ignore again for another part.", quote=False))
 
     def stop(self, _rest=""):
         if not self.running():

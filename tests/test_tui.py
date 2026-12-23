@@ -244,7 +244,7 @@ def test_enter_says_it_sends_what_was_typed():
     app.buffer.text = "D"
     assert text(app._bar_rows()[0]) == "Enter answer · Esc Esc, ^C or :q stop" and len(app._bar_rows()) == rows
     fix = [("Enter", "skip"), ("?", "show pinyin"), ("ok", "already correct"), ("?word", "look up"), ("!", "bad item"), STOP]
-    for typed, does in (("?材料", "look up"), ("?", "show pinyin"), ("!", "flag bad item"), ("没问题", "already correct"), (":q", "stop"), ("我需要材料", "answer")):
+    for typed, does in ((":ignore", "don't count this part's time"), ("?材料", "look up"), ("?", "show pinyin"), ("!", "flag bad item"), ("没问题", "already correct"), (":q", "stop"), ("我需要材料", "answer")):
         assert app.enter_does(typed, fix) == does, typed
     mcq = [("Enter", "skip"), ("word", "look up"), ("!", "bad item"), STOP]
     assert app.enter_does("材料", mcq) == "look up" and app.enter_does("B", mcq) == "answer"
@@ -289,6 +289,30 @@ def test_yes_no_questions_show_y_and_n_and_say_what_enter_does():
     for typed, does in (("y", "yes"), ("YES", "yes"), ("n", "no"), ("no", "no"), ("maybe", "no")):
         app.buffer.text = typed
         assert text(app._bar_rows()[0]).startswith(f"Enter {does}"), typed
+
+
+def test_keys_typing_and_the_mouse_count_as_being_there_and_clear_the_sleep_notice():
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("practice")
+    app.active_at = 0
+    app.notice("⏰ Still there?")
+    assert app.note.startswith("⏰") and "Any key keeps going" in app.note
+    app.buffer.text = "B"
+    assert app.active_at > 0 and app.note.startswith("👋 Welcome back")
+
+
+def test_ignore_at_the_last_screen_then_enter_closes():
+    import threading
+    app = tui.StudyApp(input=create_pipe_input(), output=Screen(120, 24))
+    app.section("finish")
+    asked = []
+    app.on_ignore = lambda inp, out: asked.append(1)
+    thread = threading.Thread(target=app._ask_to_close, daemon=True)
+    thread.start()
+    app.answers.put(":ignore")
+    app.answers.put("")
+    thread.join(2)
+    assert not thread.is_alive() and asked == [1] and (":ignore", "leave a part's time out") in app.prompt.actions
 
 
 def test_tabs_and_keys_can_be_clicked():

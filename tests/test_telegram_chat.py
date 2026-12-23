@@ -329,6 +329,100 @@ def test_a_lesson_does_not_start_when_the_checks_fail():
     assert "✅ Anki" in fake.sent()[-1]["text"]
 
 
+def test_the_sleep_notice_has_buttons_to_keep_going_or_stop_for_now():
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER)
+    thread, got = ask(chat, Prompt("Which?", "Which?", [("Enter", "skip"), STOP]))
+    chat.active_at = 0
+    chat.notice("⏰ Still there?")
+    keys = [b["callback_data"] for b in fake.sent()[-1]["reply_markup"]["inline_keyboard"][0]]
+    assert keys == ["w:here", "w:gone"] and chat.notices == [102]
+    chat.receive(press(OWNER, 102, "w:here"))
+    assert chat.active_at > 0 and not chat.notices and not got and chat.waiting
+    assert "Welcome back" in fake.sent()[-1]["text"] and "question is above" in fake.sent()[-1]["text"]
+    chat.receive(press(OWNER, 102, "w:here"))                     # an old notice: nothing more is said
+    assert "Welcome back" in fake.sent()[-1]["text"] and len(fake.sent()) == 3
+    edit = [p for m, p in fake.calls if m == "editMessageReplyMarkup"][-1]
+    assert edit["message_id"] == 102 and edit["reply_markup"]["inline_keyboard"][0][0]["text"] == "👋 I'm here"
+    chat.notice("⏰ Still there?")
+    chat.receive(press(OWNER, 103, "w:gone"))
+    thread.join(1)
+    assert got == [tc.GONE] and not chat.notices and chat.slept
+
+
+def test_any_message_from_you_counts_as_being_there():
+    chat = tc.Chat(Fake(), OWNER)
+    chat.active_at = 0
+    chat.receive(text_message("hello", chat=7))
+    assert chat.active_at == 0
+    chat.receive(text_message("A"))
+    assert chat.active_at > 0
+
+
+def test_after_the_sleep_timer_the_bot_says_lesson_continues():
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER)
+
+    def lesson(argv, chat):
+        chat.attach(None)
+        chat.inp(Prompt("Which?", "Which?", [("Enter", "skip"), STOP]))
+    bot = tb.Bot(chat, lesson, check=lambda: True, state=lambda: "")
+    chat.receive(text_message("/lesson"))
+    until(lambda: chat.waiting)
+    chat.answers.put(tc.ASLEEP)
+    until(lambda: not bot.running())
+    assert "Send /lesson to continue" in fake.sent()[-1]["text"]
+
+
+def test_the_break_button_has_an_icon():
+    flat = [b["text"] for row in tc.buttons([("Enter", "review finished"), ("b", "finished after a break")]) for b in row]
+    assert flat == ["⏎ review finished", "⏸️ finished after a break"]
+    flat = [b["text"] for row in tc.buttons([("Enter", "start the review"), ("p", "pause first")]) for b in row]
+    assert flat == ["⏎ start the review", "☕ pause first"]
+
+
+def test_ignore_during_a_lesson_and_after_it():
+    import json as js
+    import tempfile
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER)
+    got = []
+
+    def lesson(argv, chat):
+        chat.attach(None)
+        got.append(chat.inp(Prompt("Which?", "Which?", [("Enter", "skip"), STOP])))
+    bot = tb.Bot(chat, lesson, check=lambda: True, state=lambda: "")
+    chat.receive(text_message("/lesson"))
+    until(lambda: chat.waiting)
+    chat.receive(text_message("/ignore"))
+    until(lambda: not bot.running())
+    assert got == [":ignore"]                         # the lesson's own :ignore does the rest
+    with tempfile.TemporaryDirectory() as d:
+        bot.logs = Path(d)
+        chat.receive(text_message("/ignore"))
+        assert "no lesson" in fake.sent()[-1]["text"]
+        run = {"timing": {"seconds": {"reading": 600, "anki": 4140}, "ignored": ["reading"]}}
+        (Path(d) / "2026-12-23.json").write_text(js.dumps({"runs": [{"items": []}, run]}))
+        chat.receive(text_message("/ignore"))
+        keyboard = fake.sent()[-1]["reply_markup"]["inline_keyboard"]
+        assert [row[0]["text"] for row in keyboard] == ["🗂️ Anki review (69 min)"]   # reading is already left out
+        chat.receive(press(OWNER, fake.next_id, keyboard[0][0]["callback_data"]))
+        saved = js.loads((Path(d) / "2026-12-23.json").read_text())
+        assert saved["runs"][1]["timing"]["ignored"] == ["reading", "anki"]
+        assert "Anki review on 2026-12-23 won't count" in fake.sent()[-1]["text"]
+        chat.receive(text_message("/ignore"))
+        assert "no lesson to change" in fake.sent()[-1]["text"]
+        chat.receive(text_message("/ignore 2026-12-23"))
+        assert "Nothing to change in the lesson of 2026-12-23" in fake.sent()[-1]["text"]
+        chat.receive(text_message("/ignore yesterday"))
+        assert "YYYY-MM-DD" in fake.sent()[-1]["text"]
+        older = [{"started": "2026-12-20T10:26:44", "timing": {"seconds": {"warmup": 600}}},
+                 {"started": "2026-12-20T14:17:40", "timing": {"seconds": {"anki": 4140}}}]
+        (Path(d) / "2026-12-20.json").write_text(js.dumps({"runs": older}))
+        chat.receive(text_message("/ignore 2026-12-20"))
+        labels = [row[0]["text"] for row in fake.sent()[-1]["reply_markup"]["inline_keyboard"]]
+        assert labels == ["🔥 Warm-up (10 min) · 10:26", "🗂️ Anki review (69 min) · 14:17"]
+
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
     for x in tests:

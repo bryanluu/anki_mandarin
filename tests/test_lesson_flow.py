@@ -2,6 +2,8 @@
 import json
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "study"))
@@ -104,6 +106,162 @@ def test_timing_is_recorded_and_anki_minutes_follow_the_lesson():
     lesson_min = sum(v for k, v in secs.items() if k != "anki") / 60
     assert f"so today's Anki review gets {max(10, min(40, round(55 - lesson_min)))} min" in out
     assert "⏱️ Time" in out and "(plan " in out
+
+
+def test_a_long_wait_on_one_question_is_a_break_not_study_time():
+    now = [0.0]
+    waits = iter([60, 45 * 60, 30 * 60])  # an answer, a dog walk, then the Anki review itself
+
+    def inp(prompt=""):
+        now[0] += next(waits)
+        return ""
+    p = f.Pacer(inp=inp, clock=lambda: now[0])
+    ask = p.timed(inp)
+    p.start("practice")
+    ask("Which?")
+    ask("Which?")
+    p.start("anki")
+    ask("Press Enter when you have finished the review")
+    p.stop()
+    assert p.seconds["practice"] == 46 * 60 and p.away == {"practice": 35 * 60}   # the real time is kept
+    assert p.counted("practice") == 11 * 60 and p.lesson_minutes() == 11           # planning leaves the break out
+    assert p.seconds["anki"] == 30 * 60 and "anki" not in p.away                  # the review keeps its time
+    lines = []
+    f.timing_table(p, {k: 5 for k in ("intro", "warmup", "reading", "words", "grammar", "practice", "anki")}, lines.append)
+    assert "   ✏️ Practice: 46 min (⏸️ 35 away, plan 5, +6)" in lines and "   Total: 41 min (plan 10)" in lines
+    p.seconds, p.away, lines = {"practice": 120}, {"practice": 30}, []
+    f.timing_table(p, {"practice": 5}, lines.append)
+    assert not any("away" in line.lower() or "Breaks" in line for line in lines)   # under a minute: no note
+
+
+def test_breaks_are_logged_and_shown():
+    with tempfile.TemporaryDirectory() as d:
+        clock = Clock(step=20 * 60)                     # every step looks like a 20-minute break
+        result, out, *_ = run(d, [""] * 60, clock=clock, session_minutes=55)
+        away = result["timing"]["away_seconds"]
+        assert away and all(v > 0 for v in away.values())
+        saved = json.loads((Path(d) / "log.json").read_text(encoding="utf-8"))
+        assert saved["runs"][0]["timing"]["away_seconds"] == away
+        assert "⏸️ Breaks" in out
+
+
+class Sleepy:
+    """A screen for the sleep timer: answers come from a queue, as in the app and the chat."""
+
+    def __init__(self):
+        import queue
+        self.answers, self.notices, self.active_at = queue.Queue(), [], 0.0
+
+    def notice(self, text):
+        self.notices.append(text)
+
+    def section(self, key):
+        pass
+
+
+def sleepy_pacer(screen, warn=0.15, stop=0.3):
+    f.WARN_AFTER, f.STOP_AFTER = warn, stop
+    lines = []
+    p = f.Pacer(inp=lambda prompt="": screen.answers.get(), out=lines.append, screen=screen)
+    p.tick = 0.02
+    return p, p.timed(p.inp), lines
+
+
+QUESTION = f.Prompt("Which?", "Which?", [("Enter", "skip"), f.STOP])
+
+
+def test_the_sleep_timer_warns_then_stops_the_lesson_and_marks_the_wait_away():
+    warn, stop = f.WARN_AFTER, f.STOP_AFTER
+    try:
+        screen = Sleepy()
+        p, ask, lines = sleepy_pacer(screen)
+        p.start("practice")
+        assert ask(QUESTION) == ":q" and p.asleep
+        assert screen.notices == [f.sleep_notice()] and "💤 Time's up" in "".join(lines)
+        assert 0.25 < p.away["practice"] < 1
+    finally:
+        f.WARN_AFTER, f.STOP_AFTER = warn, stop
+
+
+def test_activity_keeps_the_lesson_going_and_an_answer_is_returned():
+    warn, stop = f.WARN_AFTER, f.STOP_AFTER
+    try:
+        screen = Sleepy()
+        p, ask, _ = sleepy_pacer(screen)
+        p.start("practice")
+
+        def busy():
+            for _ in range(25):            # half a second of typing and scrolling: longer than the stop
+                screen.active_at = time.time()
+                time.sleep(0.02)
+            screen.answers.put("B")
+        threading.Thread(target=busy, daemon=True).start()
+        assert ask(QUESTION) == "B" and not p.asleep and "practice" not in p.away and not screen.notices
+    finally:
+        f.WARN_AFTER, f.STOP_AFTER = warn, stop
+
+
+def test_stop_for_now_marks_the_whole_wait_away_and_some_waits_have_no_timer():
+    warn, stop = f.WARN_AFTER, f.STOP_AFTER
+    try:
+        screen = Sleepy()
+        p, ask, lines = sleepy_pacer(screen, warn=60, stop=120)
+        p.start("reading")
+        screen.answers.put(f.GONE)
+        assert ask(QUESTION) == ":q" and p.asleep and "reading" in p.away and "⏹ Lesson stopped" in "".join(lines)
+        p, ask, _ = sleepy_pacer(Sleepy(), warn=0.05, stop=0.1)
+        p.start("anki")                    # the review is not timed
+        threading.Timer(0.3, lambda: p.screen.answers.put("")).start()
+        assert ask(f.Prompt("Press Enter when done", "Done?", [("Enter", "review finished")])) == "" and not p.asleep
+        p.start("finish")                  # nor is a question without :q, such as y/N
+        threading.Timer(0.3, lambda: p.screen.answers.put("n")).start()
+        assert ask(f.Prompt("Add? [y/N]", "Add?", list(f.YES_NO))) == "n" and not p.asleep
+    finally:
+        f.WARN_AFTER, f.STOP_AFTER = warn, stop
+
+
+def test_ignore_marks_the_current_sections_time_and_asks_again():
+    answers, lines = iter([":ignore", "B"]), []
+    p = f.Pacer(inp=lambda prompt="": next(answers), out=lines.append, clock=Clock(step=60))
+    ask = p.timed(p.inp)
+    p.start("reading")
+    assert ask(QUESTION) == "B" and p.ignored == ["reading"] and "📖" not in "".join(lines)
+    assert "Reading's time won't count" in "".join(lines)
+    p.stop()
+    assert p.counted("reading") == 0 and p.lesson_minutes() == 0 and p.seconds["reading"] > 0   # kept, not counted
+    table = []
+    f.timing_table(p, {"reading": 6}, table.append)
+    assert "   📖 Reading: " in "".join(table) and "🚫 not counted" in "".join(table) and "   Total: 0 min (plan 6)" in table
+
+
+def test_finished_after_a_break_leaves_the_review_out():
+    prompts = []
+
+    def inp(prompt=""):
+        prompts.append(prompt)
+        return "b" if "finished the review" in str(prompt) else ""
+    with tempfile.TemporaryDirectory() as d:
+        result, out, *_ = run(d, [], inp=inp)
+    assert result["timing"]["ignored"] == ["anki"] and "🗂️ Anki review" in out and "🚫 not counted" in out
+    assert any("finished after a break" in str(p) for p in prompts)
+
+
+def test_a_pause_before_the_review_counts_nowhere():
+    prompts = []
+
+    def inp(prompt=""):
+        prompts.append(str(prompt))
+        return "p" if "start the review (p" in str(prompt) else ""
+    with tempfile.TemporaryDirectory() as d:
+        result, out, *_ = run(d, [], inp=inp)
+    asked = [p for p in prompts if "review" in p]
+    assert "Press Enter to start the review (p" in asked[0] and "Paused" in asked[1] and "finished the review" in asked[2]
+    assert result["paused_seconds"] > 0 and "Take your time" in out and "anki" not in result["timing"]["ignored"]
+    with tempfile.TemporaryDirectory() as d:       # Enter starts the review at once, with no pause logged
+        result, out, *_ = run(d, [], inp=lambda prompt="": "")
+    assert "paused_seconds" not in result and "Take your time" not in out
+    clock = iter([0, 900])
+    assert f.pause_before_review(lambda p="": "p", [].append, lambda: next(clock)) == 900
 
 
 def test_anki_minutes_override_and_clamps():

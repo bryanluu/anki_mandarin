@@ -75,6 +75,10 @@ The whole lesson is also printed to the terminal when you leave.
 
 Missed and skipped items come back in the warm-up the next day. A correct answer brings the item back 3 days later, and a second one retires it.
 
+**Breaks.** The log keeps each section's real time, and marks breaks in it (`away_seconds`). The Anki block, the deck's limits and a later run the same day leave breaks out. The sleep timer: after 8 minutes with no key, click or message, a notice; after 10, the lesson stops and saves your place, and that wait is a break. The Anki review and yes/no questions are not timed. In plain mode, a question that takes over 10 minutes counts as a break.
+
+**Not counting a part.** If a part wasn't a fair measure (you were interrupted, or fell asleep in the Anki review), type `:ignore` at any question to leave the current part's time out (`/ignore` in Telegram, which also works after the lesson). Before the Anki review, **☕ pause first** (`p`) stops the clock until you start the review. At the end of the Anki review, **⏸️ finished after a break** (`b`) does the same for the review. Afterwards, `:ignore` at the app's last screen, `ai_lesson.py --ignore` or `/ignore` in Telegram lists the last lesson's parts to pick from. The time stays in the log, under `ignored`; the time table shows it as not counted.
+
 ### From your phone (Telegram)
 
 The lesson also runs as a Telegram chat with your own bot (`@anki_mandarin_bot`). Each question is a message, with its keys as buttons. Lookups, `??question` and `:help` work as in the app.
@@ -83,6 +87,7 @@ The lesson also runs as a Telegram chat with your own bot (`@anki_mandarin_bot`)
 |---|---|
 | `/lesson` | start or continue today's lesson (flags after it go to `ai_lesson.py`) |
 | `/stop` | stop the lesson, like `:q` |
+| `/ignore [DATE]` | during a lesson: don't count this part's time; after one: pick a part of the last lesson, or of that date's |
 | `/restart` | begin the lesson again, same material |
 | `/redo` | begin it again, everything written anew |
 | `/help` | how to answer, and the commands |
@@ -120,6 +125,7 @@ Its output: `journalctl --user -u anki-mandarin-bot -f`. After changing the code
 | `--no-warmup`, `--no-dialogue`, `--skip-exercises` | leave parts out |
 | `--no-limits`, `--no-sync` | leave the deck limits alone, don't sync |
 | `--limits-only` | only set the deck's daily limits, then sync |
+| `--ignore [DATE] [PART]` | leave a part of a lesson out of the timing, e.g. `--ignore 2026-12-20 anki`; without DATE the most recent lesson, without PART it asks which |
 
 `--help` lists them all.
 

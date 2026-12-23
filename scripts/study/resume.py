@@ -4,7 +4,10 @@ There is no separate file for this: every run logs its texts, the day whose save
 (`lesson_date`), the steps that were passed (`passed`) and each answer. Looking through the logs of
 the same lesson gives the place to go on from.
 """
+import json
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from exercises import expected_text
 from prompts import STOP, Prompt
@@ -102,6 +105,87 @@ def find_place(logs_dir, sections, completed, date, saved_sections, out=print):
         place.passed |= passed_steps(run)
         place.records += [r for r in run.get("items", []) if r.get("item") and not r.get("warmup")]
         if day == date:
-            seconds = run.get("timing", {}).get("seconds", {})
-            place.minutes += sum(v for k, v in seconds.items() if k != "anki") / 60
+            timing = run.get("timing", {})
+            if not timing.get("ignore"):  # a run marked by hand: its times are not study time
+                away, ignored = timing.get("away_seconds") or {}, set(timing.get("ignored") or [])
+                place.minutes += sum(max(0, v - away.get(k, 0)) for k, v in timing.get("seconds", {}).items()
+                                     if k != "anki" and k not in ignored) / 60
     return place
+
+
+# -- leaving a part of a finished lesson out of the timing (ai_lesson.py --ignore, the app's last screen, /ignore)
+def parts_of():
+    """(key, emoji, title) of each part of a lesson, in order."""
+    from lesson_flow import PLAN  # noqa: PLC0415 (lesson_flow imports this module)
+    return [(k, e, t) for k, e, t, _ in PLAN] + [("anki", "🗂️", "Anki review")]
+
+
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def runs_with_time(path):
+    """[(run index, run)] of a day's log that have timing and are not left out as a whole."""
+    try:
+        runs = json.loads(Path(path).read_text(encoding="utf-8")).get("runs", [])
+    except (OSError, ValueError):
+        return []
+    return [(i, run) for i, run in enumerate(runs)
+            if run.get("timing", {}).get("seconds") and not run["timing"].get("ignore")]
+
+
+def ignorable(logs, day=None):
+    """(day, [(run index, started, key, emoji, title, minutes)]): the parts still counted in that day's
+    runs, or in the most recent day that has any. (None, []) if there is none."""
+    paths = [Path(logs) / f"{day}.json"] if day else sorted(Path(logs).glob("*.json"), reverse=True)
+    for path in paths:
+        parts = [(i, run.get("started", ""), *part) for i, run in runs_with_time(path) for part in countable(run)]
+        if parts or day:
+            return path.stem, parts
+    return None, []
+
+
+def countable(run):
+    """The parts of a run that have time and are still counted: [(key, emoji, title, minutes)]."""
+    timing = run.get("timing", {})
+    seconds, ignored = timing.get("seconds", {}), set(timing.get("ignored") or [])
+    return [(k, e, t, seconds[k] / 60) for k, e, t in parts_of() if k in seconds and k not in ignored]
+
+
+def mark_ignored(logs, day, index, key):
+    """Leave this part of that run out of the timing. Its time stays in the log."""
+    from lesson_text import write_json  # noqa: PLC0415
+    path = Path(logs) / f"{day}.json"
+    log = json.loads(path.read_text(encoding="utf-8"))
+    ignored = log["runs"][int(index)].setdefault("timing", {}).setdefault("ignored", [])
+    if key not in ignored:
+        ignored.append(key)
+    write_json(path, log)
+
+
+def ignore_parts(logs, inp=input, out=print, part=None, day=None):
+    """Ask which parts of a lesson shouldn't count (or take `part`, a key or title), and mark them.
+    `day` is the lesson's date (YYYY-MM-DD); without it, the most recent one."""
+    day, parts = ignorable(logs, day)
+    if not parts:
+        out(f"Nothing to change in the lesson of {day}." if day else "There's no lesson to change yet.")
+        return []
+    several = len({i for i, *_ in parts}) > 1
+
+    def when(started):
+        return f" (run at {started[11:16]})" if several and len(started) >= 16 else ""
+    if part:
+        chosen = [p for p in parts if part.lower() in (p[2], p[4].lower())]
+        if not chosen:
+            out(f"No part called {part!r} is counted in the lesson of {day}: " + ", ".join(dict.fromkeys(p[2] for p in parts)))
+            return []
+    else:
+        out(f"\n🚫 The lesson of {day}: which parts shouldn't count? Their time stays in the log.")
+        for n, (i, started, k, e, t, minutes) in enumerate(parts, 1):
+            out(f"   {n}. {e} {t} ({minutes:.0f} min){when(started)}")
+        answer = inp(Prompt("   Numbers (e.g. 1 3), or Enter for none\n   ▶ ", "Which parts shouldn't count?",
+                            [("1 3", "pick by number"), ("Enter", "none")]))
+        chosen = [parts[int(n) - 1] for n in re.findall(r"\d+", answer) if 1 <= int(n) <= len(parts)]
+    for i, started, k, e, t, _ in chosen:
+        mark_ignored(logs, day, i, k)
+        out(f"   🚫 {t} on {day}{when(started)} won't count.")
+    return [k for _, _, k, *_ in chosen]

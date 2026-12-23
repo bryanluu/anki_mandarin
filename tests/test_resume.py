@@ -187,6 +187,72 @@ def test_runs_from_before_steps_were_logged():
         assert not place(d, saved=None) and not place(d, saved=["other"])
 
 
+def test_breaks_and_ignored_runs_do_not_use_up_the_days_time():
+    run = {"started": "x", "finished": False, "sections": TEXTS, "lesson_date": DAY, "passed": [],
+           "timing": {"seconds": {"intro": 60, "practice": 46 * 60, "anki": 600}, "away_seconds": {"practice": 40 * 60}}}
+    ignored = {**run, "timing": {"seconds": {"warmup": 600}, "ignore": True}}
+    with folder() as d:
+        Path(d, f"{DAY}.json").write_text(json.dumps({"date": DAY, "runs": [run, ignored]}))
+        assert round(place(d).minutes) == 7   # 1 + 46 - 40; the Anki review and the ignored run count nothing
+    run["timing"]["ignored"] = ["intro"]
+    with folder() as d:
+        Path(d, f"{DAY}.json").write_text(json.dumps({"date": DAY, "runs": [run]}))
+        assert round(place(d).minutes) == 6   # the intro is not counted either
+
+
+def test_parts_of_the_last_lesson_can_be_left_out_afterwards():
+    finished = {"timing": {"seconds": {"reading": 900, "practice": 660, "anki": 4140}}}
+    with folder() as d:
+        d = Path(d)
+        out = []
+        assert r.ignore_parts(d, lambda p="": "", out.append) == [] and "no lesson" in out[-1]
+        (d / "2026-12-22.json").write_text(json.dumps({"runs": [{"timing": {"seconds": {"intro": 60}}}]}))
+        (d / "2026-12-23.json").write_text(json.dumps({"runs": [finished, {"items": []}]}))   # the last run with timing
+        asked = []
+        assert r.ignore_parts(d, lambda p="": asked.append(p) or "3", out.append) == ["anki"]
+        assert "3. 🗂️ Anki review (69 min)" in "\n".join(out) and "Anki review on 2026-12-23 won't count" in out[-1]
+        saved = json.loads((d / "2026-12-23.json").read_text())["runs"][0]["timing"]
+        assert saved["ignored"] == ["anki"] and saved["seconds"]["anki"] == 4140             # the time is kept
+        assert r.ignore_parts(d, out=out.append, part="Reading") == ["reading"]              # by title or key
+        assert r.ignore_parts(d, out=out.append, part="anki") == [] and "No part called" in out[-1]
+        assert r.ignore_parts(d, lambda p="": "", out.append) == []                          # Enter: none
+        r.ignore_parts(d, lambda p="": "1", out.append)
+        assert r.ignore_parts(d, lambda p="": "1", out.append) == ["intro"]   # the day before: the most recent with time
+        assert r.ignore_parts(d, lambda p="": "1", out.append) == [] and "no lesson" in out[-1]
+
+
+def test_an_older_lesson_and_its_runs_can_be_picked_by_date():
+    runs = [{"started": "2026-12-20T10:26:44", "timing": {"seconds": {"warmup": 600}}},
+            {"started": "2026-12-20T11:00:00", "timing": {"seconds": {"reading": 6720}, "ignore": True}},   # left out whole
+            {"started": "2026-12-20T14:17:40", "timing": {"seconds": {"reading": 900, "anki": 4140}}}]
+    with folder() as d:
+        d = Path(d)
+        (d / "2026-12-20.json").write_text(json.dumps({"runs": runs}))
+        (d / "2026-12-23.json").write_text(json.dumps({"runs": [{"timing": {"seconds": {"anki": 600}}}]}))
+        out = []
+        assert r.ignore_parts(d, lambda p="": "3", out.append, day="2026-12-20") == ["anki"]
+        listed = "\n".join(out)
+        assert "1. 🔥 Warm-up (10 min) (run at 10:26)" in listed and "3. 🗂️ Anki review (69 min) (run at 14:17)" in listed
+        assert "112 min" not in listed                                     # the run left out whole is not offered
+        assert json.loads((d / "2026-12-20.json").read_text())["runs"][2]["timing"]["ignored"] == ["anki"]
+        assert r.ignore_parts(d, out=out.append, part="reading", day="2026-12-20") == ["reading"]
+        assert r.ignore_parts(d, out=out.append, day="2026-12-01") == [] and "Nothing to change in the lesson of 2026-12-01" in out[-1]
+
+
+def test_ai_lesson_ignore_changes_only_the_log():
+    saved = a.STUDY_LOGS_DIR
+    with folder() as d:
+        Path(d, "2026-12-23.json").write_text(json.dumps({"runs": [{"timing": {"seconds": {"anki": 600}}}]}))
+        a.STUDY_LOGS_DIR = Path(d)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as printed:
+                a.main(["--ignore", "anki", "2026-12-23"])
+        finally:
+            a.STUDY_LOGS_DIR = saved
+        assert "won't count" in printed.getvalue()
+        assert json.loads(Path(d, "2026-12-23.json").read_text())["runs"][0]["timing"]["ignored"] == ["anki"]
+
+
 def test_the_app_shows_passed_sections_for_looking_back_without_asking():
     class Screen:
         stopping = False

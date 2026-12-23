@@ -28,7 +28,7 @@ from prompt_toolkit.utils import _CHAR_SIZES_CACHE, get_cwidth
 
 import names
 from lesson_flow import PLAN
-from prompts import STOP, YES_NO, Prompt
+from prompts import ASLEEP, GONE, STOP, YES_NO, Prompt
 from exercises import NO_CHANGE, squash
 from tutor import question
 import help as help_page
@@ -298,6 +298,7 @@ class Body(UIControl):
     def mouse_handler(self, event):
         """The wheel scrolls; dragging selects, and letting go copies the selection."""
         kind, app = event.event_type, self.app
+        app.stir()
         if kind in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
             app.scroll(-3 if kind == MouseEventType.SCROLL_UP else 3)
             return None
@@ -416,6 +417,9 @@ class StudyApp:
         self.waiting, self.wait_began = None, 0.0  # the Job this section waits for
         self.body = Body(self)
         self.buffer = Buffer(multiline=False, accept_handler=self._accept)
+        self.active_at = time.time()    # the last key, click or scroll: the lesson's sleep timer watches it
+        self.on_ignore = None           # set by ai_lesson: :ignore at the last screen
+        self.buffer.on_text_changed += lambda _: self.stir()
         self.app = Application(layout=self._layout(), key_bindings=self._keys(), style=STYLE, full_screen=True,
                                mouse_support=True, input=input, output=output or create_output())
         if material:
@@ -447,6 +451,9 @@ class StudyApp:
             self.prompt = self.last_prompt = prompt
             self.app.invalidate()
             answer = self.answers.get()
+        if answer in (ASLEEP, GONE):  # the sleep timer stopped the lesson: nothing was typed
+            self.note = ""
+            return answer
         self.transcript.append(prompt + answer)
         self.current.unread = len(self.current.lines)
         self.current.judging = None  # a verdict only belongs to the answer just given
@@ -472,6 +479,18 @@ class StudyApp:
                 self.viewed = new
             self.current, self.progress = new, None
             new.unread, new.top = len(new.lines), None
+        self.app.invalidate()
+
+    def stir(self, noticed=False):
+        """You are there: the sleep timer starts again, and its notice makes way for a welcome back."""
+        self.active_at = time.time()
+        if noticed or self.note.startswith("⏰"):
+            from lesson_flow import welcome_back  # noqa: PLC0415
+            self.note = welcome_back()
+
+    def notice(self, text):
+        """The sleep timer's warning, in the note line; any key keeps going."""
+        self.note = f"{text} Any key keeps going."
         self.app.invalidate()
 
     def emphasise(self, fragments):
@@ -517,9 +536,15 @@ class StudyApp:
         return self.result
 
     def _ask_to_close(self):
-        self.prompt = self.last_prompt = Prompt("Press Enter to close", "All done. Press Enter to close", [("Enter", "close")])
-        self.app.invalidate()
-        self.answers.get()
+        """The last screen. :ignore here leaves a part of the lesson out of the timing (on_ignore)."""
+        actions = [("Enter", "close")] + ([(":ignore", "leave a part's time out")] if self.on_ignore else [])
+        while True:
+            self.prompt = self.last_prompt = Prompt("Press Enter to close", "All done. Press Enter to close", actions)
+            self.app.invalidate()
+            answer = self.answers.get()
+            if not (self.on_ignore and answer.strip().lower() == ":ignore"):
+                return
+            self.on_ignore(self.inp, self.out)
 
     def _exit(self):
         if self.app.is_running and not self.app.future.done():
@@ -817,6 +842,8 @@ class StudyApp:
             return "ask the tutor"
         if text == ":help":
             return "show help"
+        if text.lower() == ":ignore" and any(meaning == "stop" for meaning in labels.values()):
+            return "don't count this part's time"
         if text == ":q" and any(meaning == "stop" for meaning in labels.values()):
             return "stop"
         if text in ("?", "？") and labels.get("?") in ("show pinyin", "hide pinyin"):
@@ -854,7 +881,9 @@ class StudyApp:
         def bind(*names, **how):
             def wrapper(fn):
                 def run(event):
+                    noticed = self.note.startswith("⏰")
                     self.note, self.selection = "", None
+                    self.stir(noticed)
                     fn()
                 for name in names:
                     kb.add(name, **how)(run)
