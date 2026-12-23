@@ -22,7 +22,8 @@ from pathlib import Path
 import names
 import requests
 from prompts import STOP, Prompt
-from tui import CHOICE, _paint
+from tui import CHOICE, Capture, _paint
+from tutor import question
 
 CONFIG = Path.home() / ".config" / "anki_mandarin" / "telegram.json"
 LIMIT = 4000                 # Telegram takes at most 4096 characters a message
@@ -31,6 +32,17 @@ TAGS = {"class:title": "b", "class:word": "b", "class:key": "b", "class:right": 
         "class:blank": "code", "class:pattern": "u", "class:mark": "code"}
 TYPED = {"word", "?word"}    # keys that are typed, not pressed: no button
 OVER = "That question is over."
+COMMANDS = [("lesson", "start or continue today's lesson"), ("stop", "stop the lesson, like :q"),
+            ("help", "how to answer, and the commands")]
+
+
+def help_lines():
+    """The help page for the chat: how to answer, then the bot's commands."""
+    import help as help_page  # noqa: PLC0415
+    page = help_page.lines()
+    return page + ["", "Telegram"] + [f"   /{name}  {what}" for name, what in COMMANDS] + [
+        "   Buttons under a question are its keys; typing works too.",
+        "   /lesson --restart (or another ai_lesson.py flag) passes it on."]
 
 
 class TelegramError(Exception):
@@ -78,7 +90,7 @@ def to_html(line, emphasis=None):
     indent = len(line) - len(line.lstrip(" "))
     pieces = []
     for name, group in groupby(zip(styles[indent:], line[indent:]), key=lambda pair: tag(pair[0])):
-        text = html.escape("".join(char for _, char in group))
+        text = html.escape("".join(char for _, char in group), quote=False)
         pieces.append(f"<{name}>{text}</{name}>" if name and text.strip() else text)
     return "".join(pieces)
 
@@ -134,6 +146,7 @@ class Chat:
         self.plan_minutes, self.session_minutes = {}, 0
         self.transcript = []
         self.commands = {}                # "/name": function(arguments), set by the bot
+        self.tutor = None                 # answers ??questions
         self.busy = threading.Event()     # set while the lesson works on an answer: "typing..."
         self.lock = threading.Lock()
 
@@ -148,15 +161,44 @@ class Chat:
         if self.stopping and STOP in prompt.actions:
             self.stopping = False
             return ":q"
-        for line in prompt.short.split("\n"):
-            self.add(line)
-        self.asking = self.flush(buttons(prompt.actions, self.raw) or None, prompt=prompt.short)
-        self.waiting = True
-        answer = self.answers.get()
-        self.waiting = False
-        self.transcript.append(prompt + answer)
-        self.typing()
-        return answer
+        while True:
+            for line in prompt.short.split("\n"):
+                self.add(line)
+            self.asking = self.flush(buttons(prompt.actions, self.raw) or None, prompt=prompt.short)
+            self.waiting = True
+            answer = self.answers.get()
+            self.waiting = False
+            self.transcript.append(prompt + answer)
+            asked = question(answer)
+            if answer.strip() in (":help", "/help"):
+                self.send_lines(help_lines())
+            elif asked and self.tutor:
+                self.typing()
+                self.send_lines(["🦉 " + self.tutor.ask(asked, "\n".join(self.transcript[-30:]), self.key)])
+            else:
+                self.typing()
+                return answer
+
+    # -- what the bot calls
+    def attach(self, tutor):
+        """Ready for a new lesson, with this tutor. Returns the chat, as the lesson's screen."""
+        self.tutor, self.key, self.emphasis, self.stopping, self.transcript = tutor, None, None, False, []
+        self.lines, self.raw = [], []
+        return self
+
+    def run(self, lesson):
+        """Run lesson(self). A stray print goes to the chat."""
+        stdout = sys.stdout
+        sys.stdout = Capture(self.out)
+        try:
+            return lesson(self)
+        finally:
+            sys.stdout = stdout
+            self.flush()
+
+    def send_lines(self, lines):
+        for part in chunks([to_html(line) for line in lines]):
+            self.send(part)
 
     def plan(self, minutes, session_minutes):
         self.plan_minutes, self.session_minutes = dict(minutes), session_minutes
@@ -237,7 +279,9 @@ class Chat:
         if chat is None or text is None:
             return
         if chat != self.owner:
-            self.telegram("sendMessage", chat_id=chat, text=f"This bot is private. (Your chat id is {chat}.)")
+            hint = (f"\nTo make it yours, run on the computer: python scripts/study/telegram_bot.py --owner {chat}"
+                    if self.owner is None else "")
+            self.telegram("sendMessage", chat_id=chat, text=f"This bot is private. (Your chat id is {chat}.){hint}")
             return
         command, _, rest = text.partition(" ")
         if command.startswith("/") and command.split("@")[0] in self.commands:

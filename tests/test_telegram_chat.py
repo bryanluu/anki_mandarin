@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "study"))
+import telegram_bot as tb  # noqa: E402
 import telegram_chat as tc  # noqa: E402
 from prompts import STOP, YES_NO, Prompt  # noqa: E402
 
@@ -190,6 +191,89 @@ def test_the_client_retries_and_reports_refusals():
     except tc.TelegramError as e:
         assert "Forbidden" in str(e)
 
+
+
+def until(condition, seconds=2):
+    for _ in range(int(seconds * 100)):
+        if condition():
+            return True
+        time.sleep(0.01)
+    raise AssertionError("timed out")
+
+
+class FakeTutor:
+    def ask(self, asked, screen, section=None):
+        return f"**{asked}** means and."
+
+
+def test_the_tutor_and_the_help_answer_in_the_chat_and_the_question_comes_back():
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER).attach(FakeTutor())
+    thread, got = ask(chat, Prompt("Which?", "Which?", [("Enter", "skip"), STOP]))
+    chat.receive(text_message("??并"))
+    until(lambda: chat.waiting and len(fake.sent()) == 3)
+    assert "🦉" in fake.sent()[1]["text"] and "Which?" in fake.sent()[2]["text"]
+    chat.answers.put(":help")
+    until(lambda: chat.waiting and len(fake.sent()) >= 5)
+    assert any("/lesson" in m["text"] for m in fake.sent())
+    chat.answers.put("B")
+    thread.join(1)
+    assert got == ["B"]
+
+
+def test_lesson_stop_and_help_commands():
+    fake, ran = Fake(), []
+
+    def lesson(argv, chat):
+        ran.append(argv)
+        chat.attach(None)
+        answer = chat.inp(Prompt("Which?", "Which?", [("Enter", "skip"), STOP]))
+        if answer == ":q":
+            return
+        chat.out(f"You said {answer}")
+    chat = tc.Chat(fake, OWNER)
+    bot = tb.Bot(chat, lesson)
+    chat.receive(text_message("/stop"))
+    assert "No lesson" in fake.sent()[-1]["text"]
+    chat.receive(text_message("/lesson --restart"))
+    until(lambda: chat.waiting)
+    assert ran == [["--restart"]]
+    chat.receive(text_message("/lesson"))
+    assert "already running" in fake.sent()[-1]["text"]
+    chat.receive(text_message("/stop"))
+    until(lambda: not bot.running())
+    assert tb.DONE in fake.sent()[-1]["text"] and not any("You said" in m["text"] for m in fake.sent())
+    chat.receive(text_message("/lesson"))
+    until(lambda: chat.waiting)
+    chat.receive(text_message("A"))
+    until(lambda: not bot.running())
+    assert "You said A" in fake.sent()[-2]["text"] and tb.DONE in fake.sent()[-1]["text"]
+    chat.receive(text_message("/help"))
+    assert "/stop" in fake.sent()[-1]["text"] and "??question" in "".join(m["text"] for m in fake.sent()[-3:])
+
+
+def test_a_lesson_that_cannot_go_on_says_why():
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER)
+
+    def lesson(argv, chat):
+        print("Checking Ollama")
+        sys.exit("Ollama is not running.")
+    bot = tb.Bot(chat, lambda argv, chat: chat.run(lambda screen: lesson(argv, screen)))
+    chat.receive(text_message("/lesson"))
+    until(lambda: not bot.running())
+    texts = [m["text"] for m in fake.sent()]
+    assert any("Checking Ollama" in x for x in texts) and "Ollama is not running." in texts[-1]
+    assert sys.stdout.__class__.__name__ != "Capture"
+
+
+def test_the_owner_is_saved_to_the_settings(tmp=Path(__file__).parent / "_telegram_test.json"):
+    try:
+        tmp.write_text('{"token": "T"}')
+        tb.main(["--owner", "42", "--config", str(tmp)])
+        assert tc.load_config(tmp) == {"token": "T", "owner": 42} and oct(tmp.stat().st_mode)[-3:] == "600"
+    finally:
+        tmp.unlink(missing_ok=True)
 
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
