@@ -87,7 +87,7 @@ The lesson also runs as a Telegram chat with your own bot (`@anki_mandarin_bot`)
 |---|---|
 | `/lesson` | start or continue today's lesson (flags after it go to `ai_lesson.py`) |
 | `/stop` | stop the lesson, like `:q` |
-| `/ignore` | during a lesson: don't count this part's time; after one: pick a part of the last lesson |
+| `/ignore [DATE]` | during a lesson: don't count this part's time; after one: pick a part of the last lesson, or of that date's |
 | `/restart` | begin the lesson again, same material |
 | `/redo` | begin it again, everything written anew |
 | `/help` | how to answer, and the commands |
@@ -125,7 +125,7 @@ Its output: `journalctl --user -u anki-mandarin-bot -f`. After changing the code
 | `--no-warmup`, `--no-dialogue`, `--skip-exercises` | leave parts out |
 | `--no-limits`, `--no-sync` | leave the deck limits alone, don't sync |
 | `--limits-only` | only set the deck's daily limits, then sync |
-| `--ignore [PART]` | leave a part of the last lesson out of the timing (e.g. `anki`); without PART, asks which |
+| `--ignore [DATE] [PART]` | leave a part of a lesson out of the timing, e.g. `--ignore 2026-12-20 anki`; without DATE the most recent lesson, without PART it asks which |
 
 `--help` lists them all.
 

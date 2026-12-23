@@ -41,7 +41,7 @@ from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
 from grammar_notes import build_grammar_notes  # noqa: E402
 import names  # noqa: E402
-from resume import Place, ask_how, find_place, ignore_parts  # noqa: E402
+from resume import DAY, Place, ask_how, find_place, ignore_parts  # noqa: E402
 from generation import Generation  # noqa: E402
 from tutor import Tutor, with_tutor  # noqa: E402
 from warmup import build_queue, build_warmup, due_items, fresh_target, load_logs  # noqa: E402
@@ -468,11 +468,14 @@ def main(argv=None, screen=None):
     parser.add_argument("--plain", action="store_true", help="print line by line instead of the full-screen app")
     parser.add_argument("--limits-only", action="store_true",
                         help="only size and offer the deck's daily limits for the cards now in the deck, then sync")
-    parser.add_argument("--ignore", nargs="?", const="", metavar="PART",
-                        help="leave a part of the last lesson out of the timing (e.g. anki); without PART, asks which")
+    parser.add_argument("--ignore", nargs="*", metavar="DATE PART",
+                        help="leave a part of a lesson out of the timing: optional YYYY-MM-DD (default: the most recent) "
+                             "and part (e.g. anki); without a part, asks which")
     args = parser.parse_args(argv)
     if args.ignore is not None:  # only the log changes: no lesson, no Ollama, no Anki
-        ignore_parts(STUDY_LOGS_DIR, part=args.ignore or None)
+        day = next((x for x in args.ignore if DAY.match(x)), None)
+        part = next((x for x in args.ignore if not DAY.match(x)), None)
+        ignore_parts(STUDY_LOGS_DIR, part=part, day=day)
         return
     if args.limits_only:  # no lesson, no Ollama
         minutes = args.anki_minutes or logged_anki_minutes(STUDY_LOGS_DIR / f"{args.date}.json") or 30

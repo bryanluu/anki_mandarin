@@ -120,17 +120,28 @@ def parts_of():
     return [(k, e, t) for k, e, t, _ in PLAN] + [("anki", "🗂️", "Anki review")]
 
 
-def last_run(logs):
-    """(day, run index, run) of the most recent run with timing, or None."""
-    for path in sorted(Path(logs).glob("*.json"), reverse=True):
-        try:
-            runs = json.loads(path.read_text(encoding="utf-8")).get("runs", [])
-        except (OSError, ValueError):
-            continue
-        for index in range(len(runs) - 1, -1, -1):
-            if runs[index].get("timing", {}).get("seconds"):
-                return path.stem, index, runs[index]
-    return None
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def runs_with_time(path):
+    """[(run index, run)] of a day's log that have timing and are not left out as a whole."""
+    try:
+        runs = json.loads(Path(path).read_text(encoding="utf-8")).get("runs", [])
+    except (OSError, ValueError):
+        return []
+    return [(i, run) for i, run in enumerate(runs)
+            if run.get("timing", {}).get("seconds") and not run["timing"].get("ignore")]
+
+
+def ignorable(logs, day=None):
+    """(day, [(run index, started, key, emoji, title, minutes)]): the parts still counted in that day's
+    runs, or in the most recent day that has any. (None, []) if there is none."""
+    paths = [Path(logs) / f"{day}.json"] if day else sorted(Path(logs).glob("*.json"), reverse=True)
+    for path in paths:
+        parts = [(i, run.get("started", ""), *part) for i, run in runs_with_time(path) for part in countable(run)]
+        if parts or day:
+            return path.stem, parts
+    return None, []
 
 
 def countable(run):
@@ -151,30 +162,30 @@ def mark_ignored(logs, day, index, key):
     write_json(path, log)
 
 
-def ignore_parts(logs, inp=input, out=print, part=None):
-    """Ask which parts of the last lesson shouldn't count (or take `part`, a key or title), and mark them."""
-    found = last_run(logs)
-    if not found:
-        out("There's no lesson to change yet.")
-        return []
-    day, index, run = found
-    parts = countable(run)
+def ignore_parts(logs, inp=input, out=print, part=None, day=None):
+    """Ask which parts of a lesson shouldn't count (or take `part`, a key or title), and mark them.
+    `day` is the lesson's date (YYYY-MM-DD); without it, the most recent one."""
+    day, parts = ignorable(logs, day)
     if not parts:
-        out(f"Nothing left to change in the lesson of {day}.")
+        out(f"Nothing to change in the lesson of {day}." if day else "There's no lesson to change yet.")
         return []
+    several = len({i for i, *_ in parts}) > 1
+
+    def when(started):
+        return f" (run at {started[11:16]})" if several and len(started) >= 16 else ""
     if part:
-        chosen = [p for p in parts if part.lower() in (p[0], p[2].lower())]
+        chosen = [p for p in parts if part.lower() in (p[2], p[4].lower())]
         if not chosen:
-            out(f"No part called {part!r} is counted in the lesson of {day}: " + ", ".join(p[0] for p in parts))
+            out(f"No part called {part!r} is counted in the lesson of {day}: " + ", ".join(dict.fromkeys(p[2] for p in parts)))
             return []
     else:
         out(f"\n🚫 The lesson of {day}: which parts shouldn't count? Their time stays in the log.")
-        for n, (k, e, t, minutes) in enumerate(parts, 1):
-            out(f"   {n}. {e} {t} ({minutes:.0f} min)")
+        for n, (i, started, k, e, t, minutes) in enumerate(parts, 1):
+            out(f"   {n}. {e} {t} ({minutes:.0f} min){when(started)}")
         answer = inp(Prompt("   Numbers (e.g. 1 3), or Enter for none\n   ▶ ", "Which parts shouldn't count?",
                             [("1 3", "pick by number"), ("Enter", "none")]))
         chosen = [parts[int(n) - 1] for n in re.findall(r"\d+", answer) if 1 <= int(n) <= len(parts)]
-    for k, e, t, _ in chosen:
-        mark_ignored(logs, day, index, k)
-        out(f"   🚫 {t} on {day} won't count.")
-    return [k for k, *_ in chosen]
+    for i, started, k, e, t, _ in chosen:
+        mark_ignored(logs, day, i, k)
+        out(f"   🚫 {t} on {day}{when(started)} won't count.")
+    return [k for _, _, k, *_ in chosen]

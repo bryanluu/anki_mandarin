@@ -154,8 +154,9 @@ class Bot:
         except Exception:  # noqa: BLE001
             traceback.print_exc()
 
-    def ignore(self, _rest=""):
-        """During a lesson: the current section's time won't count. After one: pick a part of the last lesson."""
+    def ignore(self, rest=""):
+        """During a lesson: the current section's time won't count. After one: pick a part of the last lesson,
+        or of the lesson of the date given (/ignore 2026-12-20)."""
         from lesson_flow import IGNORE  # noqa: PLC0415
         if self.running():
             if self.chat.waiting:
@@ -164,18 +165,18 @@ class Bot:
             else:
                 self.chat.send("Send /ignore again at the next question.")
             return
-        from resume import countable, last_run  # noqa: PLC0415
-        found = last_run(self.logs)
-        if not found:
-            self.chat.send("There's no lesson to change yet.")
+        from resume import DAY, ignorable  # noqa: PLC0415
+        asked = rest.strip()
+        if asked and not DAY.match(asked):
+            self.chat.send("Give a date as YYYY-MM-DD, e.g. /ignore 2026-12-20, or nothing for the last lesson.")
             return
-        day, index, run = found
-        parts = countable(run)
+        day, parts = ignorable(self.logs, asked or None)
         if not parts:
-            self.chat.send(f"Nothing left to change in the lesson of {day}.")
+            self.chat.send(f"Nothing to change in the lesson of {day}." if day else "There's no lesson to change yet.")
             return
-        keyboard = [[{"text": f"{e} {t} ({minutes:.0f} min)", "callback_data": f"i:{day}:{index}:{k}"}]
-                    for k, e, t, minutes in parts]
+        several = len({i for i, *_ in parts}) > 1
+        keyboard = [[{"text": f"{e} {t} ({minutes:.0f} min)" + (f" · {started[11:16]}" if several else ""),
+                      "callback_data": f"i:{day}:{i}:{k}"}] for i, started, k, e, t, minutes in parts]
         self.chat.send(f"🚫 Which part of the lesson of {day} shouldn't count? Its time stays in the log.",
                        {"inline_keyboard": keyboard})
 

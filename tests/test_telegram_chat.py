@@ -409,7 +409,17 @@ def test_ignore_during_a_lesson_and_after_it():
         assert saved["runs"][1]["timing"]["ignored"] == ["reading", "anki"]
         assert "Anki review on 2026-12-23 won't count" in fake.sent()[-1]["text"]
         chat.receive(text_message("/ignore"))
-        assert "Nothing left" in fake.sent()[-1]["text"]
+        assert "no lesson to change" in fake.sent()[-1]["text"]
+        chat.receive(text_message("/ignore 2026-12-23"))
+        assert "Nothing to change in the lesson of 2026-12-23" in fake.sent()[-1]["text"]
+        chat.receive(text_message("/ignore yesterday"))
+        assert "YYYY-MM-DD" in fake.sent()[-1]["text"]
+        older = [{"started": "2026-12-20T10:26:44", "timing": {"seconds": {"warmup": 600}}},
+                 {"started": "2026-12-20T14:17:40", "timing": {"seconds": {"anki": 4140}}}]
+        (Path(d) / "2026-12-20.json").write_text(js.dumps({"runs": older}))
+        chat.receive(text_message("/ignore 2026-12-20"))
+        labels = [row[0]["text"] for row in fake.sent()[-1]["reply_markup"]["inline_keyboard"]]
+        assert labels == ["🔥 Warm-up (10 min) · 10:26", "🗂️ Anki review (69 min) · 14:17"]
 
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
