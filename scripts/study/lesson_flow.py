@@ -14,7 +14,7 @@ from exercises import ask_items, finish_run, log_run, new_run, text_items, with_
 from grammar_notes import fragments  # noqa: E402
 from lookup import Lookup, lookup_query  # noqa: E402
 from anki_inject import norm  # noqa: E402
-from prompts import STOP, Prompt  # noqa: E402
+from prompts import STOP, YES_NO, Prompt  # noqa: E402
 from resume import Place  # noqa: E402
 
 RULE = "━" * 34
@@ -375,7 +375,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         try:
             add = inp(Prompt("\nYou stopped early. Add the cards to Anki and mark the day done anyway? [y/N] ",
                              "You stopped early. Add the cards to Anki and mark the day done anyway?",
-                             [("y", "yes"), ("Enter", "no")])).strip().lower() in ("y", "yes")
+                             YES_NO)).strip().lower() in ("y", "yes")
         except EOFError:
             add = False
         if add and unwritten:

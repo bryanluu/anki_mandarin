@@ -4,6 +4,7 @@ Plain mode prints a Prompt like any other string, hints included. The full-scree
 (the same text without the key hints) and puts `actions` in the bar at the bottom.
 """
 STOP = (":q", "stop")
+YES_NO = (("y", "yes"), ("n/Enter", "no"))  # the keys of a [y/N] question: y or yes, else no
 
 
 class Prompt(str):

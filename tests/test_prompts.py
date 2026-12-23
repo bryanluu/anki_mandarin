@@ -14,7 +14,8 @@ from prompts import Prompt, indent  # noqa: E402
 
 
 def keys(prompt):
-    return [k for k, _ in prompt.actions]
+    """The keys a prompt lists; "n/Enter" is two."""
+    return [part for k, _ in prompt.actions for part in k.split("/")]
 
 
 def test_prompt_is_a_plain_string_with_extras():
