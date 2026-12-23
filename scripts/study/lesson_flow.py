@@ -28,7 +28,14 @@ AWAY_AFTER = 10 * 60  # plain mode: seconds on one question; beyond this it is a
 # The sleep timer: seconds with no sign of you, then a notice, then a stop. 10 minutes covers every answer
 # logged up to December 2026 (median 1.4 min; comprehension questions, with the reading, up to 10.2).
 WARN_AFTER, STOP_AFTER = 8 * 60, 10 * 60
-SLEEP_NOTICE = "⏰ Still there? In 2 minutes the lesson stops and saves your place."
+
+
+def sleep_notice():
+    return f"⏰ Still there? In {(STOP_AFTER - WARN_AFTER) / 60:.0f} minutes the lesson stops and saves your place."
+
+
+def welcome_back():
+    return f"👋 Welcome back! The sleep timer starts again ({STOP_AFTER / 60:.0f} minutes)."
 WARMUP_ITEM_MINUTES = 1
 
 
@@ -123,7 +130,7 @@ class Pacer:
                     screen.answers.put(ASLEEP)
                     return
                 if idle["seconds"] >= WARN_AFTER and not warned:
-                    screen.notice(SLEEP_NOTICE)
+                    screen.notice(sleep_notice())
                     warned = True
                 elif idle["seconds"] < WARN_AFTER:
                     warned = False  # you were back: the next quiet spell gets its own notice
@@ -137,8 +144,9 @@ class Pacer:
         away = idle["seconds"] if answer == ASLEEP else self.clock() - began
         self.away[key] = self.away.get(key, 0) + away
         self.asleep = True
-        self.out("\n💤 Stopped: you were away. Your place is saved; the next lesson continues from here."
-                 if answer == ASLEEP else "\n💤 Stopped for now. Your place is saved; the next lesson continues from here.")
+        self.out(f"\n💤 Time's up: {STOP_AFTER / 60:.0f} minutes with no answer, so the lesson stopped. Your place is saved,"
+                 " and the wait isn't counted as study time." if answer == ASLEEP else
+                 "\n⏹ Stopped for now. Your place is saved, and the time on this question isn't counted as study time.")
         return ":q"
 
     def counted(self, key):

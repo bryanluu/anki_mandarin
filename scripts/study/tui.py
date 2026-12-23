@@ -480,11 +480,12 @@ class StudyApp:
             new.unread, new.top = len(new.lines), None
         self.app.invalidate()
 
-    def stir(self):
-        """You are there: the sleep timer starts again, and its notice goes."""
+    def stir(self, noticed=False):
+        """You are there: the sleep timer starts again, and its notice makes way for a welcome back."""
         self.active_at = time.time()
-        if self.note.startswith("⏰"):
-            self.note = ""
+        if noticed or self.note.startswith("⏰"):
+            from lesson_flow import welcome_back  # noqa: PLC0415
+            self.note = welcome_back()
 
     def notice(self, text):
         """The sleep timer's warning, in the note line; any key keeps going."""
@@ -871,8 +872,9 @@ class StudyApp:
         def bind(*names, **how):
             def wrapper(fn):
                 def run(event):
+                    noticed = self.note.startswith("⏰")
                     self.note, self.selection = "", None
-                    self.stir()
+                    self.stir(noticed)
                     fn()
                 for name in names:
                     kb.add(name, **how)(run)

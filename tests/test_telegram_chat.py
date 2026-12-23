@@ -339,12 +339,15 @@ def test_the_sleep_notice_has_buttons_to_keep_going_or_stop_for_now():
     assert keys == ["w:here", "w:gone"] and chat.notices == [102]
     chat.receive(press(OWNER, 102, "w:here"))
     assert chat.active_at > 0 and not chat.notices and not got and chat.waiting
+    assert "Welcome back" in fake.sent()[-1]["text"] and "question is above" in fake.sent()[-1]["text"]
+    chat.receive(press(OWNER, 102, "w:here"))                     # an old notice: nothing more is said
+    assert "Welcome back" in fake.sent()[-1]["text"] and len(fake.sent()) == 3
     edit = [p for m, p in fake.calls if m == "editMessageReplyMarkup"][-1]
     assert edit["message_id"] == 102 and edit["reply_markup"]["inline_keyboard"][0][0]["text"] == "👋 I'm here"
     chat.notice("⏰ Still there?")
     chat.receive(press(OWNER, 103, "w:gone"))
     thread.join(1)
-    assert got == [tc.GONE] and not chat.notices
+    assert got == [tc.GONE] and not chat.notices and chat.slept
 
 
 def test_any_message_from_you_counts_as_being_there():
@@ -354,6 +357,21 @@ def test_any_message_from_you_counts_as_being_there():
     assert chat.active_at == 0
     chat.receive(text_message("A"))
     assert chat.active_at > 0
+
+
+def test_after_the_sleep_timer_the_bot_says_lesson_continues():
+    fake = Fake()
+    chat = tc.Chat(fake, OWNER)
+
+    def lesson(argv, chat):
+        chat.attach(None)
+        chat.inp(Prompt("Which?", "Which?", [("Enter", "skip"), STOP]))
+    bot = tb.Bot(chat, lesson, check=lambda: True, state=lambda: "")
+    chat.receive(text_message("/lesson"))
+    until(lambda: chat.waiting)
+    chat.answers.put(tc.ASLEEP)
+    until(lambda: not bot.running())
+    assert "/lesson continues from here" in fake.sent()[-1]["text"]
 
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]

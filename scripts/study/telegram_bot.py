@@ -133,6 +133,8 @@ class Bot:
             if not self.check():
                 return
             self.run_lesson(argv, self.chat)
+            if self.chat.slept:
+                end = "💤 /lesson continues from here when you're back."
         except SystemExit as e:  # the lesson's own "can't go on" messages, such as Ollama not running
             if e.code not in (None, 0):
                 end = f"⚠️ The lesson stopped: {e.code}"

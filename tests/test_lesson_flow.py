@@ -177,7 +177,7 @@ def test_the_sleep_timer_warns_then_stops_the_lesson_and_marks_the_wait_away():
         p, ask, lines = sleepy_pacer(screen)
         p.start("practice")
         assert ask(QUESTION) == ":q" and p.asleep
-        assert screen.notices == [f.SLEEP_NOTICE] and "💤 Stopped: you were away" in "".join(lines)
+        assert screen.notices == [f.sleep_notice()] and "💤 Time's up" in "".join(lines)
         assert 0.25 < p.away["practice"] < 1
     finally:
         f.WARN_AFTER, f.STOP_AFTER = warn, stop

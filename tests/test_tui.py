@@ -298,7 +298,7 @@ def test_keys_typing_and_the_mouse_count_as_being_there_and_clear_the_sleep_noti
     app.notice("⏰ Still there?")
     assert app.note.startswith("⏰") and "Any key keeps going" in app.note
     app.buffer.text = "B"
-    assert app.active_at > 0 and app.note == ""
+    assert app.active_at > 0 and app.note.startswith("👋 Welcome back")
 
 
 def test_tabs_and_keys_can_be_clicked():

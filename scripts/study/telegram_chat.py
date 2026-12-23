@@ -178,6 +178,7 @@ class Chat:
         self.commands = {}                # "/name": function(arguments), set by the bot
         self.tutor = None                 # answers ??questions
         self.choices = []                 # the last question's choices, for asking it again after a lookup
+        self.slept = False                # the sleep timer (or Stop for now) ended the lesson
         self.active_at = time.time()      # your last message or button: the lesson's sleep timer watches it
         self.notices = []                 # sleep timer notices whose buttons are still there
         self.busy = threading.Event()     # set while the lesson works on an answer: "typing..."
@@ -203,6 +204,7 @@ class Chat:
             answer = self.answers.get()
             self.waiting = False
             if answer in (ASLEEP, GONE):
+                self.slept = True
                 self.close_keyboard()
                 self.clear_notices("💤 Stopped" if answer == ASLEEP else "⏹ Stopped for now")
                 return answer
@@ -221,6 +223,7 @@ class Chat:
     def attach(self, tutor):
         """Ready for a new lesson, with this tutor. Returns the chat, as the lesson's screen."""
         self.tutor, self.key, self.emphasis, self.stopping, self.transcript = tutor, None, None, False, []
+        self.slept = False
         self.lines, self.raw = [], []
         return self
 
@@ -355,11 +358,16 @@ class Chat:
         if chat == self.owner and data.startswith("w:"):
             self.active_at = time.time()
             gone = data == "w:gone" and self.waiting
-            self.telegram("answerCallbackQuery", callback_query_id=query["id"], text="" if gone else "👍 Carry on")
+            self.telegram("answerCallbackQuery", callback_query_id=query["id"])
+            if not self.notices:
+                return  # an old notice: nothing waits on it
             self.clear_notices("⏹ Stopped for now" if gone else "👋 I'm here")
             if gone:
                 self.close_keyboard()
                 self.answers.put(GONE)
+            elif self.waiting:
+                from lesson_flow import welcome_back  # noqa: PLC0415
+                self.send(html.escape(welcome_back() + " Your question is above ⬆️", quote=False))
             return
         if chat == self.owner:
             self.active_at = time.time()
