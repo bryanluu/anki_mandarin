@@ -187,6 +187,15 @@ def test_runs_from_before_steps_were_logged():
         assert not place(d, saved=None) and not place(d, saved=["other"])
 
 
+def test_breaks_and_ignored_runs_do_not_use_up_the_days_time():
+    run = {"started": "x", "finished": False, "sections": TEXTS, "lesson_date": DAY, "passed": [],
+           "timing": {"seconds": {"intro": 60, "practice": 46 * 60, "anki": 600}, "away_seconds": {"practice": 40 * 60}}}
+    ignored = {**run, "timing": {"seconds": {"warmup": 600}, "ignore": True}}
+    with folder() as d:
+        Path(d, f"{DAY}.json").write_text(json.dumps({"date": DAY, "runs": [run, ignored]}))
+        assert round(place(d).minutes) == 7   # 1 + 46 - 40; the Anki review and the ignored run count nothing
+
+
 def test_the_app_shows_passed_sections_for_looking_back_without_asking():
     class Screen:
         stopping = False

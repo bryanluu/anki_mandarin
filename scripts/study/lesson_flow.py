@@ -23,6 +23,7 @@ PLAN = [("intro", "🎓", "Intro", 1), ("warmup", "🔥", "Warm-up", 0), ("readi
         ("practice", "✏️", "Practice", 8)]
 SESSION_MINUTES = 55
 ANKI_MIN, ANKI_MAX = 10, 40
+AWAY_AFTER = 5 * 60  # seconds on one question; beyond this it is a break, not study time
 WARMUP_ITEM_MINUTES = 1
 
 
@@ -36,6 +37,7 @@ class Pacer:
     def __init__(self, inp=input, out=print, clock=time.time, pause=True, screen=None):
         self.inp, self.out, self.clock, self.pause, self.screen = inp, out, clock, pause, screen
         self.seconds, self._open = {}, None
+        self.away = {}  # breaks per section: time beyond AWAY_AFTER on one question. Kept in seconds, not counted
         self.lookup = None  # a Lookup: "?word" (or bare Chinese) at a pause looks it up
 
     def show(self, key):
@@ -79,8 +81,27 @@ class Pacer:
             self.lookup(query, {"kind": "pause", "section": section})
             before = "↩️ "
 
+    def timed(self, inp):
+        """inp, but a wait longer than AWAY_AFTER was a break: what is beyond it is marked as away in that
+        section. The section's time still has it all (for stats); planning leaves the break out.
+        Not in the Anki block, where the wait for Enter is the review itself."""
+        def ask(prompt=""):
+            began = self.clock()
+            try:
+                return inp(prompt)
+            finally:
+                extra = self.clock() - began - AWAY_AFTER
+                if extra > 0 and self._open and self._open[0] != "anki":
+                    key = self._open[0]
+                    self.away[key] = self.away.get(key, 0) + extra
+        return ask
+
+    def counted(self, key):
+        """Seconds of study in this section: its time without breaks."""
+        return max(0.0, self.seconds.get(key, 0) - self.away.get(key, 0))
+
     def lesson_minutes(self):
-        return sum(v for k, v in self.seconds.items() if k != "anki") / 60
+        return sum(self.counted(k) for k in self.seconds if k != "anki") / 60
 
 
 def header(out, emoji, title, note="", keys=""):
@@ -264,10 +285,13 @@ def timing_table(pacer, plan, out):
     total = 0
     for key, emoji, title in rows:
         if key in pacer.seconds:
-            minutes = pacer.seconds[key] / 60
-            total += minutes
-            out(f"   {emoji} {title}: {minutes:.0f} min (plan {plan[key]}, {minutes - plan[key]:+.0f})")
+            minutes, away = pacer.seconds[key] / 60, pacer.away.get(key, 0) / 60
+            total += minutes - away
+            note = f"⏸️ {away:.0f} away, " if away >= 1 else ""
+            out(f"   {emoji} {title}: {minutes:.0f} min ({note}plan {plan[key]}, {minutes - away - plan[key]:+.0f})")
     out(f"   Total: {total:.0f} min (plan {sum(plan[k] for k, _, _ in rows if k in pacer.seconds)})")
+    if sum(pacer.away.values()) >= 60:
+        out(f"   ⏸️ Breaks (over {AWAY_AFTER // 60} min on one question) are kept in the log but not counted.")
 
 
 def anki_minutes_left(pacer, session_minutes, override=None):
@@ -287,6 +311,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     still being written; `warmup_items` is then how many warm-up items to plan for.
     `place` says how far an earlier run of this lesson got: what was passed is not asked again."""
     pacer = Pacer(inp, out, clock, pause, screen)
+    inp = pacer.inp = pacer.timed(inp)  # breaks are not study time
     place = Place(date) if place is None else place
     run = {**new_run(), "sections": [s.id for s in day.sections], "lesson_date": place.lesson_date, "passed": []}
     if tutor:  # it knows the lesson, and its questions and answers are saved with the run
@@ -440,6 +465,6 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     lookup.summary(out)
     timing_table(pacer, plan, out)
     run["timing"] = {"seconds": {k: round(v, 1) for k, v in pacer.seconds.items()}, "plan_minutes": plan,
-                     "session_minutes": session_minutes}
+                     "session_minutes": session_minutes, "away_seconds": {k: round(v, 1) for k, v in pacer.away.items()}}
     log_run(log_path, date, run)
     return run

@@ -106,6 +106,43 @@ def test_timing_is_recorded_and_anki_minutes_follow_the_lesson():
     assert "⏱️ Time" in out and "(plan " in out
 
 
+def test_a_long_wait_on_one_question_is_a_break_not_study_time():
+    now = [0.0]
+    waits = iter([60, 45 * 60, 30 * 60])  # an answer, a dog walk, then the Anki review itself
+
+    def inp(prompt=""):
+        now[0] += next(waits)
+        return ""
+    p = f.Pacer(inp=inp, clock=lambda: now[0])
+    ask = p.timed(inp)
+    p.start("practice")
+    ask("Which?")
+    ask("Which?")
+    p.start("anki")
+    ask("Press Enter when you have finished the review")
+    p.stop()
+    assert p.seconds["practice"] == 46 * 60 and p.away == {"practice": 40 * 60}   # the real time is kept
+    assert p.counted("practice") == 6 * 60 and p.lesson_minutes() == 6           # planning leaves the break out
+    assert p.seconds["anki"] == 30 * 60 and "anki" not in p.away                  # the review keeps its time
+    lines = []
+    f.timing_table(p, {k: 5 for k in ("intro", "warmup", "reading", "words", "grammar", "practice", "anki")}, lines.append)
+    assert "   ✏️ Practice: 46 min (⏸️ 40 away, plan 5, +1)" in lines and "   Total: 36 min (plan 10)" in lines
+    p.seconds, p.away, lines = {"practice": 120}, {"practice": 30}, []
+    f.timing_table(p, {"practice": 5}, lines.append)
+    assert not any("away" in line.lower() or "Breaks" in line for line in lines)   # under a minute: no note
+
+
+def test_breaks_are_logged_and_shown():
+    with tempfile.TemporaryDirectory() as d:
+        clock = Clock(step=20 * 60)                     # every step looks like a 20-minute break
+        result, out, *_ = run(d, [""] * 60, clock=clock, session_minutes=55)
+        away = result["timing"]["away_seconds"]
+        assert away and all(v > 0 for v in away.values())
+        saved = json.loads((Path(d) / "log.json").read_text(encoding="utf-8"))
+        assert saved["runs"][0]["timing"]["away_seconds"] == away
+        assert "⏸️ Breaks" in out
+
+
 def test_anki_minutes_override_and_clamps():
     p = f.Pacer(clock=Clock(step=60))
     p.start("reading")
