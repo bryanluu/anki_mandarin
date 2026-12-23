@@ -16,7 +16,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, help_lines, load_config
+from telegram_chat import COMMANDS, CONFIG, Chat, Telegram, help_lines, ipv4_only, load_config
 
 DONE = "🏁 That's the lesson. /lesson starts the next one."
 
@@ -100,6 +100,7 @@ def main(argv=None):
         save_owner(args.owner, args.config)
         print(f"Saved: only chat {args.owner} is answered. Start the bot again to use it.")
         return
+    ipv4_only()
     telegram = Telegram(config["token"])
     chat = Chat(telegram, config["owner"])
     Bot(chat, lesson_runner)

@@ -49,6 +49,16 @@ class TelegramError(Exception):
     pass
 
 
+def ipv4_only():
+    """Connect over IPv4 only, in this process. requests tries an IPv6 address first and does not fall
+    back quickly; Telegram's IPv6 address does not answer from some networks (this one), so every call
+    hung until it timed out. Ollama and AnkiConnect listen on 127.0.0.1, so they are not affected."""
+    import socket  # noqa: PLC0415
+
+    import urllib3.util.connection as connection  # noqa: PLC0415
+    connection.allowed_gai_family = lambda: socket.AF_INET
+
+
 def load_config(path=CONFIG):
     """{"token": ..., "owner": chat id or None}. Exits with a hint when the file is missing."""
     try:
@@ -67,7 +77,7 @@ class Telegram:
     def __call__(self, method, **params):
         for wait in (2, 4, 8, None):
             try:
-                reply = self.post(self.url + method, json=params, timeout=params.get("timeout", 0) + 15).json()
+                reply = self.post(self.url + method, json=params, timeout=(10, params.get("timeout", 0) + 15)).json()
                 break
             except (requests.RequestException, ValueError):
                 if wait is None:
