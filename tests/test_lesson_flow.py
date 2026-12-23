@@ -123,12 +123,12 @@ def test_a_long_wait_on_one_question_is_a_break_not_study_time():
     p.start("anki")
     ask("Press Enter when you have finished the review")
     p.stop()
-    assert p.seconds["practice"] == 46 * 60 and p.away == {"practice": 40 * 60}   # the real time is kept
-    assert p.counted("practice") == 6 * 60 and p.lesson_minutes() == 6           # planning leaves the break out
+    assert p.seconds["practice"] == 46 * 60 and p.away == {"practice": 35 * 60}   # the real time is kept
+    assert p.counted("practice") == 11 * 60 and p.lesson_minutes() == 11           # planning leaves the break out
     assert p.seconds["anki"] == 30 * 60 and "anki" not in p.away                  # the review keeps its time
     lines = []
     f.timing_table(p, {k: 5 for k in ("intro", "warmup", "reading", "words", "grammar", "practice", "anki")}, lines.append)
-    assert "   ✏️ Practice: 46 min (⏸️ 40 away, plan 5, +1)" in lines and "   Total: 36 min (plan 10)" in lines
+    assert "   ✏️ Practice: 46 min (⏸️ 35 away, plan 5, +6)" in lines and "   Total: 41 min (plan 10)" in lines
     p.seconds, p.away, lines = {"practice": 120}, {"practice": 30}, []
     f.timing_table(p, {"practice": 5}, lines.append)
     assert not any("away" in line.lower() or "Breaks" in line for line in lines)   # under a minute: no note

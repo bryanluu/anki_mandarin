@@ -24,9 +24,11 @@ PLAN = [("intro", "🎓", "Intro", 1), ("warmup", "🔥", "Warm-up", 0), ("readi
         ("practice", "✏️", "Practice", 8)]
 SESSION_MINUTES = 55
 ANKI_MIN, ANKI_MAX = 10, 40
-AWAY_AFTER = 5 * 60  # plain mode: seconds on one question; beyond this it is a break, not study time
-WARN_AFTER, STOP_AFTER = 4 * 60, 5 * 60  # the sleep timer: seconds with no sign of you, then a notice, then a stop
-SLEEP_NOTICE = "⏰ Still there? In 1 minute the lesson stops and saves your place."
+AWAY_AFTER = 10 * 60  # plain mode: seconds on one question; beyond this it is a break, not study time
+# The sleep timer: seconds with no sign of you, then a notice, then a stop. 10 minutes covers every answer
+# logged up to December 2026 (median 1.4 min; comprehension questions, with the reading, up to 10.2).
+WARN_AFTER, STOP_AFTER = 8 * 60, 10 * 60
+SLEEP_NOTICE = "⏰ Still there? In 2 minutes the lesson stops and saves your place."
 WARMUP_ITEM_MINUTES = 1
 
 
