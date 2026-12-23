@@ -124,9 +124,28 @@ def chunks(lines, limit=LIMIT):
     return ["\n".join(chunk) for chunk in out if "".join(chunk).strip()]
 
 
-def buttons(actions, lines):
-    """Inline keyboard rows for a prompt: the choices (A-D) shown in its message, then its keys."""
-    choices = list(dict.fromkeys(m.group(1) for line in lines if (m := CHOICE.match(line))))
+def choices_in(lines):
+    """The choices (A. B. ... or 1. 2. ...) of the last block of them, the one just above the question.
+    Numbered lines further up, such as a grammar point's examples, are not choices."""
+    block = []
+    for line in reversed(lines):
+        if (m := CHOICE.match(line)):
+            block.append(m.group(1))
+        elif block and line.strip():
+            break
+    return list(dict.fromkeys(reversed(block)))
+
+
+def choices_for(actions, lines, earlier=()):
+    """A prompt's choices: none at a pause ("Press Enter"). `earlier` are the choices of the question
+    before, for a multiple-choice question asked again after a lookup (they are in an earlier message)."""
+    if ("Enter", "continue") in actions:
+        return []
+    return choices_in(lines) or (list(earlier) if ("word", "look up") in actions else [])
+
+
+def buttons(actions, choices=()):
+    """Inline keyboard rows for a prompt: its choices, then its keys."""
     rows = [[(choice, choice) for choice in choices]] if choices else []
     keys = []
     for key, what in actions:
@@ -158,6 +177,7 @@ class Chat:
         self.transcript = []
         self.commands = {}                # "/name": function(arguments), set by the bot
         self.tutor = None                 # answers ??questions
+        self.choices = []                 # the last question's choices, for asking it again after a lookup
         self.busy = threading.Event()     # set while the lesson works on an answer: "typing..."
         self.lock = threading.Lock()
 
@@ -175,7 +195,8 @@ class Chat:
         while True:
             for line in prompt.short.split("\n"):
                 self.add(line)
-            self.asking = self.flush(buttons(prompt.actions, self.raw) or None, prompt=prompt.short)
+            self.choices = choices_for(prompt.actions, self.raw, self.choices)
+            self.asking = self.flush(buttons(prompt.actions, self.choices) or None, prompt=prompt.short)
             self.waiting = True
             answer = self.answers.get()
             self.waiting = False

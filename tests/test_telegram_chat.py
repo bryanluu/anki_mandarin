@@ -69,13 +69,23 @@ def test_long_text_is_split_between_lines():
 
 
 def test_buttons_come_from_the_prompts_keys_and_the_choices():
-    rows = tc.buttons([("Enter", "skip"), ("word", "look up"), ("!", "bad item"), STOP], ["   A. 是", "   B. 不是"])
+    rows = tc.buttons([("Enter", "skip"), ("word", "look up"), ("!", "bad item"), STOP], ["A", "B"])
     flat = [(b["text"], b["callback_data"]) for row in rows for b in row]
     assert flat[:2] == [("A", "k:A"), ("B", "k:B")]
     assert ("⏎ skip", "k:") in flat and ("! · bad item", "k:!") in flat and ("⏹ stop", "k::q") in flat
     assert not any("look up" in label for label, _ in flat)
-    yes_no = [(b["text"], b["callback_data"]) for row in tc.buttons(YES_NO, []) for b in row]
+    yes_no = [(b["text"], b["callback_data"]) for row in tc.buttons(YES_NO) for b in row]
     assert yes_no == [("y · yes", "k:y"), ("n · no", "k:n")]
+
+
+def test_choices_are_the_block_above_the_question_and_never_at_a_pause():
+    mcq = [("Enter", "skip"), ("word", "look up"), ("!", "bad item"), STOP]
+    grammar = ["📐 甚至", "   1. 在中国网购……", "   2. 高铁速度真快……", "   • tip"]
+    assert tc.choices_for([("Enter", "continue"), STOP], grammar + ["   1. one", "Press Enter for practice"]) == []
+    lines = grammar + ["", "🧠 1/1 · Comprehension", "   为什么？", "   A. 一", "   B. 二", "   C. 三", "   Letter (A-D)"]
+    assert tc.choices_for(mcq, lines) == ["A", "B", "C"]
+    assert tc.choices_for(mcq, ["🔎 陌生   mò shēng", "↩️ Back to the question: Letter (A-D)"], ["A", "B"]) == ["A", "B"]
+    assert tc.choices_for([("Enter", "skip"), ("?word", "look up"), STOP], ["↩️ Back"], ["A", "B"]) == []
 
 
 def test_lines_wait_and_go_out_with_the_question_and_its_buttons():
