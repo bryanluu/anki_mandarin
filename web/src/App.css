@@ -1,6 +1,11 @@
-/* minmax(0, 1fr): a grid column may shrink below its content's width (the default "auto" minimum
-   won't), so the wide row of section tabs scrolls instead of stretching the page on a phone. */
-.app { min-height: 100dvh; display: grid; grid-template-rows: auto auto 1fr; grid-template-columns: minmax(0, 1fr); }
+/* A column: top bar, banners, the page, the footer. main grows (flex: 1), so the footer sits at the
+   bottom of a short page. min-width: 0 lets each part shrink below its content's width (the default
+   "auto" minimum won't), so the wide row of section tabs scrolls instead of stretching the page on a phone. */
+.app { min-height: 100dvh; display: flex; flex-direction: column; }
+.app > * { min-width: 0; }
+.app > main { flex: 1; }
+/* Banners above the page line up with its text (main is 820px wide with 1rem padding). */
+.app > .banner { width: calc(min(820px, 100%) - 2rem); }
 .app.with-tutor { padding-right: min(380px, 100vw); }
 main { width: 100%; max-width: 820px; margin: 0 auto; padding: 1rem 1rem 6rem; }
 
@@ -16,7 +21,8 @@ main { width: 100%; max-width: 820px; margin: 0 auto; padding: 1rem 1rem 6rem; }
 .top-actions { display: flex; gap: 0.25rem; }
 
 /* buttons */
-button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 0.5rem 0.9rem; min-height: 44px; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 0.5rem 0.9rem; min-height: 44px;
+}
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
@@ -43,7 +49,8 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .empty-state { text-align: center; padding: 3rem 1rem; }
 
 /* lesson */
-.tabs { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.5rem; position: sticky; top: 3.4rem; z-index: 4; background: var(--bg); }
+.tabs { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.5rem; position: sticky; top: 3.4rem; z-index: 4; background: var(--bg);
+  box-shadow: 0 -1rem 0 var(--bg); }   /* covers the gap up to the top bar, whose height varies with the width */
 .tab { white-space: nowrap; min-height: 38px; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.92rem; }
 .tab.current { border-color: var(--accent); }
 .tab.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -125,6 +132,7 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
   .top nav a { padding: 0.35rem 0.55rem; font-size: 0.95rem; }
   .top button.icon { padding: 0.3rem 0.35rem; }
   main { padding: 0.75rem 0.6rem 6rem; }
+  .app > .banner { width: calc(100% - 1.2rem); }
 }
 
 /* help sheet */
@@ -135,3 +143,13 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .keys-list dt kbd { margin: 0; }
 .keys-list dd { margin: 0; }
 .help-lines { margin: 0; padding: 0.8rem 1rem; border-top: 1px solid var(--line); font: 0.85rem/1.5 var(--mono); white-space: pre-wrap; }
+
+/* footer: like the portfolio's and Salad Bowl's, in this app's colours */
+.footer { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 1.5rem 1rem 2rem;
+  color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); }
+.footer__link { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.25rem 0.6rem; border-radius: 8px;
+  color: var(--muted); text-decoration: none; transition: transform var(--quick) var(--ease), background-color var(--quick), color var(--quick); }
+.footer__icon { font: 600 0.9em var(--mono); color: var(--accent); }
+.footer__link:hover, .footer__link:focus-visible { color: var(--ink); background: var(--mark-bg); transform: scale(1.04); }
+.footer__link:active { transform: scale(0.97); }
+
