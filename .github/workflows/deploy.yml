@@ -1,0 +1,51 @@
+# Publishes the web app's demo (a recorded lesson, no server) to GitHub Pages:
+# https://bryanluu.github.io/anki_mandarin/
+# Runs when main changes under web/, or by hand from the Actions tab.
+name: Deploy the demo
+
+on:
+  push:
+    branches: [main]
+    paths: [web/**, .github/workflows/deploy.yml]
+  workflow_dispatch:
+
+# The token may publish to Pages and prove who it is (OIDC), and nothing else.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push doesn't cancel one already publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:demo   # vite --mode demo: base /anki_mandarin/, the recorded backend
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist-demo
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
