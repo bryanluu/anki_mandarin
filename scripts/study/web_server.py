@@ -112,7 +112,7 @@ def history(logs=LOGS, days=14):
 
 def lesson_runner(argv, screen):
     import ai_lesson  # noqa: PLC0415 (heavy: only once a lesson starts)
-    ai_lesson.main(argv, screen=lambda material, tutor: screen.attach(tutor), where="the browser")
+    ai_lesson.main(argv, screen=lambda material, tutor: screen.attach(tutor, material), where="the browser")
 
 
 def services():

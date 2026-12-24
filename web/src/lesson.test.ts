@@ -54,6 +54,23 @@ describe('helpers', () => {
     expect(['A-D', '1 3', 'word', '??question'].some((s) => pressable(b(s)))).toBe(false)
   })
 
+  it('keeps the latest progress of the writing, counting the updates, until a new lesson', () => {
+    const job = { key: 'reading', emoji: '📖', title: 'Reading', state: 'writing' as const, done: 1, steps: 3, seconds: 4, problems: [] }
+    const state = run({ type: 'started' }, { type: 'material', done: 1, total: 9, jobs: [job] },
+      { type: 'material', done: 2, total: 9, jobs: [{ ...job, done: 2 }] })
+    expect(state.material).toMatchObject({ done: 2, total: 9, version: 2 })
+    expect(reduce(state, { type: 'started' }).material).toBeNull()
+  })
+
+  it('knows an answer is being checked: a graded question, really answered, until the next question', () => {
+    const graded = prompt(1, { buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: 'bad item', send: '!', key: '!' }] })
+    expect(run(graded, { type: 'answered', id: 1, text: '因为他想去' }).checking).toBe(true)
+    expect(run(graded, { type: 'answered', id: 1, text: '' }).checking).toBe(false)          // skipped
+    expect(run(graded, { type: 'answered', id: 1, text: '?' }).checking).toBe(false)         // pinyin, not an answer
+    expect(run(prompt(2), { type: 'answered', id: 2, text: 'A' }).checking).toBe(false)      // a "Press Enter" kind
+    expect(run(graded, { type: 'answered', id: 1, text: 'x' }, prompt(3)).checking).toBe(false)
+  })
+
   it('reads a word bag line', () => {
     expect(bag({ kind: 'line', spans: [['quiet', '   🎒 认为 · 觉得 · 以为']] })).toEqual(['认为', '觉得', '以为'])
     expect(bag({ kind: 'line', spans: [['', '你好']] })).toBeNull()

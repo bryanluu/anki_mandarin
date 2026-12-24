@@ -75,6 +75,9 @@ class WebScreen:
         self.slept = False
         self.active_at = clock()          # your last answer, click or "I'm here": the sleep timer watches it
         self.lock = threading.Lock()
+        self.material = None              # the Generation writing the lesson in the background
+        self.written = None               # what the page was last told about it
+        self.material_lock = threading.Lock()
 
     # -- events
     def emit(self, event):
@@ -153,7 +156,25 @@ class WebScreen:
         self.emphasis = re.compile("|".join(map(re.escape, found))) if found else None
 
     def loading(self, job):
-        self.emit({"type": "loading", "job": {"emoji": job.emoji, "title": job.title} if job else None})
+        self.emit({"type": "loading", "job": {"key": job.key, "emoji": job.emoji, "title": job.title} if job else None})
+
+    def material_changed(self):
+        """Generation.on_change: each part's state and steps, like the terminal app's 📦 overview. Called for
+        every line Qwen's writing prints, so only a change of state, step or problem is sent; the page counts
+        the seconds itself."""
+        material = self.material
+        if material is None:
+            return
+        with self.material_lock:
+            jobs = [{"key": j.key, "emoji": j.emoji, "title": j.title, "state": j.state, "done": j.done(),
+                     "steps": j.steps, "seconds": round(material.seconds(j)), "problems": list(j.problems)}
+                    for j in list(material.jobs.values())]
+            now = [(j["state"], j["done"], j["problems"]) for j in jobs]
+            if now == self.written:
+                return
+            self.written = now
+            done, total = material.progress()
+            self.emit({"type": "material", "done": done, "total": total, "jobs": jobs})
 
     def notice(self, text):
         """The sleep timer's warning: the page shows it with "I'm here" and "Stop the lesson"."""
@@ -209,11 +230,16 @@ class WebScreen:
             self.events = []
         self.key, self.emphasis, self.stopping, self.slept, self.tutor = None, None, False, False, None
         self.lines, self.choices, self.transcript = [], [], []
+        self.material, self.written = None, None
         self.emit({"type": "started"})
 
-    def attach(self, tutor):
-        """The lesson is ready, with this tutor. Returns the screen, for ai_lesson.main."""
-        self.tutor = tutor
+    def attach(self, tutor, material=None):
+        """The lesson is ready, with this tutor and the Generation writing it (None: written already).
+        Returns the screen, for ai_lesson.main."""
+        self.tutor, self.material, self.written = tutor, material, None
+        if material is not None:
+            material.on_change = self.material_changed
+            self.material_changed()
         return self
 
     def run(self, lesson):

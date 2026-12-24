@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, ServerEvent, Span } from './protocol'
+import type { Button, Job, ServerEvent, Span } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -39,7 +39,12 @@ export interface LessonState {
   entries: Record<string, Entry[]>
   /** The question waiting for an answer, if any. */
   asking: Question | null
-  loading: { emoji: string; title: string } | null
+  /** The part this section waits for, while Qwen is still writing it. */
+  loading: { key: string; emoji: string; title: string } | null
+  /** The lesson being written in the background: steps done of all, and each part. Null: written already. */
+  material: { done: number; total: number; jobs: Job[]; version: number } | null
+  /** An answer went off to be checked (by Qwen, for most questions) and the next question isn't here yet. */
+  checking: boolean
   notice: string | null
   tutor: TutorMessage[]
   help: string[] | null
@@ -56,6 +61,8 @@ export const empty: LessonState = {
   entries: {},
   asking: null,
   loading: null,
+  material: null,
+  checking: false,
   notice: null,
   tutor: [],
   help: null,
@@ -74,13 +81,13 @@ function append(state: LessonState, section: string, entry: Entry): Record<strin
   return { ...state.entries, [section]: [...(state.entries[section] ?? []), entry] }
 }
 
-/** The same question, answered, in its section's entries. */
-function settle(state: LessonState, id: number, answer: string | null): Record<string, Entry[]> {
-  const entries: Record<string, Entry[]> = {}
-  for (const [key, list] of Object.entries(state.entries)) {
-    entries[key] = list.map((e) => (e.kind === 'question' && e.id === id ? { ...e, answer } : e))
+/** The same question with `change` made (its answer, its verdict), in whichever section it is. */
+function settle(entries: Record<string, Entry[]>, id: number, change: Partial<Question>): Record<string, Entry[]> {
+  const out: Record<string, Entry[]> = {}
+  for (const [key, list] of Object.entries(entries)) {
+    out[key] = list.map((e) => (e.kind === 'question' && e.id === id ? { ...e, ...change } : e))
   }
-  return entries
+  return out
 }
 
 /** A server event, or `reset`: the page reconnected and the server is about to replay the lesson. */
@@ -96,8 +103,10 @@ export function reduce(state: LessonState, event: Action): LessonState {
       return { ...state, plan: event.minutes, session: event.session }
     case 'section':
       return { ...state, section: event.key, help: null }
-    case 'line':
-      return { ...state, entries: append(state, where(state, event.section), { kind: 'line', spans: event.spans }) }
+    case 'line': {
+      const entries = append(state, where(state, event.section), { kind: 'line', spans: event.spans })
+      return { ...state, entries }
+    }
     case 'prompt': {
       const question: Question = {
         kind: 'question',
@@ -107,18 +116,25 @@ export function reduce(state: LessonState, event: Action): LessonState {
         hints: event.actions.filter(([key]) => !pressable({ send: key, key, label: '' }) && key !== 'Enter'),
         choices: event.choices,
       }
-      return { ...state, asking: question, late: false, entries: append(state, where(state, event.section), question) }
+      return { ...state, asking: question, late: false, checking: false, entries: append(state, where(state, event.section), question) }
     }
-    case 'answered':
+    case 'answered': {
+      // A graded question (one with "!" for a bad item) is checked, unless it was skipped or a command.
+      const graded = state.asking?.id === event.id && state.asking.buttons.some((b) => b.send === '!')
+      const said = (event.text ?? '').trim()
       return {
         ...state,
+        checking: graded && said !== '' && !/^[:?!]/.test(said),
         asking: state.asking?.id === event.id ? null : state.asking,
-        entries: settle(state, event.id, event.text),
+        entries: settle(state.entries, event.id, { answer: event.text }),
       }
+    }
     case 'late':
       return { ...state, late: true }
     case 'loading':
       return { ...state, loading: event.job }
+    case 'material':
+      return { ...state, material: { done: event.done, total: event.total, jobs: event.jobs, version: (state.material?.version ?? 0) + 1 } }
     case 'notice':
       return { ...state, notice: event.text }
     case 'tutor': {
@@ -133,7 +149,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
     case 'help':
       return { ...state, help: event.lines }
     case 'ended':
-      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null }
+      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null, checking: false }
   }
 }
 

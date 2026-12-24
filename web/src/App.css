@@ -169,7 +169,33 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .footer__link:hover, .footer__link:focus-visible { color: var(--ink); background: var(--mark-bg); transform: scale(1.04); }
 .footer__link:active { transform: scale(0.97); }
 
+/* Qwen's progress: a spinner, the lesson being written (like the terminal app's ⏳ 7/19), its parts */
+.spinner { display: inline-block; width: 0.9em; height: 0.9em; vertical-align: -0.12em; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+.spinner.small { width: 0.7em; height: 0.7em; margin-left: 0.35em; border-width: 1.5px; }
+.tab.active .spinner { border-color: color-mix(in srgb, var(--accent-ink) 35%, transparent); border-top-color: var(--accent-ink); }
+.elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
+.working { display: flex; justify-content: center; align-items: center; gap: 0.45rem; }
+.writing { margin-bottom: 0.6rem; position: relative; }
+.writing-bar { width: 100%; display: block; text-align: left; min-height: 0; padding: 0.45rem 0.8rem 0.65rem; font-size: 0.88rem; color: var(--muted); }
+.writing.all-written .writing-bar { width: auto; padding-bottom: 0.45rem; }
+.writing-label { display: flex; align-items: center; gap: 0.4rem; }
+.writing-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.meter { position: absolute; left: 0.8rem; right: 0.8rem; top: calc(0.45rem + 1.55em * 0.88 + 0.3rem); pointer-events: none;
+  display: block; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 15%, transparent); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 0.6s var(--ease); }
+.writing.all-written .meter { display: none; }
+.jobs { list-style: none; margin: 0.4rem 0 0; padding: 0.6rem 0.9rem; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); font-size: 0.9rem; display: grid; gap: 0.25rem; animation: rise var(--calm) var(--ease); }
+.job { display: grid; grid-template-columns: 1.6rem 1fr auto 4.5rem; align-items: baseline; }
+.job-steps, .job-time { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.job.writing .job-title { font-weight: 600; }
+.job.waiting { color: var(--muted); }
+.job-problem { grid-column: 2 / -1; color: var(--slip); font-size: 0.85rem; }
+.job-note { color: var(--muted); font-size: 0.82rem; margin-top: 0.3rem; }
+
 /* ---- motion ---- */
+@keyframes spin { to { transform: rotate(360deg); } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
