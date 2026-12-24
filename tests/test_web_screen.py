@@ -135,11 +135,13 @@ def test_tutor_questions_and_help_are_answered_and_the_question_comes_back():
     assert got == ["A"]
 
 
-def test_attach_starts_a_fresh_lesson():
+def test_reset_starts_a_fresh_lesson():
     screen = ws.WebScreen()
     screen.out("old lesson")
-    screen.attach(None)
-    assert [e["type"] for e in screen.events] == ["started"]
+    screen.reset()
+    screen.out("✅ Anki is open.")
+    assert screen.attach("tutor") is screen and screen.tutor == "tutor"
+    assert [e["type"] for e in screen.events] == ["started", "line"]
     screen.ended("🏁 Done")
     assert screen.events[-1] == {"type": "ended", "text": "🏁 Done", "slept": False}
 

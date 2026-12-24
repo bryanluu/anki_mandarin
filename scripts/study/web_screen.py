@@ -203,13 +203,17 @@ class WebScreen:
         self.emit({"type": "tutor", "question": asked, "answer": reply})
 
     # -- what the server calls around a lesson
-    def attach(self, tutor):
-        """Ready for a new lesson, with this tutor. Returns the screen, for ai_lesson.main."""
+    def reset(self):
+        """A new lesson starts: the page clears (for tabs that connect later too)."""
         with self.lock:
             self.events = []
-        self.tutor, self.key, self.emphasis, self.stopping, self.slept = tutor, None, None, False, False
+        self.key, self.emphasis, self.stopping, self.slept, self.tutor = None, None, False, False, None
         self.lines, self.choices, self.transcript = [], [], []
         self.emit({"type": "started"})
+
+    def attach(self, tutor):
+        """The lesson is ready, with this tutor. Returns the screen, for ai_lesson.main."""
+        self.tutor = tutor
         return self
 
     def run(self, lesson):
