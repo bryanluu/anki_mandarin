@@ -1,0 +1,104 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import type { Backend } from './backend'
+import type { ClientMessage, ServerEvent } from './protocol'
+
+/** A backend that records what the page sends, and lets the test play the server. */
+function fake() {
+  let emit: (e: ServerEvent) => void = () => {}
+  const sent: ClientMessage[] = []
+  const backend: Backend = {
+    demo: false,
+    connect(onEvent, onOpen) {
+      emit = onEvent
+      onOpen()
+      return () => {}
+    },
+    send: (m) => void sent.push(m),
+    status: async () => ({ running: null, here: false, anki: true, ollama: true }),
+    history: async () => [],
+    ignore: async () => null,
+    start: vi.fn(async () => null),
+    stop: async () => null,
+  }
+  return { backend, sent, play: (...events: ServerEvent[]) => act(() => events.forEach((e) => emit(e))) }
+}
+
+const question: ServerEvent = {
+  type: 'prompt', id: 7, section: 'reading', text: '他为什么去北京？', choices: ['A', 'B'],
+  actions: [['A-D', 'choose'], ['Enter', 'skip'], ['?', 'show pinyin'], [':q', 'stop']],
+  buttons: [{ label: 'choose', send: 'A-D', key: 'A-D' }, { label: 'skip', send: '', key: 'Enter' },
+    { label: 'show pinyin', send: '?', key: '?' }, { label: '⏹ stop', send: ':q', key: ':q' }],
+}
+
+describe('App', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    location.hash = ''
+  })
+
+  it('starts a lesson with the settings as flags, and shows it', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    render(<App backend={backend} />)
+    await user.click(await screen.findByRole('button', { name: /start or continue/i }))
+    expect(backend.start).toHaveBeenCalledWith([])
+    await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 }, { type: 'section', key: 'reading' },
+      { type: 'line', section: 'reading', spans: [['who0', '王静：'], ['', '你去哪儿？']] })
+    expect(screen.getByText('王静：')).toHaveClass('s-who0')
+    expect(screen.getByRole('button', { name: /reading/i })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('answers by tapping a choice, by typing, or with a key button', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' }, question)
+    const card = screen.getByRole('region', { name: 'Question' })
+    expect(within(card).getByRole('textbox', { name: 'Your answer' })).toHaveFocus()     // ready to type
+    await user.click(within(card).getByRole('button', { name: 'B' }))
+    await user.type(within(card).getByRole('textbox', { name: 'Your answer' }), '因为他想去{Enter}')
+    await user.click(within(card).getByRole('button', { name: /show pinyin/ }))
+    expect(sent).toEqual([
+      { type: 'answer', id: 7, text: 'B' },
+      { type: 'answer', id: 7, text: '因为他想去' },
+      { type: 'answer', id: 7, text: '?' },
+    ])
+    expect(within(card).queryByRole('button', { name: /choose/ })).toBeNull()             // A-D is a hint, not a button
+    await play({ type: 'answered', id: 7, text: 'B' })
+    expect(screen.queryByRole('region', { name: 'Question' })).toBeNull()
+    expect(screen.getByText('▶ B')).toBeInTheDocument()
+  })
+
+  it('shows the sleep timer notice with its two buttons', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, question, { type: 'notice', text: '⏰ Still there?' })
+    await user.click(screen.getByRole('button', { name: /I'm here/ }))
+    await user.click(screen.getByRole('button', { name: /Stop the lesson/ }))
+    expect(sent).toEqual([{ type: 'here' }, { type: 'gone' }])
+  })
+
+  it('opens the tutor and the help from the keyboard and closes them with Escape', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' })
+    await user.click(screen.getByRole('button', { name: 'Tutor' }))
+    await user.type(screen.getByRole('textbox', { name: 'Your question' }), '甚至 vs 连{Enter}')
+    expect(sent).toEqual([{ type: 'tutor', question: '甚至 vs 连' }])
+    await user.click(document.body)
+    await user.keyboard('?')
+    expect(screen.getByRole('dialog', { name: 'Help' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await play({ type: 'help', lines: ['Keys', '   Enter  skip'] })                         // :help from the lesson
+    expect(screen.getByRole('dialog', { name: 'Help' })).toHaveTextContent(/Enter\s+skip/)
+  })
+})
