@@ -1,6 +1,6 @@
 {
   "name": "Anki Mandarin",
-  "short_name": "Anki Mandarin",
+  "short_name": "AM Trainer",
   "description": "Daily Mandarin lessons, written and graded by a local LLM, with the new words added to Anki.",
   "start_url": "./",
   "scope": "./",

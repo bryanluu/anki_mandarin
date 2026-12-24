@@ -113,7 +113,7 @@ Its output: `journalctl --user -u anki-mandarin-bot -f`. After changing the code
 
 The lesson also runs as a web page: buttons for the keys, a tutor panel, the lesson's history (with "Don't count") and settings. It's reachable from your own devices only, over Tailscale, at https://main-framework.shire-tegu.ts.net:10000. Like the bot, it checks Anki and Ollama before each lesson and opens Anki if needed. One lesson runs at a time, in whichever of the terminal, Telegram and the browser started it; the others say where it is. A page that loses its connection reconnects and catches up, so you can also switch from the iPad to the iPhone mid-lesson.
 
-**On the Home Screen:** open the address on the iPhone or iPad, then Share → Add to Home Screen (in Firefox: ☰ → Share). Added from Safari, it opens full screen like an app, as "Anki Mandarin" with the 汉 icon. Tailscale must be connected.
+**On the Home Screen:** open the address on the iPhone or iPad, then Share → Add to Home Screen (in Firefox: ☰ → Share). Added from Safari, it opens full screen like an app, as "AM Trainer" (short for Anki Mandarin) with the 汉 icon. Tailscale must be connected.
 
 **A demo** with a recorded lesson, for anyone, is at https://bryanluu.github.io/anki_mandarin/. Answers there are checked against the expected text only, with no LLM.
 

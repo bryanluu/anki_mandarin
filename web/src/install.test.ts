@@ -19,10 +19,12 @@ function pngSize(path: string): string {
 }
 
 describe('installing the app', () => {
-  it('is named Anki Mandarin everywhere iOS and Android look', () => {
+  it('is Anki Mandarin, with the short label AM Trainer under its Home Screen icon', () => {
     expect(manifest.name).toBe('Anki Mandarin')
     expect(head).toContain('<title>Anki Mandarin</title>')
-    expect(head).toContain('name="apple-mobile-web-app-title" content="Anki Mandarin"')
+    expect(manifest.short_name).toBe('AM Trainer')
+    expect(head).toContain('name="apple-mobile-web-app-title" content="AM Trainer"')
+    expect(manifest.short_name.length).toBeLessThanOrEqual(12) // longer labels are cut off ("Anki Mandar…")
   })
 
   it('has icons of the sizes it says, at paths that work under any base', () => {
