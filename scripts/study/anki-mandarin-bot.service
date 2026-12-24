@@ -1,15 +1,15 @@
 # The Telegram lesson bot as a user service: starts with the computer, restarts if it stops.
-# Install (once):  systemctl --user enable --now "$PWD/scripts/study/anki-mandarin-bot.service"
+# A template: `make services` fills in @REPO@ and @PYTHON@ and installs it in ~/.config/systemd/user/.
 # Its output:      journalctl --user -u anki-mandarin-bot -f
-# After a code change:  systemctl --user restart anki-mandarin-bot
+# After a code change:  make services (or systemctl --user restart anki-mandarin-bot)
 [Unit]
 Description=Telegram bot for the daily HSK 4 lessons
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-WorkingDirectory=%h/Programming/Projects/anki_mandarin
-ExecStart=/usr/bin/python3 scripts/study/telegram_bot.py
+WorkingDirectory=@REPO@
+ExecStart=@PYTHON@ scripts/study/telegram_bot.py
 Restart=always
 RestartSec=10
 Environment=PYTHONUNBUFFERED=1

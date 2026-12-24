@@ -1,16 +1,16 @@
 # The web app's server as a user service: starts with the computer, restarts if it stops.
-# Install (once):  systemctl --user enable --now "$PWD/scripts/study/anki-mandarin-web.service"
+# A template: `make services` fills in @REPO@ and @PYTHON@ and installs it in ~/.config/systemd/user/.
 # Its output:      journalctl --user -u anki-mandarin-web -f
-# After a code change:  systemctl --user restart anki-mandarin-web
 # It listens on 127.0.0.1:8770 only; `tailscale serve` makes it reachable from your tailnet (see the guide).
+# After a code change:  make services (or systemctl --user restart anki-mandarin-web)
 [Unit]
 Description=Web app for the daily HSK 4 lessons
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-WorkingDirectory=%h/Programming/Projects/anki_mandarin
-ExecStart=/usr/bin/python3 scripts/study/web_server.py
+WorkingDirectory=@REPO@
+ExecStart=@PYTHON@ scripts/study/web_server.py
 Restart=always
 RestartSec=10
 Environment=PYTHONUNBUFFERED=1
