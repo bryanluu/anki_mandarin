@@ -1,0 +1,3372 @@
+{
+"date": "2026-12-23",
+"events": [
+{
+"type": "plan",
+"minutes": {
+"intro": 1,
+"warmup": 0,
+"reading": 6,
+"words": 8,
+"grammar": 4,
+"practice": 8,
+"anki": 28
+},
+"session": 55
+},
+{
+"type": "section",
+"key": "intro"
+},
+{
+"type": "line",
+"section": "intro",
+"spans": []
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"title",
+"🎓  HSK 4 lesson · 2026-12-23"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"Texts: 4A-L03-T3, 4A-L03-T4"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": []
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"title",
+"🆕 New words (2):"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   "
+],
+[
+"word",
+"手指"
+],
+[
+"",
+"  "
+],
+[
+"pinyin",
+"shǒuzhǐ"
+],
+[
+"",
+"  noun  finger"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   "
+],
+[
+"word",
+"个人"
+],
+[
+"",
+"  "
+],
+[
+"pinyin",
+"gèrén"
+],
+[
+"",
+"  noun  individual "
+],
+[
+"quiet",
+"(person)"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": []
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"title",
+"📅 Plan "
+],
+[
+"quiet",
+"(about 55 min)"
+],
+[
+"title",
+":"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   🎓 Intro  1 min"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   📖 Reading  6 min"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   🆕 New words  8 min"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   📐 Grammar  4 min"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   ✏️ Practice  8 min"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"",
+"   🗂️ Anki review  about 28 min "
+],
+[
+"quiet",
+"(adjusted to the time you actually use)"
+]
+]
+},
+{
+"type": "line",
+"section": "intro",
+"spans": []
+},
+{
+"type": "line",
+"section": "intro",
+"spans": [
+[
+"title",
+"📈 After today: about 0 new words left in the lesson sources."
+]
+]
+},
+{
+"type": "prompt",
+"id": 1,
+"section": "intro",
+"text": "Press Enter to start",
+"actions": [
+[
+"Enter",
+"continue"
+],
+[
+"?word",
+"look up"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "continue",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": []
+},
+{
+"type": "section",
+"key": "reading"
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"title",
+"📖  Reading 1/2   4A-L03-T3"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"你的手怎么了？手指流血了。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"刚才切菜，我不小心切到了手指。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"严重吗？要不要去医院看看？"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"不用，只是有点疼，手指甚至有点麻。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"以后做饭要小心，别再用那把快刀了。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"我知道了，谢谢你关心我。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"title",
+"🧠 "
+],
+[
+"count",
+"1/1"
+],
+[
+"title",
+" · Comprehension"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   乙的手指是怎么受伤的？"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"A"
+],
+[
+"",
+". 切菜的时候"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"B"
+],
+[
+"",
+". 洗碗的时候"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"C"
+],
+[
+"",
+". 打球的时候"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"D"
+],
+[
+"",
+". 走路的时候"
+]
+]
+},
+{
+"type": "prompt",
+"id": 2,
+"section": "reading",
+"text": "Letter (A-D)",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [
+"A",
+"B",
+"C",
+"D"
+],
+"expected": "A",
+"skipped": 38
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"A. 切菜的时候"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"plain",
+"💬 English"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"What happened to your hand? Your finger is bleeding."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"Just now while cutting vegetables, I accidentally cut my finger."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"Is it serious? Do you want to go to the hospital?"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"No need, it just hurts a little; my finger is even a bit numb."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"Be careful when cooking later, don't use that sharp knife again."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"I understand, thank you for caring about me."
+]
+]
+},
+{
+"type": "prompt",
+"id": 3,
+"section": "reading",
+"text": "Press Enter for the next section",
+"actions": [
+[
+"Enter",
+"continue"
+],
+[
+"?word",
+"look up"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "continue",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"title",
+"📖  Reading 2/2   4A-L03-T4"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"最近我总接到陌生电话，特别烦。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"是不是有人把你的个人信息卖给别人了？"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"有可能。我在那家网站上填过电话号码。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"那你以后别再随便填个人信息了。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"你说得对，于是我决定删掉不用的软件。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"这样应该能少接一些骚扰电话。"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"title",
+"🧠 "
+],
+[
+"count",
+"1/1"
+],
+[
+"title",
+" · Comprehension"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   为什么A总接到陌生电话？"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"A"
+],
+[
+"",
+". 他的个人信息可能被卖了"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"B"
+],
+[
+"",
+". 他认识太多人"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"C"
+],
+[
+"",
+". 他打错了很多电话"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"D"
+],
+[
+"",
+". 他换了新手机号"
+]
+]
+},
+{
+"type": "prompt",
+"id": 4,
+"section": "reading",
+"text": "Letter (A-D)",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [
+"A",
+"B",
+"C",
+"D"
+],
+"expected": "A",
+"skipped": 65
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"A. 他的个人信息可能被卖了"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "reading",
+"spans": []
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"plain",
+"💬 English"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"Recently I keep getting calls from strangers; it's very annoying."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"Did someone sell your personal information to others?"
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"It's possible. I entered my phone number on that website."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"Then don't casually enter personal information again."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who0",
+"A："
+],
+[
+"",
+"You're right, so I decided to delete the apps I don't use."
+]
+]
+},
+{
+"type": "line",
+"section": "reading",
+"spans": [
+[
+"",
+"   "
+],
+[
+"who1",
+"B："
+],
+[
+"",
+"That way you should get fewer nuisance calls."
+]
+]
+},
+{
+"type": "prompt",
+"id": 5,
+"section": "reading",
+"text": "Press Enter for the next section",
+"actions": [
+[
+"Enter",
+"continue"
+],
+[
+"?word",
+"look up"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "continue",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": []
+},
+{
+"type": "section",
+"key": "words"
+},
+{
+"type": "line",
+"section": "words",
+"spans": []
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"title",
+"🆕  New words   2 cards"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": []
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"title",
+"🆕 "
+],
+[
+"count",
+"1/2"
+],
+[
+"title",
+"   手指   "
+],
+[
+"pinyin",
+"shǒu zhǐ"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"",
+"   noun: finger"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"",
+"   • 我的手指受伤了，很疼。 "
+],
+[
+"quiet",
+"(My finger is hurt and it hurts a lot.)"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"",
+"   • 他用手指着墙上的地图。 "
+],
+[
+"quiet",
+"(He is pointing at the map on the wall.)"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"quiet",
+"   💡 "
+],
+[
+"word",
+"手指"
+],
+[
+"quiet",
+" means fingers of the hand; toes are "
+],
+[
+"word",
+"脚趾"
+],
+[
+"quiet",
+"."
+]
+]
+},
+{
+"type": "prompt",
+"id": 6,
+"section": "words",
+"text": "Press Enter for the next word",
+"actions": [
+[
+"Enter",
+"continue"
+],
+[
+"?word",
+"look up"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "continue",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": []
+},
+{
+"type": "line",
+"section": "words",
+"spans": []
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"title",
+"🆕 "
+],
+[
+"count",
+"2/2"
+],
+[
+"title",
+"   个人   "
+],
+[
+"pinyin",
+"gè rén"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"",
+"   noun: individual; personal"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"",
+"   • 这只是我个人的看法。 "
+],
+[
+"quiet",
+"(This is just my personal view.)"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"",
+"   • 每个人都有自己的生活习惯。 "
+],
+[
+"quiet",
+"(Everyone has their own living habits.)"
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"quiet",
+"   💡 In "
+],
+[
+"word",
+"每个人"
+],
+[
+"quiet",
+", "
+],
+[
+"word",
+"个"
+],
+[
+"quiet",
+" is a measure word; "
+],
+[
+"word",
+"个人"
+],
+[
+"quiet",
+" as a unit means \"individual/personal\", as in "
+],
+[
+"word",
+"个人意见"
+],
+[
+"quiet",
+"."
+]
+]
+},
+{
+"type": "line",
+"section": "words",
+"spans": [
+[
+"",
+"   🏷️ spoken"
+]
+]
+},
+{
+"type": "prompt",
+"id": 7,
+"section": "words",
+"text": "Press Enter to continue",
+"actions": [
+[
+"Enter",
+"continue"
+],
+[
+"?word",
+"look up"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "continue",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": []
+},
+{
+"type": "section",
+"key": "grammar"
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": []
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"title",
+"📐  Grammar"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": []
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"title",
+"📐 "
+],
+[
+"pattern",
+"甚至"
+],
+[
+"title",
+"   (4A-L03-T3)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"plain",
+"   💬 Even — introduces an extreme or surprising example that goes further than what you just said."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"plain",
+"   🧩 clause 1，"
+],
+[
+"pattern",
+"甚至"
+],
+[
+"plain",
+" + clause/phrase 2 "
+],
+[
+"quiet",
+"(the extreme item; often with 还 or 也)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   • Usually mid-sentence, before the most surprising item, often after a comma."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   • Often used in lists: A、B、"
+],
+[
+"pattern",
+"甚至"
+],
+[
+"",
+"C, to add an extreme final example."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   • Common mistake: putting it before the first item — it must come before the extreme one."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   "
+],
+[
+"key",
+"1"
+],
+[
+"",
+". 在"
+],
+[
+"name",
+"中国"
+],
+[
+"",
+"网购，不仅选择多、价格不高，而且送货很快，很多留学生"
+],
+[
+"pattern",
+"甚至"
+],
+[
+"",
+"改变了自己的购物习惯。 "
+],
+[
+"quiet",
+"(Shopping online in China: not only is there a lot of choice and low prices, but delivery is fast too; many international students even changed their shopping habits.)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   "
+],
+[
+"key",
+"2"
+],
+[
+"",
+". 高铁速度（"
+],
+[
+"pinyin",
+"sùdù"
+],
+[
+"",
+", speed）真快，"
+],
+[
+"pattern",
+"甚至"
+],
+[
+"",
+"还没看清楚，它就已经开过去了。 "
+],
+[
+"quiet",
+"(The high-speed train is really fast — even before you can see clearly, it has already gone past.)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   "
+],
+[
+"key",
+"3"
+],
+[
+"",
+". 这个小区真不错，有小花园、球场，"
+],
+[
+"pattern",
+"甚至"
+],
+[
+"",
+"还有一个超市。 "
+],
+[
+"quiet",
+"(This neighborhood is really nice: it has a small garden, a sports court, and even a supermarket.)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": []
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"title",
+"📐 承接复句   ……，"
+],
+[
+"pattern",
+"于是"
+],
+[
+"title",
+"……   (4A-L03-T4)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"plain",
+"   💬 "
+],
+[
+"pattern",
+"于是"
+],
+[
+"plain",
+" joins two clauses meaning \"so, and so then\": the second clause is the result or the next action after the first."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"plain",
+"   🧩 Clause 1 "
+],
+[
+"quiet",
+"(cause or earlier event)"
+],
+[
+"plain",
+"，"
+],
+[
+"pattern",
+"于是"
+],
+[
+"plain",
+" + "
+],
+[
+"quiet",
+"(subject)"
+],
+[
+"plain",
+" + verb phrase 2"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   • "
+],
+[
+"pattern",
+"于是"
+],
+[
+"",
+" always starts the second clause, right after the comma; never put it in the first clause."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   • Slightly formal and common in writing and narration; 所以 is more neutral in speech."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   • The subject can be left out in the second clause if it is the same as in the first."
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   "
+],
+[
+"key",
+"1"
+],
+[
+"",
+". 在提供这些信息时，我们也会担心：我的个人信息能否得到保护？"
+],
+[
+"pattern",
+"于是"
+],
+[
+"",
+"，有人在网上说出了自己的担心。 "
+],
+[
+"quiet",
+"(When we provide this information, we also worry: will my personal information be protected? So some people posted their worries online.)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   "
+],
+[
+"key",
+"2"
+],
+[
+"",
+". 她从小就想当医生，"
+],
+[
+"pattern",
+"于是"
+],
+[
+"",
+"上大学时就选择了学医。 "
+],
+[
+"quiet",
+"(She had wanted to be a doctor since she was little, so when she went to university she chose to study medicine.)"
+]
+]
+},
+{
+"type": "line",
+"section": "grammar",
+"spans": [
+[
+"",
+"   "
+],
+[
+"key",
+"3"
+],
+[
+"",
+". 最近总感冒，"
+],
+[
+"pattern",
+"于是"
+],
+[
+"",
+"他决定病好后就开始锻炼身体。 "
+],
+[
+"quiet",
+"(He has been catching colds a lot lately, so he decided to start exercising regularly once he recovered.)"
+]
+]
+},
+{
+"type": "prompt",
+"id": 8,
+"section": "grammar",
+"text": "Press Enter for practice",
+"actions": [
+[
+"Enter",
+"continue"
+],
+[
+"?",
+"show pinyin"
+],
+[
+"?word",
+"look up"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "continue",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "show pinyin",
+"send": "?",
+"key": "?"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": []
+},
+{
+"type": "section",
+"key": "practice"
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"✏️  Practice   7 items"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"✏️ 1/7 · Fill in the blank"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   妹妹的"
+],
+[
+"blank",
+"____"
+],
+[
+"",
+"又细又长,很好看。"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   "
+],
+[
+"quiet",
+"(My little sister's fingers are thin and long, and they look very nice.)"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"quiet",
+"   🎒 "
+],
+[
+"word",
+"手指"
+],
+[
+"quiet",
+" · "
+],
+[
+"word",
+"个人"
+]
+]
+},
+{
+"type": "prompt",
+"id": 9,
+"section": "practice",
+"text": "The missing word",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"?",
+"show pinyin"
+],
+[
+"?word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "show pinyin",
+"send": "?",
+"key": "?"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [],
+"expected": "手指",
+"skipped": 126
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"手指"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"slip",
+"🔀 "
+],
+[
+"count",
+"2/7"
+],
+[
+"slip",
+" · Rearrange the sentence"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"1"
+],
+[
+"",
+". 喜欢"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"2"
+],
+[
+"",
+". 个人"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"3"
+],
+[
+"",
+". 喝咖啡"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"4"
+],
+[
+"",
+". 不"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"5"
+],
+[
+"",
+". 我"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   "
+],
+[
+"quiet",
+"(I personally don't like drinking coffee.)"
+]
+]
+},
+{
+"type": "prompt",
+"id": 10,
+"section": "practice",
+"text": "The numbers in order, e.g. 3 1 2 4 (or type the sentence)",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"?word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [
+"1",
+"2",
+"3",
+"4",
+"5"
+],
+"expected": "我个人不喜欢喝咖啡",
+"skipped": 136
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"我个人不喜欢喝咖啡"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"slip",
+"🔀 "
+],
+[
+"count",
+"3/7"
+],
+[
+"slip",
+" · Rearrange the sentence"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"1"
+],
+[
+"",
+". 用"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"2"
+],
+[
+"",
+". 他"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"3"
+],
+[
+"",
+". 手指"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"4"
+],
+[
+"",
+". 手机屏幕"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"     "
+],
+[
+"key",
+"5"
+],
+[
+"",
+". 点"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   "
+],
+[
+"quiet",
+"(He taps the phone screen with his finger.)"
+]
+]
+},
+{
+"type": "prompt",
+"id": 11,
+"section": "practice",
+"text": "The numbers in order, e.g. 3 1 2 4 (or type the sentence)",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"?word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [
+"1",
+"2",
+"3",
+"4",
+"5"
+],
+"expected": "他用手指点手机屏幕",
+"skipped": 146
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"他用手指点手机屏幕"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"title",
+"🌐 "
+],
+[
+"count",
+"4/7"
+],
+[
+"title",
+" · Translate into Chinese"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   Personally, I think this plan is very good."
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"quiet",
+"   🎒 "
+],
+[
+"word",
+"个人"
+],
+[
+"quiet",
+" · "
+],
+[
+"word",
+"手指"
+]
+]
+},
+{
+"type": "prompt",
+"id": 12,
+"section": "practice",
+"text": "Chinese sentence, using one of the words",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"?word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [],
+"expected": "我个人觉得这个计划很好。",
+"skipped": 152
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"我个人觉得这个计划很好。"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"title",
+"🌐 "
+],
+[
+"count",
+"5/7"
+],
+[
+"title",
+" · Translate into Chinese"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   My finger was hurt, so it hurts a lot."
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"quiet",
+"   🎒 "
+],
+[
+"word",
+"手指"
+],
+[
+"quiet",
+" · "
+],
+[
+"word",
+"个人"
+]
+]
+},
+{
+"type": "prompt",
+"id": 13,
+"section": "practice",
+"text": "Chinese sentence, using one of the words",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"?word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [],
+"expected": "我的手指受了伤，很疼。",
+"skipped": 158
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"我的手指受了伤，很疼。"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"title",
+"🌐 "
+],
+[
+"count",
+"6/7"
+],
+[
+"title",
+" · Translate into Chinese"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   This is a personal question; please don't tell others."
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"quiet",
+"   🎒 "
+],
+[
+"word",
+"个人"
+],
+[
+"quiet",
+" · "
+],
+[
+"word",
+"手指"
+]
+]
+},
+{
+"type": "prompt",
+"id": 14,
+"section": "practice",
+"text": "Chinese sentence, using one of the words",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"?word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [],
+"expected": "这是个人问题，请别告诉别人。",
+"skipped": 164
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"这是个人问题，请别告诉别人。"
+]
+],
+"feedback": true
+},
+{
+"type": "line",
+"section": "practice",
+"spans": []
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"title",
+"🔧 "
+],
+[
+"count",
+"7/7"
+],
+[
+"title",
+" · Correct the sentence"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   他去一个人旅行了。"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   "
+],
+[
+"quiet",
+"(it may have one mistake)"
+]
+]
+},
+{
+"type": "prompt",
+"id": 15,
+"section": "practice",
+"text": "The corrected sentence",
+"actions": [
+[
+"Enter",
+"skip"
+],
+[
+"ok",
+"already correct"
+],
+[
+"?word",
+"look up"
+],
+[
+"!",
+"bad item"
+],
+[
+":q",
+"stop"
+]
+],
+"buttons": [
+{
+"label": "skip",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "already correct",
+"send": "ok",
+"key": "ok"
+},
+{
+"label": "bad item",
+"send": "!",
+"key": "!"
+},
+{
+"label": "⏹ stop",
+"send": ":q",
+"key": ":q"
+}
+],
+"choices": [],
+"expected": "他一个人去旅行了。",
+"skipped": 170
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   ⏭️ Skipped. Answer: "
+],
+[
+"right",
+"他一个人去旅行了。"
+]
+],
+"feedback": true
+},
+{
+"type": "section",
+"key": "finish"
+},
+{
+"type": "line",
+"section": "finish",
+"spans": []
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"title",
+"🎯 Result: 0/9 correct"
+]
+],
+"result": true
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"bad",
+"   ❌ Comprehension: 0/2"
+]
+],
+"result": true
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"bad",
+"   ❌ Fill in the blank: 0/1"
+]
+],
+"result": true
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"bad",
+"   ❌ Rearrange the sentence: 0/2"
+]
+],
+"result": true
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"bad",
+"   ❌ Translate into Chinese: 0/3"
+]
+],
+"result": true
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"bad",
+"   ❌ Correct the sentence: 0/1"
+]
+],
+"result": true
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   🔁 To revisit: 个人 手指"
+]
+],
+"result": true
+},
+{
+"type": "line",
+"section": "finish",
+"spans": []
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"🗂️ Adding 2 new cards to Anki"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"  added: 手指"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"  added: 个人"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"good",
+"  ✅ Verified 2 added, 0 skipped."
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"good",
+"  ✅ Day marked done: 4A-L03-T3, 4A-L03-T4"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": []
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"⏱️ The lesson took 0 min, so today's Anki review gets 40 min."
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": []
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"⏱️ Anki time "
+],
+[
+"quiet",
+"(40 min budget)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"  Speed: 8s per review, 12s per learning view "
+],
+[
+"quiet",
+"(defaults, not enough review history yet)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"  Due today: 40 reviews, 0 learning, 2 new cards from this lesson"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"  Estimated time with limits 20 new / 200 reviews a day: about 7 min"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": []
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"slip",
+"⚠️ Sync skipped "
+],
+[
+"quiet",
+"(--no-sync)"
+],
+[
+"slip",
+". Sync before you review on your phone."
+]
+]
+},
+{
+"type": "section",
+"key": "anki"
+},
+{
+"type": "line",
+"section": "anki",
+"spans": []
+},
+{
+"type": "line",
+"section": "anki",
+"spans": [
+[
+"title",
+"⏰  Anki review"
+]
+]
+},
+{
+"type": "line",
+"section": "anki",
+"spans": [
+[
+"",
+"Time to start the day's Anki review!"
+]
+]
+},
+{
+"type": "line",
+"section": "anki",
+"spans": [
+[
+"",
+"   ⏲️ Set a timer for 40 minutes."
+]
+]
+},
+{
+"type": "line",
+"section": "anki",
+"spans": [
+[
+"",
+"   About 40 reviews + 2 new cards."
+]
+]
+},
+{
+"type": "prompt",
+"id": 16,
+"section": "anki",
+"text": "Press Enter to start the review",
+"actions": [
+[
+"Enter",
+"start the review"
+],
+[
+"p",
+"pause first"
+]
+],
+"buttons": [
+{
+"label": "start the review",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "☕ pause first",
+"send": "p",
+"key": "p"
+}
+],
+"choices": []
+},
+{
+"type": "prompt",
+"id": 17,
+"section": "anki",
+"text": "Press Enter when you have finished the review",
+"actions": [
+[
+"Enter",
+"review finished"
+],
+[
+"b",
+"finished after a break"
+]
+],
+"buttons": [
+{
+"label": "review finished",
+"send": "",
+"key": "Enter"
+},
+{
+"label": "⏸️ finished after a break",
+"send": "b",
+"key": "b"
+}
+],
+"choices": []
+},
+{
+"type": "section",
+"key": "finish"
+},
+{
+"type": "line",
+"section": "finish",
+"spans": []
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"⏱️ Time"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   🎓 Intro: 0 min "
+],
+[
+"quiet",
+"(plan 1, -1)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   📖 Reading: 0 min "
+],
+[
+"quiet",
+"(plan 6, -6)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   🆕 New words: 0 min "
+],
+[
+"quiet",
+"(plan 8, -8)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   📐 Grammar: 0 min "
+],
+[
+"quiet",
+"(plan 4, -4)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   ✏️ Practice: 0 min "
+],
+[
+"quiet",
+"(plan 8, -8)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   🗂️ Anki review: 0 min "
+],
+[
+"quiet",
+"(plan 28, -28)"
+]
+]
+},
+{
+"type": "line",
+"section": "finish",
+"spans": [
+[
+"",
+"   Total: 0 min "
+],
+[
+"quiet",
+"(plan 55)"
+]
+]
+}
+]
+}

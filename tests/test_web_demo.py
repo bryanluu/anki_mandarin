@@ -40,6 +40,26 @@ def test_a_whole_lesson_runs_offline_and_changes_nothing():
     assert fingerprint() == before                                   # no log, progress or cache written
 
 
+def line(text):
+    return {"type": "line", "section": "practice", "spans": [["", text]]}
+
+
+def test_a_recording_knows_each_expected_answer_and_marks_what_the_demo_replaces():
+    events = [{"type": "prompt", "id": 1, "text": "Letter (A-D)", "choices": ["A", "B"]}, {"type": "answered", "id": 1, "text": ""},
+              line("   ⏭️ Skipped. Answer: A. 切菜的时候"), line("💬 English"),
+              {"type": "prompt", "id": 2, "text": "Press Enter", "choices": []}, {"type": "answered", "id": 2, "text": ""},
+              {"type": "prompt", "id": 3, "text": "The missing word", "choices": []},
+              line("   ⏭️ Skipped. Answer: 手指"),
+              line("🎯 Result: 0/2 correct"), line("   ❌ Comprehension: 0/1"), line(""), line("🗂️ Adding 2 new cards")]
+    out = web_demo.recording(events)
+    assert [e["type"] for e in out].count("answered") == 0                         # the demo makes its own
+    prompts = {e["id"]: e for e in out if e["type"] == "prompt"}
+    assert prompts[1]["expected"] == "A" and prompts[3]["expected"] == "手指" and "expected" not in prompts[2]
+    assert out[prompts[1]["skipped"]]["feedback"] and out[prompts[3]["skipped"]]["feedback"]
+    assert [web_demo.text(e) for e in out if e.get("result")] == ["🎯 Result: 0/2 correct", "   ❌ Comprehension: 0/1"]
+    assert "result" not in out[-1] and not events[2].get("feedback")              # the input is left as it was
+
+
 def test_the_judge_stand_in_only_takes_exact_answers():
     assert web_demo.exact_only("any prompt")["verdict"] == "wrong"
     anki = web_demo.StandInAnki()
