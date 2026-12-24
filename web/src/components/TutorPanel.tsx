@@ -24,7 +24,13 @@ export function TutorPanel({ messages, running, onAsk, onClose }: Props) {
         {messages.map((m, i) => (
           <div key={i}>
             <p className="bubble you">{m.question}</p>
-            <p className="bubble owl">{m.answer ?? '…'}</p>
+            {m.answer === null || m.answer === undefined ? (
+              <p className="bubble owl typing" role="status" aria-label="The tutor is thinking">
+                <i /><i /><i />
+              </p>
+            ) : (
+              <p className="bubble owl">{m.answer}</p>
+            )}
           </div>
         ))}
       </div>

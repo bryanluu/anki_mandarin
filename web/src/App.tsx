@@ -128,7 +128,8 @@ export default function App({ backend }: { backend: Backend }) {
       )}
       {!connected && <p className="banner" role="alert">Reconnecting to the computer…</p>}
       {problem && <p className="banner" role="alert">{problem}</p>}
-      <main>
+      {/* key: a new <main> for each page, so its fade-in plays when the page changes. */}
+      <main key={page} className="page">
         {page === 'home' && <Home status={status} last={last} demo={backend.demo} onStart={start} onOpenLesson={() => go('lesson')} />}
         {page === 'lesson' && (
           <LessonView
