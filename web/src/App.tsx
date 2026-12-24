@@ -106,7 +106,7 @@ export default function App({ backend }: { backend: Backend }) {
   return (
     <div className={`app ${tutorOpen ? 'with-tutor' : ''}`}>
       <header className="top">
-        <a className="brand" href="#home" onClick={() => go('home')}>汉语 <span>HSK 4</span></a>
+        <a className="brand" href="#home" onClick={() => go('home')}><span className="brand-mark" aria-hidden="true">汉</span> Anki Mandarin</a>
         <nav aria-label="Pages">
           {PAGES.map((p) => (
             <a key={p.key} href={`#${p.key}`} aria-current={page === p.key ? 'page' : undefined} onClick={() => setPage(p.key)}>
