@@ -206,7 +206,7 @@ class Bot:
 
 def lesson_runner(argv, chat):
     import ai_lesson  # noqa: PLC0415 (heavy: only once a lesson starts)
-    ai_lesson.main(argv, screen=lambda material, tutor: chat.attach(tutor))
+    ai_lesson.main(argv, screen=lambda material, tutor: chat.attach(tutor), where="Telegram")
 
 
 def save_owner(owner, path=CONFIG):
