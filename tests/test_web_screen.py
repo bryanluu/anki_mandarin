@@ -1,0 +1,156 @@
+"""Tests for web_screen: the lesson as events for a browser. No server, no browser: listeners record."""
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "study"))
+import lesson_flow as f  # noqa: E402
+import web_screen as ws  # noqa: E402
+from prompts import ASLEEP, STOP, Prompt  # noqa: E402
+
+QUESTION = Prompt("\n   Answer (A-D) ▶ ", "Which one?", [("A-D", "choose"), ("Enter", "skip"), STOP])
+
+
+def until(check):
+    for _ in range(500):
+        if check():
+            return
+        time.sleep(0.01)
+    raise AssertionError("waited too long")
+
+
+def ask(screen, prompt):
+    got = []
+    thread = threading.Thread(target=lambda: got.append(screen.inp(prompt)), daemon=True)
+    thread.start()
+    until(lambda: screen.asking not in (None, -1))
+    return thread, got
+
+
+def of(events, kind):
+    return [e for e in events if e["type"] == kind]
+
+
+def test_lines_come_as_styled_spans_and_rules_are_left_out():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.section("reading")
+    screen.out("王静：你好！\n" + "─" * 20 + "\n   A. 他去了")
+    lines = of(seen, "line")
+    assert len(lines) == 2 and lines[0]["section"] == "reading"
+    assert "".join(t for _, t in lines[0]["spans"]) == "王静：你好！"
+    assert lines[0]["spans"][0] == ["name", "王静"]                          # the speaker has its own style
+    assert all(not s.startswith("class:") for s, _ in lines[1]["spans"])
+
+
+def test_a_question_becomes_buttons_and_choices_and_takes_one_answer():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.out("   A. 去\n   B. 来")
+    thread, got = ask(screen, QUESTION)
+    prompt = of(seen, "prompt")[-1]
+    assert prompt["choices"] == ["A", "B"] and prompt["text"] == "Which one?"
+    assert [b["label"] for b in prompt["buttons"]] == ["choose", "skip", "⏹ stop"]
+    assert [b["send"] for b in prompt["buttons"]] == ["A-D", "", ":q"]
+    assert not screen.answer(prompt["id"] + 1, "A")                        # not the question asked
+    assert screen.answer(prompt["id"], "B")
+    assert not screen.answer(prompt["id"], "A")                            # a second tab is too late
+    thread.join(2)
+    assert got == ["B"] and of(seen, "answered")[-1] == {"type": "answered", "id": prompt["id"], "text": "B"}
+
+
+def test_a_tab_that_connects_late_gets_the_lesson_so_far():
+    screen = ws.WebScreen()
+    screen.plan({"reading": 15}, 55)
+    screen.section("reading")
+    screen.out("你好")
+    late = []
+    replay = screen.listen(late.append)
+    assert [e["type"] for e in replay] == ["plan", "section", "line"]
+    screen.out("再见")
+    assert [e["type"] for e in late] == ["line"]                           # only what's new
+    screen.forget(late.append)
+    screen.out("again")
+    assert len(late) == 1
+
+
+def test_stop_now_at_a_question_or_at_the_next_one():
+    screen = ws.WebScreen()
+    thread, got = ask(screen, QUESTION)
+    screen.stop()
+    thread.join(2)
+    assert got == [":q"]
+    screen.stop()                                                          # busy: the next question stops it
+    assert screen.inp(QUESTION) == ":q" and not screen.stopping
+
+
+def test_the_sleep_timer_notice_and_stop_the_lesson():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    pacer = f.Pacer(inp=screen.inp, out=screen.out, screen=screen)
+    pacer.tick = 0.01
+    pacer.start("reading")
+    ask_ = pacer.timed(screen.inp)
+    got = []
+    thread = threading.Thread(target=lambda: got.append(ask_(QUESTION)), daemon=True)
+    thread.start()
+    until(lambda: screen.asking not in (None, -1))
+    screen.notice("⏰ Still there?")
+    assert of(seen, "notice")[-1]["text"] == "⏰ Still there?"
+    screen.here()
+    assert of(seen, "notice")[-1]["text"] is None
+    screen.gone()
+    thread.join(2)
+    assert got == [":q"] and screen.slept and pacer.asleep
+
+
+def test_asleep_from_the_timer_ends_the_question():
+    screen = ws.WebScreen()
+    thread, got = ask(screen, QUESTION)
+    screen.answers.put(ASLEEP)
+    thread.join(2)
+    assert got == [ASLEEP] and screen.slept
+
+
+class Tutor:
+    def ask(self, asked, screen, section=None):
+        return f"{asked} means and."
+
+
+def test_tutor_questions_and_help_are_answered_and_the_question_comes_back():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.attach(Tutor())
+    thread, got = ask(screen, QUESTION)
+    first = of(seen, "prompt")[-1]["id"]
+    screen.answer(first, "??和")
+    until(lambda: len(of(seen, "prompt")) == 2)
+    assert of(seen, "tutor")[-1] == {"type": "tutor", "question": "和", "answer": "和 means and."}
+    screen.answer(of(seen, "prompt")[-1]["id"], ":help")
+    until(lambda: len(of(seen, "prompt")) == 3)
+    assert of(seen, "help") and any("Telegram" in line for line in of(seen, "help")[-1]["lines"])
+    screen.answer(of(seen, "prompt")[-1]["id"], "A")
+    thread.join(2)
+    assert got == ["A"]
+
+
+def test_attach_starts_a_fresh_lesson():
+    screen = ws.WebScreen()
+    screen.out("old lesson")
+    screen.attach(None)
+    assert [e["type"] for e in screen.events] == ["started"]
+    screen.ended("🏁 Done")
+    assert screen.events[-1] == {"type": "ended", "text": "🏁 Done", "slept": False}
+
+
+def test_keys_have_icons_and_typed_keys_have_no_button():
+    labels = [b["label"] for b in ws.keys([("word", "look up"), ("Enter", "start the review"), ("p", "pause first")])]
+    assert labels == ["start the review", "☕ pause first"]
+
+
+if __name__ == "__main__":
+    tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
+    for name, fn in tests:
+        fn()
+    print(f"{len(tests)} passed")

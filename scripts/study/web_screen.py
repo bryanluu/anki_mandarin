@@ -1,0 +1,225 @@
+"""The lesson in a browser: a fourth screen next to the full-screen app, plain mode and Telegram.
+
+Like `tui.StudyApp` and `telegram_chat.Chat`, a `WebScreen` gives the lesson `inp`, `out`, `plan`,
+`section`, `emphasise`, `loading` and `notice`, so the lesson itself does not change.
+
+Everything the lesson shows becomes an *event*, a small dict that can be sent as JSON:
+
+    {"type": "line", "section": "reading", "spans": [["who", "王静："], ["", "你好"]]}
+    {"type": "prompt", "id": 3, "text": "Your answer", "actions": [["Enter", "skip"]], "choices": ["A", "B"]}
+
+Events go to every `listener` (the web server adds one per open browser tab) and into `events`, the
+whole lesson so far. A tab that connects late, or reloads, is sent `events` first, so it sees the same
+page as the others. Answers come back through `answer(id, text)`; an answer to a question that is no
+longer asked (another tab answered it first) is ignored.
+"""
+import queue
+import re
+import sys
+import threading
+import time
+
+import names
+from prompts import ASLEEP, GONE, STOP, Prompt
+from telegram_chat import RULE, choices_for, help_lines
+from tui import Capture, _paint
+from tutor import question
+
+ICONS = {"b": "⏸️", "p": "☕"}   # keys whose button shows an icon (as in Telegram)
+
+
+def spans(line, emphasis=None):
+    """A line as [[style, text], ...]: the app's colours by name ("who", "pinyin", "blank"...), with
+    runs of the same style joined. The browser turns each style into a CSS class."""
+    styles = _paint(line, names.pattern(), emphasis)
+    out = []
+    for style, char in zip(styles, line):
+        name = style.removeprefix("class:")
+        if out and out[-1][0] == name:
+            out[-1][1] += char
+        else:
+            out.append([name, char])
+    return out
+
+
+def keys(actions):
+    """A prompt's keys as buttons: [{"label", "send"}]. Typed keys ("word", "?word") get none."""
+    buttons = []
+    for key, what in actions:
+        if key in ("word", "?word"):
+            continue
+        first = key.split("/")[0]
+        if (key, what) == STOP:
+            buttons.append({"label": "⏹ stop", "send": ":q", "key": ":q"})
+        elif first == "Enter":
+            buttons.append({"label": what, "send": "", "key": "Enter"})
+        else:
+            buttons.append({"label": f"{ICONS.get(first, '')} {what}".strip(), "send": first, "key": first})
+    return buttons
+
+
+class WebScreen:
+    def __init__(self, clock=time.time):
+        self.clock = clock
+        self.events = []                  # the lesson so far, for a tab that connects late
+        self.listeners = []               # functions called with each new event (from any thread)
+        self.answers = queue.Queue()      # the sleep timer also puts ASLEEP here
+        self.asking = None                # the id of the question being asked, or None
+        self.next_id = 0
+        self.key, self.emphasis = None, None
+        self.lines = []                   # this question's lines, as the lesson wrote them (for its choices)
+        self.choices = []
+        self.transcript = []              # plain text, for the tutor
+        self.tutor = None
+        self.stopping = False             # /stop while the lesson is busy: the next question stops it
+        self.slept = False
+        self.active_at = clock()          # your last answer, click or "I'm here": the sleep timer watches it
+        self.lock = threading.Lock()
+
+    # -- events
+    def emit(self, event):
+        with self.lock:
+            self.events.append(event)
+            listeners = list(self.listeners)
+        for listener in listeners:
+            listener(event)
+
+    def listen(self, listener):
+        """Add a listener and return the events so far, for it to send first. Under the lock, so no
+        event can fall between the two."""
+        with self.lock:
+            self.listeners.append(listener)
+            return list(self.events)
+
+    def forget(self, listener):
+        with self.lock:
+            if listener in self.listeners:
+                self.listeners.remove(listener)
+
+    # -- what the lesson calls, from its own thread
+    def out(self, text=""):
+        self.transcript.append(str(text))
+        for line in getattr(text, "short", str(text)).split("\n"):
+            self.add(line)
+
+    def add(self, line):
+        line = line.rstrip()
+        if RULE.match(line):
+            return
+        self.lines.append(line)
+        self.emit({"type": "line", "section": self.key,
+                   "spans": spans(line, self.emphasis if self.key == "grammar" else None)})
+
+    def inp(self, prompt=""):
+        prompt = prompt if isinstance(prompt, Prompt) else Prompt(prompt, prompt.strip())
+        if self.stopping and STOP in prompt.actions:
+            self.stopping = False
+            return ":q"
+        while True:
+            self.choices = choices_for(prompt.actions, self.lines, self.choices)
+            self.lines = []
+            with self.lock:
+                self.next_id += 1
+                asked = self.asking = self.next_id
+            self.emit({"type": "prompt", "id": asked, "section": self.key, "text": prompt.short.strip(),
+                       "actions": [list(a) for a in prompt.actions], "buttons": keys(prompt.actions),
+                       "choices": self.choices})
+            answer = self.answers.get()
+            self.asking = None
+            if answer in (ASLEEP, GONE):
+                self.slept = True
+                self.emit({"type": "answered", "id": asked, "text": None})
+                self.emit({"type": "notice", "text": None})
+                return answer
+            self.emit({"type": "answered", "id": asked, "text": answer})
+            self.transcript.append(prompt + answer)
+            if answer.strip() in (":help", "/help"):
+                self.emit({"type": "help", "lines": help_lines()})
+            elif (q := question(answer)) and self.tutor:
+                self.ask_tutor(q)
+            else:
+                return answer
+
+    def plan(self, minutes, session_minutes):
+        self.emit({"type": "plan", "minutes": dict(minutes), "session": session_minutes})
+
+    def section(self, key):
+        if key != self.key:
+            self.key = key
+            self.emit({"type": "section", "key": key})
+
+    def emphasise(self, fragments):
+        found = sorted(fragments, key=len, reverse=True)
+        self.emphasis = re.compile("|".join(map(re.escape, found))) if found else None
+
+    def loading(self, job):
+        self.emit({"type": "loading", "job": {"emoji": job.emoji, "title": job.title} if job else None})
+
+    def notice(self, text):
+        """The sleep timer's warning: the page shows it with "I'm here" and "Stop the lesson"."""
+        self.emit({"type": "notice", "text": text})
+
+    # -- what the browser sends (the server calls these)
+    def answer(self, prompt_id, text):
+        """An answer to question `prompt_id`. False if that question is no longer asked."""
+        with self.lock:
+            if prompt_id != self.asking:
+                return False
+            self.asking = -1             # taken: a second tab's answer to it is refused
+        self.active_at = self.clock()
+        self.answers.put(text)
+        return True
+
+    def here(self):
+        """"I'm here" on the sleep timer's notice (or any sign of you)."""
+        self.active_at = self.clock()
+        self.emit({"type": "notice", "text": None})
+
+    def gone(self):
+        """"Stop the lesson" on the notice: stops like the sleep timer, and the wait is a break."""
+        self.emit({"type": "notice", "text": None})
+        if self.asking not in (None, -1):
+            self.asking = -1
+            self.answers.put(GONE)
+
+    def stop(self):
+        """Stop the lesson like :q, now if a question waits, else at the next one."""
+        with self.lock:
+            waiting = self.asking not in (None, -1)
+            if waiting:
+                self.asking = -1
+        if waiting:
+            self.answers.put(":q")
+        else:
+            self.stopping = True
+
+    def ask_tutor(self, asked):
+        """The tutor's answer goes to every tab, with the question."""
+        if not self.tutor:
+            self.emit({"type": "tutor", "question": asked, "answer": "The tutor is there during a lesson."})
+            return
+        self.emit({"type": "tutor", "question": asked, "answer": None})      # "thinking..."
+        reply = self.tutor.ask(asked, "\n".join(self.transcript[-30:]), self.key)
+        self.emit({"type": "tutor", "question": asked, "answer": reply})
+
+    # -- what the server calls around a lesson
+    def attach(self, tutor):
+        """Ready for a new lesson, with this tutor. Returns the screen, for ai_lesson.main."""
+        with self.lock:
+            self.events = []
+        self.tutor, self.key, self.emphasis, self.stopping, self.slept = tutor, None, None, False, False
+        self.lines, self.choices, self.transcript = [], [], []
+        self.emit({"type": "started"})
+        return self
+
+    def run(self, lesson):
+        """Run lesson(self). A stray print lands in the lesson."""
+        stdout = sys.stdout
+        sys.stdout = Capture(self.out)
+        try:
+            return lesson(self)
+        finally:
+            sys.stdout = stdout
+
+    def ended(self, text):
+        self.emit({"type": "ended", "text": text, "slept": self.slept})
