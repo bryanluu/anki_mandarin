@@ -31,3 +31,14 @@ npm run lint        # oxlint
 npm run typecheck   # tsc
 npm run build       # dist/, which web_server.py serves
 ```
+
+## The demo (GitHub Pages)
+
+`src/demo/` is a third `Backend`: it replays `lesson.json`, a lesson recorded from the real code,
+and checks answers against the recorded ones exactly (no LLM). `npm run build:demo` builds it into
+`dist-demo/` for https://bryanluu.github.io/anki_mandarin/; `.github/workflows/deploy.yml` publishes it
+when `web/` changes on main. To record a new lesson (from a day in `data/lessons/`):
+
+```
+python scripts/study/web_demo.py --date 2026-12-23 --record web/src/demo/lesson.json
+```
