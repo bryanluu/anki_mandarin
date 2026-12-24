@@ -8,7 +8,7 @@ import type { ClientMessage, ServerEvent, Span } from '../protocol'
 import recorded from './lesson.json'
 
 /** A recorded event, with the marks web_demo.recording() adds. */
-export type Recorded = ServerEvent & { expected?: string; skipped?: number; feedback?: boolean; result?: boolean }
+export type Recorded = ServerEvent & { expected?: string; skipped?: number; feedback?: boolean; result?: boolean; drop?: boolean }
 
 const plain = (spans: Span[]) => spans.map(([, t]) => t).join('')
 const line = (text: string, style = ''): ServerEvent => ({ type: 'line', section: null, spans: [[style, text]] })
@@ -68,6 +68,7 @@ export function demo(events: Recorded[] = recorded.events as Recorded[]): Backen
     while (pos < events.length) {
       const e = events[pos++]
       if (e.type === 'line' && e.feedback) continue // shown, or replaced, when the question was answered
+      if (e.drop) continue // the recording's own timing (all 0 min) and sync note
       if (e.type === 'line' && e.result) {
         if (!events[pos - 2]?.result) {
           emit(line(`🎯 Result: ${score.right}/${score.total} correct`, 'title'))

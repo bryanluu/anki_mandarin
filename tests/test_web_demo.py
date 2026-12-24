@@ -50,13 +50,18 @@ def test_a_recording_knows_each_expected_answer_and_marks_what_the_demo_replaces
               {"type": "prompt", "id": 2, "text": "Press Enter", "choices": []}, {"type": "answered", "id": 2, "text": ""},
               {"type": "prompt", "id": 3, "text": "The missing word", "choices": []},
               line("   ⏭️ Skipped. Answer: 手指"),
-              line("🎯 Result: 0/2 correct"), line("   ❌ Comprehension: 0/1"), line(""), line("🗂️ Adding 2 new cards")]
+              line("🎯 Result: 0/2 correct"), line("   ❌ Comprehension: 0/1"), line(""), line("🗂️ Adding 2 new cards"),
+              line("⏱️ The lesson took 0 min, so today's Anki review gets 40 min."), line("⚠️ Sync skipped (--no-sync)."),
+              line("⏱️ Time"), line("   🎓 Intro: 0 min (plan 1, -1)"), line(""), line("🗂️ Anki review")]
     out = web_demo.recording(events)
     assert [e["type"] for e in out].count("answered") == 0                         # the demo makes its own
     prompts = {e["id"]: e for e in out if e["type"] == "prompt"}
     assert prompts[1]["expected"] == "A" and prompts[3]["expected"] == "手指" and "expected" not in prompts[2]
     assert out[prompts[1]["skipped"]]["feedback"] and out[prompts[3]["skipped"]]["feedback"]
     assert [web_demo.text(e) for e in out if e.get("result")] == ["🎯 Result: 0/2 correct", "   ❌ Comprehension: 0/1"]
+    assert [web_demo.text(e) for e in out if e.get("drop")] == [
+        "⏱️ The lesson took 0 min, so today's Anki review gets 40 min.", "⚠️ Sync skipped (--no-sync).",
+        "⏱️ Time", "   🎓 Intro: 0 min (plan 1, -1)"]
     assert "result" not in out[-1] and not events[2].get("feedback")              # the input is left as it was
 
 

@@ -3066,7 +3066,8 @@
 "",
 "⏱️ The lesson took 0 min, so today's Anki review gets 40 min."
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3142,7 +3143,8 @@
 "slip",
 ". Sync before you review on your phone."
 ]
-]
+],
+"drop": true
 },
 {
 "type": "section",
@@ -3268,7 +3270,8 @@
 "",
 "⏱️ Time"
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3282,7 +3285,8 @@
 "quiet",
 "(plan 1, -1)"
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3296,7 +3300,8 @@
 "quiet",
 "(plan 6, -6)"
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3310,7 +3315,8 @@
 "quiet",
 "(plan 8, -8)"
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3324,7 +3330,8 @@
 "quiet",
 "(plan 4, -4)"
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3338,7 +3345,8 @@
 "quiet",
 "(plan 8, -8)"
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3352,7 +3360,8 @@
 "quiet",
 "(plan 28, -28)"
 ]
-]
+],
+"drop": true
 },
 {
 "type": "line",
@@ -3366,7 +3375,8 @@
 "quiet",
 "(plan 55)"
 ]
-]
+],
+"drop": true
 }
 ]
 }

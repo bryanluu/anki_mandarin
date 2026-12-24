@@ -32,6 +32,7 @@ describe('the demo backend', () => {
     line('   ⏭️ Skipped. Answer: 个人'),
     { ...line('🎯 Result: 0/2 correct'), result: true },
     { ...line('   ❌ Fill in the blank: 0/2'), result: true },
+    { ...line('⏱️ The lesson took 0 min'), drop: true },
     line('done'),
   ]
   ;(events[2] as Recorded).feedback = true
@@ -56,6 +57,7 @@ describe('the demo backend', () => {
     expect(texts).toContain('🎯 Result: 1/2 correct')
     expect(texts).not.toContain('🎯 Result: 0/2 correct')
     expect(texts).not.toContain('   ❌ Fill in the blank: 0/2')
+    expect(texts).not.toContain('⏱️ The lesson took 0 min')
     expect(seen.at(-1)?.type).toBe('ended')
   })
 

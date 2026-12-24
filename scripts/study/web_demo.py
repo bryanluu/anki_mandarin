@@ -106,6 +106,9 @@ def offline_lesson(date=DEMO_DATE):
 
 SKIPPED = re.compile(r"^\s*⏭️ Skipped\. Answer: (.+?)\s*$")
 RESULT = re.compile(r"^\s*🎯 Result: ")
+# The recording's own timing and sync notes: all zero, or about flags, so meaningless in the demo.
+OFFLINE_ONLY = re.compile(r"^\s*(⏱️ The lesson took |⚠️ Sync skipped)")
+TIME_TABLE = re.compile(r"^\s*⏱️ Time\s*$")
 
 
 def text(event):
@@ -117,8 +120,9 @@ def recording(events):
     - a question gets `expected` from the "⏭️ Skipped. Answer: X" line after it (for A-D, the letter),
       and that line gets `feedback`: the demo shows it only if the visitor skips too;
     - the result block at the end gets `result`: the demo puts its own score there;
+    - the recording's timing (all 0 min) and its sync note get `drop`;
     - `answered` events go: the demo makes its own from the visitor's answers."""
-    out, asked, in_result = [], None, False
+    out, asked, in_result, in_time = [], None, False, False
     for event in events:
         event = dict(event)
         if event["type"] == "answered":
@@ -135,6 +139,15 @@ def recording(events):
                 event["feedback"] = True
             elif RESULT.match(line):
                 in_result = True
+            elif TIME_TABLE.match(line):
+                in_time = True
+            if OFFLINE_ONLY.match(line):
+                event["drop"] = True
+            if in_time:
+                if not line.strip():
+                    in_time = False
+                else:
+                    event["drop"] = True
             if in_result:
                 if not line.strip():
                     in_result = False
