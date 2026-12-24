@@ -19,7 +19,8 @@ function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
   const said = entry.answer === null ? 'stopped' : entry.answer === '' ? '⏎' : entry.answer
   return (
     <div className="answered">
-      <span className="answered-q">{entry.text}</span> <span className="answered-a">▶ {said ?? '…'}</span>
+      <span className="answered-q">{entry.text}</span>{' '}
+      <span className={`answered-a ${entry.verdict ?? ''}`}>▶ {said ?? '…'}</span>
     </div>
   )
 }

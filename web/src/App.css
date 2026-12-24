@@ -74,7 +74,12 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .line { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.55em; }
 .blank-line { min-height: 0.8em; }
 .answered { color: var(--muted); margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
-.answered-a { color: var(--accent); font-weight: 600; }
+.answered-a { color: var(--accent); font-weight: 600; border-radius: 5px; transition: background-color var(--calm), color var(--calm); }
+/* Your answer once judged, like the terminal app: green right, yellow nearly, red wrong. */
+.answered-a.good, .answered-a.slip, .answered-a.bad { padding: 0 0.3em; }
+.answered-a.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.answered-a.slip { color: var(--slip); background: color-mix(in srgb, var(--slip) 16%, transparent); }
+.answered-a.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .back { margin-top: 0.75rem; }
 .working { color: var(--muted); text-align: center; }
 .stop-lesson { position: fixed; right: 1rem; bottom: 1rem; font-size: 0.9rem; opacity: 0.85; }

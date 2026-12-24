@@ -71,6 +71,17 @@ describe('helpers', () => {
     expect(run(graded, { type: 'answered', id: 1, text: 'x' }, prompt(3)).checking).toBe(false)
   })
 
+  it('colours an answer by the verdict that comes back for it, as the terminal app does', () => {
+    const line = (text: string): Action => ({ type: 'line', section: 'reading', spans: [['', text]] })
+    const answer = (id: number, text: string): Action => ({ type: 'answered', id, text })
+    const verdictOf = (s: ReturnType<typeof run>, id: number) =>
+      (s.entries.reading.find((e) => e.kind === 'question' && e.id === id) as Question).verdict
+    const state = run(prompt(1), answer(1, '买票'), line(''), line('   ❌ Answer: 买火车票'), line('   ✅ later lines change nothing'),
+      prompt(2), answer(2, '对'), line('   🟡 Accepted: 对的'), prompt(3), answer(3, 'A'), line('   ✅ Correct.'),
+      prompt(4), answer(4, ''), line('   ✅ a skip has no answer to colour'))
+    expect([1, 2, 3, 4].map((id) => verdictOf(state, id))).toEqual(['bad', 'slip', 'good', undefined])
+  })
+
   it('reads a word bag line', () => {
     expect(bag({ kind: 'line', spans: [['quiet', '   🎒 认为 · 觉得 · 以为']] })).toEqual(['认为', '觉得', '以为'])
     expect(bag({ kind: 'line', spans: [['', '你好']] })).toBeNull()

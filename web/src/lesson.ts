@@ -20,7 +20,12 @@ export interface Question {
   choices: string[]
   /** What was answered, once it was (null: the lesson stopped it). */
   answer?: string | null
+  /** How the answer was judged, from the line that came back for it (✅ 🟡 ❌), as in the terminal app. */
+  verdict?: Verdict
 }
+
+export type Verdict = 'good' | 'slip' | 'bad'
+const VERDICTS: [string, Verdict][] = [['✅', 'good'], ['🟡', 'slip'], ['❌', 'bad']]
 
 export type Entry = Line | Question
 
@@ -45,6 +50,8 @@ export interface LessonState {
   material: { done: number; total: number; jobs: Job[]; version: number } | null
   /** An answer went off to be checked (by Qwen, for most questions) and the next question isn't here yet. */
   checking: boolean
+  /** The question whose answer waits for its verdict: the next line starting ✅, 🟡 or ❌ is it. */
+  judging: number | null
   notice: string | null
   tutor: TutorMessage[]
   help: string[] | null
@@ -63,6 +70,7 @@ export const empty: LessonState = {
   loading: null,
   material: null,
   checking: false,
+  judging: null,
   notice: null,
   tutor: [],
   help: null,
@@ -105,7 +113,11 @@ export function reduce(state: LessonState, event: Action): LessonState {
       return { ...state, section: event.key, help: null }
     case 'line': {
       const entries = append(state, where(state, event.section), { kind: 'line', spans: event.spans })
-      return { ...state, entries }
+      const said = event.spans.map(([, t]) => t).join('').trim()
+      const verdict = state.judging === null ? undefined : VERDICTS.find(([mark]) => said.startsWith(mark))?.[1]
+      return verdict
+        ? { ...state, judging: null, entries: settle(entries, state.judging!, { verdict }) }
+        : { ...state, entries }
     }
     case 'prompt': {
       const question: Question = {
@@ -116,7 +128,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
         hints: event.actions.filter(([key]) => !pressable({ send: key, key, label: '' }) && key !== 'Enter'),
         choices: event.choices,
       }
-      return { ...state, asking: question, late: false, checking: false, entries: append(state, where(state, event.section), question) }
+      return { ...state, asking: question, late: false, checking: false, judging: null, entries: append(state, where(state, event.section), question) }
     }
     case 'answered': {
       // A graded question (one with "!" for a bad item) is checked, unless it was skipped or a command.
@@ -125,6 +137,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
       return {
         ...state,
         checking: graded && said !== '' && !/^[:?!]/.test(said),
+        judging: said ? event.id : null,
         asking: state.asking?.id === event.id ? null : state.asking,
         entries: settle(state.entries, event.id, { answer: event.text }),
       }
