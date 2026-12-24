@@ -1,0 +1,147 @@
+// The page's picture of the lesson, rebuilt from the server's events.
+//
+// `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
+// useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
+// of React, sockets and timers is what lets the tests run it directly.
+import type { Button, ServerEvent, Span } from './protocol'
+
+export interface Line {
+  kind: 'line'
+  spans: Span[]
+}
+
+export interface Question {
+  kind: 'question'
+  id: number
+  text: string
+  buttons: Button[]
+  /** Typed patterns shown as hints, e.g. ["A-D", "choose"] or ["??question", "ask the tutor"]. */
+  hints: [string, string][]
+  choices: string[]
+  /** What was answered, once it was (null: the lesson stopped it). */
+  answer?: string | null
+}
+
+export type Entry = Line | Question
+
+export interface TutorMessage {
+  question: string
+  answer: string | null
+}
+
+export interface LessonState {
+  /** Has a lesson started since this page connected? */
+  started: boolean
+  plan: Record<string, number>
+  session: number
+  section: string | null
+  /** Every section's entries, in order, so passed sections can be looked back at. */
+  entries: Record<string, Entry[]>
+  /** The question waiting for an answer, if any. */
+  asking: Question | null
+  loading: { emoji: string; title: string } | null
+  notice: string | null
+  tutor: TutorMessage[]
+  help: string[] | null
+  ended: { text: string; slept: boolean } | null
+  /** An answer this tab sent too late (another tab answered first). */
+  late: boolean
+}
+
+export const empty: LessonState = {
+  started: false,
+  plan: {},
+  session: 0,
+  section: null,
+  entries: {},
+  asking: null,
+  loading: null,
+  notice: null,
+  tutor: [],
+  help: null,
+  ended: null,
+  late: false,
+}
+
+/** A key that can be pressed (Enter, y, ?, :q...), as opposed to a pattern to type (A-D, 1 3, word). */
+export function pressable(button: Button): boolean {
+  return /^(|\S|:[a-z]+)$/.test(button.send)
+}
+
+const where = (state: LessonState, section: string | null) => section ?? state.section ?? 'intro'
+
+function append(state: LessonState, section: string, entry: Entry): Record<string, Entry[]> {
+  return { ...state.entries, [section]: [...(state.entries[section] ?? []), entry] }
+}
+
+/** The same question, answered, in its section's entries. */
+function settle(state: LessonState, id: number, answer: string | null): Record<string, Entry[]> {
+  const entries: Record<string, Entry[]> = {}
+  for (const [key, list] of Object.entries(state.entries)) {
+    entries[key] = list.map((e) => (e.kind === 'question' && e.id === id ? { ...e, answer } : e))
+  }
+  return entries
+}
+
+/** A server event, or `reset`: the page reconnected and the server is about to replay the lesson. */
+export type Action = ServerEvent | { type: 'reset' }
+
+export function reduce(state: LessonState, event: Action): LessonState {
+  switch (event.type) {
+    case 'reset':
+      return empty
+    case 'started':
+      return { ...empty, started: true, tutor: state.tutor }
+    case 'plan':
+      return { ...state, plan: event.minutes, session: event.session }
+    case 'section':
+      return { ...state, section: event.key, help: null }
+    case 'line':
+      return { ...state, entries: append(state, where(state, event.section), { kind: 'line', spans: event.spans }) }
+    case 'prompt': {
+      const question: Question = {
+        kind: 'question',
+        id: event.id,
+        text: event.text,
+        buttons: event.buttons.filter(pressable),
+        hints: event.actions.filter(([key]) => !pressable({ send: key, key, label: '' }) && key !== 'Enter'),
+        choices: event.choices,
+      }
+      return { ...state, asking: question, late: false, entries: append(state, where(state, event.section), question) }
+    }
+    case 'answered':
+      return {
+        ...state,
+        asking: state.asking?.id === event.id ? null : state.asking,
+        entries: settle(state, event.id, event.text),
+      }
+    case 'late':
+      return { ...state, late: true }
+    case 'loading':
+      return { ...state, loading: event.job }
+    case 'notice':
+      return { ...state, notice: event.text }
+    case 'tutor': {
+      // "thinking..." (answer null) is replaced by the answer to the same question
+      const last = state.tutor.at(-1)
+      const tutor =
+        last && last.question === event.question && last.answer === null
+          ? [...state.tutor.slice(0, -1), { question: event.question, answer: event.answer }]
+          : [...state.tutor, { question: event.question, answer: event.answer }]
+      return { ...state, tutor }
+    }
+    case 'help':
+      return { ...state, help: event.lines }
+    case 'ended':
+      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null }
+  }
+}
+
+/** The plain text of a line. */
+export const text = (line: Line) => line.spans.map(([, t]) => t).join('')
+
+/** The words of a word bag line ("🎒 认为 · 觉得 · 以为"), or null if it isn't one. */
+export function bag(line: Line): string[] | null {
+  const t = text(line).trim()
+  return t.startsWith('🎒') ? t.slice(2).split('·').map((w) => w.trim()).filter(Boolean) : null
+}
