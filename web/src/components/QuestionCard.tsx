@@ -20,6 +20,13 @@ export function QuestionCard({ question, bag, late, onAnswer }: Props) {
   }, [])
 
   const submit = (answer: string) => onAnswer(answer)
+  // Numbers to put in order ("3 1 2 4") are built up in the box; a letter (A-D) is the whole answer.
+  const ordering = question.choices.length > 0 && question.choices.every((c) => /^\d+$/.test(c))
+  const choose = (choice: string) => {
+    if (!ordering) return submit(choice)
+    setText((t) => (t.trim() ? `${t.trim()} ${choice}` : choice))
+    input.current?.focus()
+  }
   const enter = question.buttons.find((b) => b.key === 'Enter')
   const keys = question.buttons.filter((b) => b.key !== 'Enter')
 
@@ -29,7 +36,8 @@ export function QuestionCard({ question, bag, late, onAnswer }: Props) {
       {question.choices.length > 0 && (
         <div className="choices" role="group" aria-label="Choices">
           {question.choices.map((choice) => (
-            <button key={choice} className="choice" onClick={() => submit(choice)}>
+            <button key={choice} className="choice" onClick={() => choose(choice)}
+              disabled={ordering && text.split(/\s+/).includes(choice)}>
               {choice}
             </button>
           ))}

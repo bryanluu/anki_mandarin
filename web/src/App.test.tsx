@@ -73,6 +73,22 @@ describe('App', () => {
     expect(screen.getByText('▶ B')).toBeInTheDocument()
   })
 
+  it('builds a rearrangement from the number buttons before sending it', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { ...question, id: 9, text: 'The numbers in order', choices: ['1', '2', '3'] })
+    const card = screen.getByRole('region', { name: 'Question' })
+    await user.click(within(card).getByRole('button', { name: '3' }))
+    await user.click(within(card).getByRole('button', { name: '1' }))
+    expect(within(card).getByRole('button', { name: '3' })).toBeDisabled()               // each piece once
+    expect(within(card).getByRole('textbox', { name: 'Your answer' })).toHaveValue('3 1')
+    expect(sent).toEqual([])
+    await user.type(within(card).getByRole('textbox', { name: 'Your answer' }), ' 2{Enter}')
+    expect(sent).toEqual([{ type: 'answer', id: 9, text: '3 1 2' }])
+  })
+
   it('shows the sleep timer notice with its two buttons', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()
