@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { Backend } from './backend'
-import type { ClientMessage, ServerEvent } from './protocol'
+import type { Button, ClientMessage, Job, ServerEvent } from './protocol'
 
 /** A backend that records what the page sends, and lets the test play the server. */
 function fake() {
@@ -116,5 +116,29 @@ describe('App', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     await play({ type: 'help', lines: ['Keys', '   Enter  skip'] })                         // :help from the lesson
     expect(screen.getByRole('dialog', { name: 'Help' })).toHaveTextContent(/Enter\s+skip/)
+  })
+
+  it("shows what Qwen is writing, each part on a tap, and the wait after an answer", async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const job = (key: string, title: string, state: Job['state'], done: number): Job =>
+      ({ key, emoji: '📖', title, state, done, steps: 3, seconds: 5, problems: [] })
+    await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6, grammar: 4 }, session: 55 },
+      { type: 'section', key: 'reading' },
+      { type: 'material', done: 4, total: 6, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'writing', 1)] })
+    const bar = screen.getByRole('button', { name: /Writing 📖 Grammar\s*4\/6$/ })
+    expect(screen.getByRole('progressbar', { name: 'Lesson written' })).toHaveAttribute('aria-valuenow', '4')
+    expect(screen.getByRole('img', { name: 'being written' })).toBeInTheDocument()      // on the Grammar tab
+    await user.click(bar)
+    const parts = screen.getByRole('list', { name: "The lesson's parts" })
+    expect(within(parts).getAllByRole('listitem')[0]).toHaveTextContent(/Reading\s*3\/3\s*ready, 5 s/)
+    const graded: Button[] = [...(question as { buttons: Button[] }).buttons, { label: 'bad item', send: '!', key: '!' }]
+    await play({ ...question, buttons: graded } as ServerEvent,
+      { type: 'answered', id: 7, text: '因为他想去' })
+    expect(screen.getByText('Checking your answer…')).toBeInTheDocument()
+    await play({ type: 'material', done: 6, total: 6, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'ready', 3)] })
+    expect(screen.getByRole('button', { name: /All written\s*6\/6$/ })).toBeInTheDocument()
   })
 })

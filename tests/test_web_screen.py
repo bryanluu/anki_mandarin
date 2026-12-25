@@ -151,6 +151,49 @@ def test_keys_have_icons_and_typed_keys_have_no_button():
     assert labels == ["start the review", "☕ pause first"]
 
 
+def test_the_background_writing_is_sent_as_it_goes_and_only_when_it_changes():
+    import generation  # noqa: PLC0415
+    gate = threading.Event()
+
+    def write(say):
+        say("Writing the reading...")         # a step begins (lines ending in ... are steps)
+        say("  some detail")                  # not a change the page needs
+        gate.wait(5)
+        say("Checking it...")
+        return {"text": 1}, []
+
+    material = generation.Generation()
+    material.add("reading", "📖", "Reading", write, steps=2)
+    material.add("words", "🆕", "New words", lambda say: ({}, ["no cards"]), steps=1)
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.attach(None, material)
+    first = of(seen, "material")[0]
+    assert [(j["key"], j["state"]) for j in first["jobs"]] == [("reading", "waiting"), ("words", "waiting")]
+    assert (first["done"], first["total"]) == (0, 3)
+    material.start()
+    until(lambda: any(j["state"] == "writing" for e in of(seen, "material") for j in e["jobs"]))
+    sent = len(of(seen, "material"))
+    gate.set()
+    until(lambda: of(seen, "material")[-1]["jobs"][1]["state"] == "trouble")
+    last = of(seen, "material")[-1]
+    assert last["jobs"][0]["state"] == "ready" and last["jobs"][0]["done"] == 2
+    assert last["jobs"][1]["problems"] == ["no cards"] and (last["done"], last["total"]) == (3, 3)
+    states = [tuple((j["state"], j["done"]) for j in e["jobs"]) for e in of(seen, "material")]
+    assert len(states) == len(set(states)) and sent < len(states)   # each one says something new
+    screen.reset()
+    assert screen.material is None and not of(screen.listen(lambda e: None), "material")
+
+
+def test_waiting_for_a_part_names_it():
+    import generation  # noqa: PLC0415
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.loading(generation.Job("grammar", "📐", "Grammar", None, 3))
+    screen.loading(None)
+    assert [e["job"] for e in of(seen, "loading")] == [{"key": "grammar", "emoji": "📐", "title": "Grammar"}, None]
+
+
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in tests:

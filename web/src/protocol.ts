@@ -11,6 +11,19 @@ export interface Button {
   key: string
 }
 
+/** One part of the lesson that Qwen writes in the background (generation.Job). */
+export interface Job {
+  key: string
+  emoji: string
+  title: string
+  state: 'waiting' | 'writing' | 'ready' | 'trouble'
+  done: number
+  steps: number
+  /** Time spent writing it when this was sent; the page counts on from there while it's writing. */
+  seconds: number
+  problems: string[]
+}
+
 export type ServerEvent =
   | { type: 'started' }
   | { type: 'plan'; minutes: Record<string, number>; session: number }
@@ -27,7 +40,8 @@ export type ServerEvent =
     }
   | { type: 'answered'; id: number; text: string | null }
   | { type: 'late'; id: number }
-  | { type: 'loading'; job: { emoji: string; title: string } | null }
+  | { type: 'loading'; job: { key: string; emoji: string; title: string } | null }
+  | { type: 'material'; done: number; total: number; jobs: Job[] }
   | { type: 'notice'; text: string | null }
   | { type: 'tutor'; question: string; answer: string | null }
   | { type: 'help'; lines: string[] }

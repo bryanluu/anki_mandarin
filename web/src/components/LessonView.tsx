@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { bag, type Entry, type LessonState } from '../lesson'
 import { SECTIONS } from '../protocol'
+import { Elapsed } from './Elapsed'
 import { Line } from './Line'
 import { QuestionCard } from './QuestionCard'
+import { Writing } from './Writing'
 
 interface Props {
   state: LessonState
@@ -17,7 +19,8 @@ function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
   const said = entry.answer === null ? 'stopped' : entry.answer === '' ? '⏎' : entry.answer
   return (
     <div className="answered">
-      <span className="answered-q">{entry.text}</span> <span className="answered-a">▶ {said ?? '…'}</span>
+      <span className="answered-q">{entry.text}</span>{' '}
+      <span className={`answered-a ${entry.verdict ?? ''}`}>▶ {said ?? '…'}</span>
     </div>
   )
 }
@@ -46,6 +49,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
   const lines = entries.filter((e) => e.kind === 'line')
   const lastBag = [...lines].reverse().map(bag).find((b) => b !== null) ?? null
   const asking = state.asking && following ? state.asking : null
+  const job = (key: string) => state.material?.jobs.find((j) => j.key === key)
+  const waitingFor = state.loading ? job(state.loading.key) : undefined
 
   return (
     <div className="lesson">
@@ -60,6 +65,9 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
           >
             <span aria-hidden="true">{s.emoji}</span> {s.title}
             {state.plan[s.key] ? <small> {state.plan[s.key]}′</small> : null}
+            {/* Its part of the lesson, while Qwen writes it (like the terminal app's overview). */}
+            {job(s.key)?.state === 'writing' && <span className="spinner small" role="img" aria-label="being written" />}
+            {job(s.key)?.state === 'trouble' && <span role="img" aria-label="had a problem"> ⚠️</span>}
           </button>
         ))}
       </nav>
@@ -73,9 +81,15 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
       )}
       {state.loading && (
         <div className="banner loading" role="status">
-          ⏳ Qwen is still writing {state.loading.emoji} {state.loading.title}. This wait isn't counted.
+          <span>
+            <span className="spinner" aria-hidden="true" /> Qwen is still writing {state.loading.emoji} {state.loading.title}
+            {waitingFor && ` (${waitingFor.done}/${waitingFor.steps})`}… It opens by itself; this wait isn't counted.
+            <Elapsed key={state.loading.key} />
+          </span>
         </div>
       )}
+
+      {state.material && !state.ended && <Writing material={state.material} />}
 
       <article className="transcript" aria-live="polite">
         {entries.map((entry, i) =>
@@ -101,7 +115,12 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
           <button className="primary" onClick={onStart}>{state.ended.slept ? '▶️ Continue' : 'Start a lesson'}</button>
         </div>
       )}
-      {!state.ended && !asking && following && !state.loading && <p className="working" role="status">…</p>}
+      {!state.ended && !asking && following && !state.loading && (
+        <p className="working" role="status">
+          <span className="spinner" aria-hidden="true" /> {state.checking ? 'Checking your answer…' : 'Working…'}
+          <Elapsed />
+        </p>
+      )}
       {!state.ended && (
         <button className="stop-lesson" onClick={onStop} title="Stop like :q; your place is saved">
           ⏹ Stop
