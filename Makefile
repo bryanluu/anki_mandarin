@@ -32,6 +32,11 @@ web: ## build the web page (again after it changes)
 # removed first: writing through it would change the repo's own file.
 units: ## write the services for this clone into ~/.config/systemd/user (no restart)
 	@mkdir -p $(UNITS_DIR)
+	@# If stow made the folder a link into the dotfiles (it does when only one package has it), these
+	@# files would land in that repo. Any Git repository is the wrong place, so stop there.
+	@if top=$$(git -C "$(UNITS_DIR)" rev-parse --show-toplevel 2>/dev/null); then \
+	  echo "$(UNITS_DIR) is inside the Git repository $$top (a stow link?): not writing the services there."; exit 1; \
+	fi
 	@for s in $(SERVICES); do \
 	  dest="$(UNITS_DIR)/$$s.service"; \
 	  if [ -L "$$dest" ]; then unlink "$$dest"; fi; \

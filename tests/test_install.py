@@ -34,6 +34,20 @@ def test_an_old_link_into_the_repo_is_replaced_and_the_repo_file_kept():
     assert template.read_text() == before and "@REPO@" in before
 
 
+def test_a_units_folder_linked_into_a_git_repository_is_refused():
+    """stow can make ~/.config/systemd/user a link into the dotfiles: the services must not land there."""
+    with tempfile.TemporaryDirectory() as tmp:
+        dotfiles = Path(tmp) / "dotfiles"
+        units = dotfiles / "systemd" / "user"
+        units.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(dotfiles)], check=True)
+        link = Path(tmp) / "user"
+        os.symlink(units, link)
+        result = subprocess.run(["make", "-s", "-C", str(REPO), "units", f"UNITS_DIR={link}"], capture_output=True, text=True)
+        assert result.returncode != 0 and "inside the Git repository" in result.stdout + result.stderr
+        assert list(units.iterdir()) == []                          # nothing was written
+
+
 def test_the_templates_name_no_place():
     for name in SERVICES:
         text = (REPO / f"scripts/study/{name}.service").read_text()
