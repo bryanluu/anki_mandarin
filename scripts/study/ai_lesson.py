@@ -41,6 +41,7 @@ from anki_inject import limits_only, preview  # noqa: E402
 from lesson_flow import run_lesson  # noqa: E402
 from grammar_notes import build_grammar_notes  # noqa: E402
 import names  # noqa: E402
+from lesson_guard import Busy, only_lesson  # noqa: E402
 from resume import DAY, Place, ask_how, find_place, ignore_parts  # noqa: E402
 from generation import Generation  # noqa: E402
 from tutor import Tutor, with_tutor  # noqa: E402
@@ -443,7 +444,7 @@ def full_screen(plain=False, material=None, tutor=None):
     return StudyApp(material=material, tutor=tutor)
 
 
-def main(argv=None, screen=None):
+def main(argv=None, screen=None, where="the terminal"):
     """`screen(material, tutor)` gives another screen for the lesson, such as the Telegram chat."""
     parser = argparse.ArgumentParser(description="AI-assisted daily HSK 4 lesson")
     parser.add_argument("--dry-run", action="store_true", help="print everything with answers instead of running the lesson")
@@ -607,13 +608,16 @@ def main(argv=None, screen=None):
                           offer_limits=not args.no_limits, sync=not args.no_sync, material=material,
                           pause=not args.no_pause, warmup_items=len(chosen),
                           place=place, restarted=restarted, tutor=tutor, **ui)
-    names.load(STUDY_LOGS_DIR, NAMES_FILE)
-    tutor = Tutor()
-    app = screen(material, tutor) if screen else full_screen(args.plain, material, tutor)
-    if app is not None and hasattr(app, "on_ignore"):  # :ignore at the app's last screen
-        app.on_ignore = lambda inp, out: ignore_parts(STUDY_LOGS_DIR, inp, out)
     try:
-        app.run(lesson) if app else lesson()
+        with only_lesson(where):  # one lesson at a time, whichever screen it runs on
+            names.load(STUDY_LOGS_DIR, NAMES_FILE)
+            tutor = Tutor()
+            app = screen(material, tutor) if screen else full_screen(args.plain, material, tutor)
+            if app is not None and hasattr(app, "on_ignore"):  # :ignore at the app's last screen
+                app.on_ignore = lambda inp, out: ignore_parts(STUDY_LOGS_DIR, inp, out)
+            app.run(lesson) if app else lesson()
+    except Busy as e:
+        sys.exit(f"A lesson is already running in {e}. Finish or stop it there first.")
     except KeyboardInterrupt:
         sys.exit("\nStopped. The answers so far are in the study log.")
 

@@ -1,0 +1,28 @@
+# Runs the tests on every pull request and every push to main.
+# Each tests/test_*.py file is a plain script that exits non-zero when an assert fails.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip            # reuses downloaded packages between runs, keyed on requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Run every test file
+        run: |
+          status=0
+          for t in tests/test_*.py; do
+            echo "::group::$t"            # folds each file's output in the Actions log
+            python "$t" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
