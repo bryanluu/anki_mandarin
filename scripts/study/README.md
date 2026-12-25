@@ -109,6 +109,29 @@ The bot runs on this computer, next to Anki and Ollama, so the computer must be 
 
 Its output: `journalctl --user -u anki-mandarin-bot -f`. After changing the code, restart it: `systemctl --user restart anki-mandarin-bot`. It runs the code of the branch that is checked out.
 
+### From a browser
+
+The lesson also runs as a web page: buttons for the keys, a tutor panel, the lesson's history (with "Don't count") and settings. It's reachable from your own devices only, over Tailscale, at https://main-framework.shire-tegu.ts.net:10000. Like the bot, it checks Anki and Ollama before each lesson and opens Anki if needed. One lesson runs at a time, in whichever of the terminal, Telegram and the browser started it; the others say where it is. A page that loses its connection reconnects and catches up, so you can also switch from the iPad to the iPhone mid-lesson.
+
+**A demo** with a recorded lesson, for anyone, is at https://bryanluu.github.io/anki_mandarin/. Answers there are checked against the expected text only, with no LLM.
+
+**Setting it up (once):**
+
+1. Build the page (again after it changes):
+   ```bash
+   cd web && npm ci && npm run build && cd ..
+   ```
+2. Install the server as a service:
+   ```bash
+   systemctl --user enable --now "$PWD/scripts/study/anki-mandarin-web.service"
+   ```
+3. Put it on the tailnet (HTTPS, port 10000; not Funnel, so not on the internet):
+   ```bash
+   tailscale serve --bg --https=10000 8770
+   ```
+
+The server only answers requests that come through `tailscale serve`, which says who is asking. To allow only your own login, save it in `~/.config/anki_mandarin/web.json` as `{"allowed": ["you@github"]}`. Its output: `journalctl --user -u anki-mandarin-web -f`; after changing the Python code: `systemctl --user restart anki-mandarin-web`. For working on the page itself, see [web/README.md](../../web/README.md).
+
 ### Options
 
 | Flag | Effect |
@@ -156,9 +179,12 @@ Only `data/reference/` is in Git. To add a textbook, put its lesson file there a
 | `lookup.py`, `names.py` | word look-ups and grey names |
 | `anki_inject.py` | adds and checks cards, daily limits, sync |
 | `telegram_chat.py`, `telegram_bot.py` | the lesson as a Telegram chat, and the bot |
+| `web_screen.py`, `web_server.py` | the lesson as events for a web page, and its server |
+| `web_demo.py` | a lesson offline (no Ollama or Anki, nothing saved), for the page and its demo |
+| `lesson_guard.py` | one lesson at a time, across the terminal, Telegram and the browser |
 | `check_judge.py` | tries Qwen's grading on fixed answers (needs Ollama) |
 
-The tests need neither Anki nor Ollama:
+The web page is in [`web/`](../../web/README.md) (React and TypeScript, with its own tests). The Python tests need neither Anki nor Ollama:
 
 ```bash
 for t in tests/test_*.py; do python "$t" || echo "FAILED: $t"; done

@@ -7,6 +7,8 @@ A collection of Python scripts to manage, enrich, and analyze a Mandarin Anki de
 python scripts/study/ai_lesson.py
 ```
 
+It also runs as a Telegram chat and as a web page ([demo](https://bryanluu.github.io/anki_mandarin/)).
+
 This pipeline bypasses the standard `.apkg` import method, injecting rich HTML directly into Anki. This prevents duplicate cards, preserves study scheduling (intervals/ease), and allows for rich formatting (examples, grammar structures, and notes).
 
 ## 🗂️ Repository Structure
@@ -22,6 +24,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
     *   `data/reference/`: Static reference files (the textbook lessons, the HSK 3.0 list `HSK30_3_4_wordlist.xlsx`, and the old HSK 2.0 list `HSK_3_4_wordlist.xlsx`).
     *   `data/lessons/`, `data/study_logs/`: Written lessons and your answers.
     *   `data/chunks/`: Output directory for split files.
+*   **`web/`**: The lesson as a web page (React + TypeScript), and its demo on GitHub Pages ([guide](web/README.md)).
 *   **`tests/`**: Offline tests for the study app. Run one with `python tests/<name>.py`.
 
 ## ⚙️ Prerequisites
@@ -29,7 +32,7 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 2.  **AnkiConnect** add-on installed (Code: `2055492159`).
 3.  Python 3 with required dependencies:
     ```bash
-    pip install requests openpyxl pandas prompt_toolkit
+    pip install -r requirements.txt pandas
     ```
 4.  For the daily lesson: **[Ollama](https://ollama.com)** running on `localhost:11434` with the model `qwen4`.
 
