@@ -104,7 +104,7 @@ The bot runs on this computer, next to Anki and Ollama, so the computer must be 
 3. Run `python scripts/study/telegram_bot.py` and send the bot a message. It replies with your chat id and the command that saves it (`--owner ID`). Stop the bot (Ctrl-C) and run that command.
 4. Install it as a service, so it starts with the computer and restarts by itself:
    ```bash
-   systemctl --user enable --now "$PWD/scripts/study/anki-mandarin-bot.service"
+   make services
    ```
 
 Its output: `journalctl --user -u anki-mandarin-bot -f`. After changing the code, restart it: `systemctl --user restart anki-mandarin-bot`. It runs the code of the branch that is checked out.
@@ -117,17 +117,13 @@ The lesson also runs as a web page: buttons for the keys, a tutor panel, the les
 
 **Setting it up (once):**
 
-1. Build the page (again after it changes):
+1. Build the page and install the server as a service (`make web` again after the page changes):
    ```bash
-   cd web && npm ci && npm run build && cd ..
+   make install
    ```
-2. Install the server as a service:
+2. Put it on the tailnet (HTTPS, port 10000; not Funnel, so not on the internet):
    ```bash
-   systemctl --user enable --now "$PWD/scripts/study/anki-mandarin-web.service"
-   ```
-3. Put it on the tailnet (HTTPS, port 10000; not Funnel, so not on the internet):
-   ```bash
-   tailscale serve --bg --https=10000 8770
+   make tailnet
    ```
 
 The server only answers requests that come through `tailscale serve`, which says who is asking. To allow only your own login, save it in `~/.config/anki_mandarin/web.json` as `{"allowed": ["you@github"]}`. Its output: `journalctl --user -u anki-mandarin-web -f`; after changing the Python code: `systemctl --user restart anki-mandarin-web`. For working on the page itself, see [web/README.md](../../web/README.md).

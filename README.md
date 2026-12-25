@@ -27,6 +27,36 @@ This pipeline bypasses the standard `.apkg` import method, injecting rich HTML d
 *   **`web/`**: The lesson as a web page (React + TypeScript), and its demo on GitHub Pages ([guide](web/README.md)).
 *   **`tests/`**: Offline tests for the study app. Run one with `python tests/<name>.py`.
 
+## 🔁 Rebuilding on a new computer
+
+The `Makefile` sets everything up for wherever the repo is cloned (`make` lists the targets):
+
+```bash
+git clone https://github.com/bryanluu/anki_mandarin.git && cd anki_mandarin
+```
+```bash
+make install
+```
+```bash
+make tailnet
+```
+```bash
+make check
+```
+
+`make install` installs the Python packages, builds the web page, and writes and starts the bot and web services
+for this clone. `make tailnet` puts the web app on your tailnet (separate, as it changes Tailscale's settings).
+`make check` lists what is still missing. These live outside the repo and must come back on their own:
+
+*   **`data/`** (study logs, progress, written lessons, the textbook PDFs) is not in Git. `make backup` saves it to
+    `~/Backups/anki_mandarin/data-DATE.tar.gz`; to bring one back, in the new clone:
+    ```bash
+    tar -xzf ~/Backups/anki_mandarin/data-DATE.tar.gz
+    ```
+*   **The Telegram token**, in `~/.config/anki_mandarin/telegram.json` (never committed): see the
+    [guide](scripts/study/README.md#from-your-phone-telegram), or copy the file over.
+*   **Anki** (Flatpak `net.ankiweb.Anki`) with AnkiConnect, and **Ollama** with the `qwen4` model.
+
 ## ⚙️ Prerequisites
 1.  **Anki Desktop** must be open and running.
 2.  **AnkiConnect** add-on installed (Code: `2055492159`).
