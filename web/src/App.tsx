@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react'
 import './App.css'
 import type { Backend } from './backend'
+import { Footer } from './components/Footer'
 import { History } from './components/History'
 import { HelpSheet } from './components/HelpSheet'
 import { Home } from './components/Home'
@@ -127,7 +128,8 @@ export default function App({ backend }: { backend: Backend }) {
       )}
       {!connected && <p className="banner" role="alert">Reconnecting to the computer…</p>}
       {problem && <p className="banner" role="alert">{problem}</p>}
-      <main>
+      {/* key: a new <main> for each page, so its fade-in plays when the page changes. */}
+      <main key={page} className="page">
         {page === 'home' && <Home status={status} last={last} demo={backend.demo} onStart={start} onOpenLesson={() => go('lesson')} />}
         {page === 'lesson' && (
           <LessonView
@@ -142,6 +144,7 @@ export default function App({ backend }: { backend: Backend }) {
         {page === 'history' && <History backend={backend} />}
         {page === 'settings' && <SettingsPage settings={settings} onChange={setSettings} />}
       </main>
+      <Footer />
       {tutorOpen && (
         <TutorPanel messages={state.tutor} running={running} onAsk={(q) => backend.send({ type: 'tutor', question: q })}
           onClose={() => setTutorOpen(false)} />

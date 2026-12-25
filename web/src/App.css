@@ -1,6 +1,11 @@
-/* minmax(0, 1fr): a grid column may shrink below its content's width (the default "auto" minimum
-   won't), so the wide row of section tabs scrolls instead of stretching the page on a phone. */
-.app { min-height: 100dvh; display: grid; grid-template-rows: auto auto 1fr; grid-template-columns: minmax(0, 1fr); }
+/* A column: top bar, banners, the page, the footer. main grows (flex: 1), so the footer sits at the
+   bottom of a short page. min-width: 0 lets each part shrink below its content's width (the default
+   "auto" minimum won't), so the wide row of section tabs scrolls instead of stretching the page on a phone. */
+.app { min-height: 100dvh; display: flex; flex-direction: column; }
+.app > * { min-width: 0; }
+.app > main { flex: 1; }
+/* Banners above the page line up with its text (main is 820px wide with 1rem padding). */
+.app > .banner { width: calc(min(820px, 100%) - 2rem); }
 .app.with-tutor { padding-right: min(380px, 100vw); }
 main { width: 100%; max-width: 820px; margin: 0 auto; padding: 1rem 1rem 6rem; }
 
@@ -10,14 +15,25 @@ main { width: 100%; max-width: 820px; margin: 0 auto; padding: 1rem 1rem 6rem; }
 .brand { font-weight: 700; text-decoration: none; color: var(--ink); white-space: nowrap; }
 .brand span { color: var(--muted); font-weight: 500; font-size: 0.85em; }
 .top nav { display: flex; gap: 0.25rem; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
-.top nav a { padding: 0.35rem 0.7rem; border-radius: 999px; text-decoration: none; color: var(--muted); white-space: nowrap; position: relative; }
+.top nav a { padding: 0.35rem 0.7rem; border-radius: 999px; text-decoration: none; color: var(--muted); white-space: nowrap; position: relative;
+  transition: background-color var(--quick), color var(--quick); }
+@media (hover: hover) { .top nav a:hover { color: var(--ink); background: color-mix(in srgb, var(--mark-bg) 60%, transparent); } }
 .top nav a[aria-current='page'] { background: var(--mark-bg); color: var(--ink); font-weight: 600; }
-.dot { display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--good); margin-left: 0.35em; vertical-align: middle; }
+.dot { display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--good); margin-left: 0.35em; vertical-align: middle;
+  animation: pulse 2s var(--ease) infinite; }   /* a lesson is running */
 .top-actions { display: flex; gap: 0.25rem; }
 
 /* buttons */
-button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 0.5rem 0.9rem; min-height: 44px; }
-button:hover { border-color: var(--accent); }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 0.5rem 0.9rem; min-height: 44px;
+  transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease), background-color var(--quick), border-color var(--quick), color var(--quick); }
+/* Hover only where there's a pointer that hovers: on the iPad, a tapped button would otherwise stay "lifted". */
+@media (hover: hover) {
+  button:not(:disabled):hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: var(--shadow); }
+  button.icon:not(:disabled):hover { background: var(--mark-bg); box-shadow: none; }
+  button.primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+}
+/* Pressed: a little smaller, so a tap feels like it went in. */
+button:not(:disabled):active { transform: scale(0.97); box-shadow: none; transition-duration: 60ms; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--bad); }
@@ -38,12 +54,15 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .home h1 { font-size: 1.6rem; margin: 1rem 0; }
 .start { display: grid; gap: 0.75rem; justify-items: start; }
 .start-other { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.last { margin-top: 2rem; padding: 1rem; background: var(--panel); border-radius: var(--radius); border: 1px solid var(--line); }
+.last { margin-top: 2rem; padding: 1rem; background: var(--panel); border-radius: var(--radius); border: 1px solid var(--line);
+  transition: transform var(--calm) var(--ease), box-shadow var(--calm) var(--ease); }
+@media (hover: hover) { .last:hover, .run:hover { transform: translateY(-2px); box-shadow: var(--shadow); } }
 .last h2 { margin: 0 0 0.3rem; font-size: 1.05rem; }
 .empty-state { text-align: center; padding: 3rem 1rem; }
 
 /* lesson */
-.tabs { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.5rem; position: sticky; top: 3.4rem; z-index: 4; background: var(--bg); }
+.tabs { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.5rem; position: sticky; top: 3.4rem; z-index: 4; background: var(--bg);
+  box-shadow: 0 -1rem 0 var(--bg); }   /* covers the gap up to the top bar, whose height varies with the width */
 .tab { white-space: nowrap; min-height: 38px; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.92rem; }
 .tab.current { border-color: var(--accent); }
 .tab.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -91,7 +110,8 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .late { color: var(--slip); margin: 0.5rem 0 0; }
 
 /* history and settings */
-.run { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem 1rem; margin-bottom: 0.8rem; }
+.run { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem 1rem; margin-bottom: 0.8rem;
+  transition: transform var(--calm) var(--ease), box-shadow var(--calm) var(--ease); }
 .run h2 { font-size: 1rem; margin: 0 0 0.4rem; display: flex; gap: 0.5rem; align-items: baseline; }
 .run h2 .total { margin-left: auto; color: var(--accent); }
 .run table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
@@ -125,6 +145,7 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
   .top nav a { padding: 0.35rem 0.55rem; font-size: 0.95rem; }
   .top button.icon { padding: 0.3rem 0.35rem; }
   main { padding: 0.75rem 0.6rem 6rem; }
+  .app > .banner { width: calc(100% - 1.2rem); }
 }
 
 /* help sheet */
@@ -135,3 +156,59 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .keys-list dt kbd { margin: 0; }
 .keys-list dd { margin: 0; }
 .help-lines { margin: 0; padding: 0.8rem 1rem; border-top: 1px solid var(--line); font: 0.85rem/1.5 var(--mono); white-space: pre-wrap; }
+
+/* footer: like the portfolio's and Salad Bowl's, in this app's colours */
+.footer { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; padding: 1.5rem 1rem 2rem;
+  color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--line); }
+.footer__link { display: inline-flex; align-items: center; gap: 0.35em; padding: 0.25rem 0.6rem; border-radius: 8px;
+  color: var(--muted); text-decoration: none; transition: transform var(--quick) var(--ease), background-color var(--quick), color var(--quick); }
+.footer__icon { font: 600 0.9em var(--mono); color: var(--accent); }
+.footer__link:hover, .footer__link:focus-visible { color: var(--ink); background: var(--mark-bg); transform: scale(1.04); }
+.footer__link:active { transform: scale(0.97); }
+
+/* ---- motion ---- */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+@keyframes slide-in { from { transform: translateX(100%); } }
+@keyframes slide-up { from { transform: translateY(100%); } }
+@keyframes pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
+@keyframes flash { from { background: color-mix(in srgb, var(--good) 22%, transparent); } }
+@keyframes shake { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes typing { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+
+/* A new page fades in (App gives <main> a key per page, so it's a new element each time). */
+.page { animation: fade var(--calm) var(--ease); }
+
+/* New lines rise into the lesson as they come. Only the last few match: CSS starts an animation when an
+   element first gets it, so each line animates once, as it arrives, and a long lesson isn't replayed. */
+.transcript > .line:nth-last-child(-n + 7), .transcript > .answered:nth-last-child(-n + 7) { animation: rise var(--calm) var(--ease) both; }
+/* The verdict on an answer: a green glow when right, a small shake when wrong (:has looks inside the line). */
+.transcript > .line:nth-last-child(-n + 7):has(.s-right) { animation: rise var(--calm) var(--ease) both, flash 1.2s ease-out; border-radius: 6px; }
+.transcript > .line:nth-last-child(-n + 7):has(.s-bad) { animation: rise var(--calm) var(--ease) both, shake 0.35s var(--calm) ease-in-out; }
+
+/* Each question pops in (a new card per question: the parent passes key={id}). */
+.question { animation: pop var(--calm) var(--ease); }
+.choice, .chip { transition: transform var(--quick) var(--ease), box-shadow var(--quick), background-color var(--quick), border-color var(--quick); }
+@media (hover: hover) { .chip:hover { background: var(--mark-bg); } }
+.answer input { transition: border-color var(--quick), box-shadow var(--quick); }
+.answer input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); outline: none; }
+
+/* Section tabs ease between states; the section being written shimmers while it waits. */
+.tab { transition: background-color var(--calm) var(--ease), color var(--calm), border-color var(--calm), transform var(--quick) var(--ease); }
+.banner { animation: rise var(--calm) var(--ease); }
+.banner.loading { background: linear-gradient(90deg, var(--mark-bg) 30%, color-mix(in srgb, var(--mark-bg) 50%, var(--panel)) 50%, var(--mark-bg) 70%);
+  background-size: 200% 100%; animation: rise var(--calm) var(--ease), shimmer 1.8s linear infinite; }
+.banner.notice { animation: rise var(--calm) var(--ease), shake 0.4s 0.3s ease-in-out; }   /* "are you still there?" */
+
+/* The tutor slides in from the side (from the bottom on a phone); the help sheet rises over a fading backdrop. */
+.tutor { animation: slide-in var(--calm) var(--ease); }
+.bubble { animation: rise var(--calm) var(--ease); }
+.typing { display: inline-flex; gap: 0.3rem; padding: 0.7rem 0.9rem; }
+.typing i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--muted); animation: typing 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+.sheet-backdrop { animation: fade var(--calm) ease-out; }
+.sheet { animation: pop var(--calm) var(--ease); }
+@media (max-width: 760px) { .tutor { animation-name: slide-up; } }
