@@ -63,7 +63,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
     <button
       type="button"
       className="lookup-pill"
-      style={{ left, top: pill.y + 10 }}
+      style={{ left, top: pill.y + 12 }}
       // Keep the selection while the button is pressed (on a computer, a press would clear it first).
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {
@@ -73,6 +73,8 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
         setPill(null)
       }}
     >
+      {/* Points at the selection, which may not be the pill's middle when the pill is kept inside the window. */}
+      <span className="lookup-pill-arrow" style={{ left: `calc(50% + ${pill.x - left}px)` }} aria-hidden="true" />
       🔎 Look up <span lang="zh">{[...pill.text].length > 12 ? `${[...pill.text].slice(0, 12).join('')}…` : pill.text}</span>
     </button>
   )
