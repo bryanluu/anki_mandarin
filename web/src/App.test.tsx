@@ -61,7 +61,7 @@ describe('App', () => {
     expect(within(card).getByRole('textbox', { name: 'Your answer' })).toHaveFocus()     // ready to type
     await user.click(within(card).getByRole('button', { name: 'B' }))
     await user.type(within(card).getByRole('textbox', { name: 'Your answer' }), '因为他想去{Enter}')
-    await user.click(within(card).getByRole('button', { name: /show pinyin/ }))
+    await user.click(within(card).getByRole('button', { name: 'Show pinyin' }))
     expect(sent).toEqual([
       { type: 'answer', id: 7, text: 'B' },
       { type: 'answer', id: 7, text: '因为他想去' },
@@ -71,6 +71,55 @@ describe('App', () => {
     await play({ type: 'answered', id: 7, text: 'B' })
     expect(screen.queryByRole('region', { name: 'Question' })).toBeNull()
     expect(screen.getByText('▶ B')).toBeInTheDocument()
+  })
+
+  it('has a bag of chips, a clear button, Check and Skip, and asks again for a missing word', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const translate = { ...question, id: 11, text: 'Chinese sentence, using 出行', choices: [],
+      buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: 'bad item', send: '!', key: '!' }, { label: '⏹ stop', send: ':q', key: ':q' }],
+      actions: [['Enter', 'skip'], ['?word', 'look up'], ['!', 'bad item'], [':q', 'stop']] } as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', kind: 'translate', title: 'Translate into Chinese', n: 1, total: 8,
+        warmup: false, bag: ['出行', '速度'], en: 'Taking the subway…', word: '出行' },
+      { type: 'line', section: 'practice', spans: [['', '   🎒 出行 · 速度']] }, translate)
+    expect(screen.queryByText(/🎒/)).toBeNull()                                    // the bag is only in the card
+    const card = screen.getByRole('region', { name: 'Question' })
+    const box = within(card).getByRole('textbox', { name: 'Your answer' })
+    expect(within(card).getByRole('button', { name: 'Check' })).toBeDisabled()
+    await user.type(box, '坐地铁')
+    await user.click(within(card).getByRole('button', { name: '出行' }))
+    expect(box).toHaveValue('坐地铁出行')
+    await user.click(within(card).getByRole('button', { name: 'Clear your answer' }))
+    expect(box).toHaveValue('')
+    expect(box).toHaveFocus()
+    expect(within(card).queryByText('look up')).toBeNull()                          // no key hints
+    expect(within(card).queryByText(':q')).toBeNull()
+    await user.click(within(card).getByRole('button', { name: 'Skip' }))
+    await play({ ...translate, id: 12, data: { retry: "Your sentence doesn't use 出行 yet: add it", word: '出行' } } as ServerEvent)
+    expect(screen.getByRole('alert')).toHaveTextContent("doesn't use 出行 yet")
+    expect(screen.getByRole('heading', { name: 'Chinese sentence, using 出行' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Bad item' }))
+    expect(sent).toEqual([{ type: 'answer', id: 11, text: '' }, { type: 'answer', id: 12, text: '!' }])
+  })
+
+  it('shows a pause as one Next button, and leaves it out of the transcript', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'words' },
+      { ...question, id: 3, section: 'words', text: 'Press Enter for the next word', choices: [],
+        buttons: [{ label: 'continue', send: '', key: 'Enter' }, { label: '⏹ stop', send: ':q', key: ':q' }] } as ServerEvent)
+    const next = screen.getByRole('button', { name: 'Next word →' })
+    expect(next).toHaveFocus()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await user.click(next)
+    expect(sent).toEqual([{ type: 'answer', id: 3, text: '' }])
+    await play({ type: 'answered', id: 3, text: '' })
+    expect(screen.queryByText(/Press Enter/)).toBeNull()
   })
 
   it('builds a rearrangement from the number buttons before sending it', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { bag, type Entry, type LessonState } from '../lesson'
+import { bag, pauseLabel, type Entry, type LessonState } from '../lesson'
 import { SECTIONS } from '../protocol'
 import { Elapsed } from './Elapsed'
 import { Line } from './Line'
@@ -45,8 +45,6 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
     )
   }
 
-  const lines = entries.filter((e) => e.kind === 'line')
-  const lastBag = [...lines].reverse().map(bag).find((b) => b !== null) ?? null
   const asking = state.asking && following ? state.asking : null
   const job = (key: string) => state.material?.jobs.find((j) => j.key === key)
   // Not written yet: greyed out until Qwen has written it, with a spinner while it's being written.
@@ -82,8 +80,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
       <article className="transcript" aria-live="polite" hidden={entries.length === 0}>
         {entries.map((entry, i) =>
           entry.kind === 'line' ? (
-            <Line key={i} line={entry} />
-          ) : entry.answer !== undefined ? (
+            bag(entry) ? null : <Line key={i} line={entry} />   // the bag is in the question card
+          ) : entry.answer !== undefined && !(pauseLabel(entry.text) && entry.answer === '') ? (
             <Answered key={i} entry={entry} />
           ) : null,
         )}
@@ -103,7 +101,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
           ↩ Back to {SECTIONS.find((s) => s.key === state.section)?.title ?? 'the lesson'}
         </button>
       )}
-      {asking && <QuestionCard key={asking.id} question={asking} bag={lastBag} late={state.late} onAnswer={(t) => onAnswer(asking.id, t)} />}
+      {asking && <QuestionCard key={asking.id} question={asking} bag={state.current?.bag ?? []} late={state.late} onAnswer={(t) => onAnswer(asking.id, t)} />}
 
       {state.ended && (
         <div className="banner ended" role="status">

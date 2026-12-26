@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, Job, ServerEvent, Span } from './protocol'
+import type { Button, Job, PromptData, QuestionData, ServerEvent, Span } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -18,6 +18,8 @@ export interface Question {
   /** Typed patterns shown as hints, e.g. ["A-D", "choose"] or ["??question", "ask the tutor"]. */
   hints: [string, string][]
   choices: string[]
+  /** Why it asks (again): an answer that couldn't be judged yet, as a translation without its word. */
+  data?: PromptData | null
   /** What was answered, once it was (null: the lesson stopped it). */
   answer?: string | null
   /** How the answer was judged, from the line that came back for it (✅ 🟡 ❌), as in the terminal app. */
@@ -44,6 +46,8 @@ export interface LessonState {
   entries: Record<string, Entry[]>
   /** The question waiting for an answer, if any. */
   asking: Question | null
+  /** The exercise being asked, as values (its bag, its parts), until its answer is judged. */
+  current: QuestionData | null
   /** The part this section waits for, while Qwen is still writing it. */
   loading: { key: string; emoji: string; title: string } | null
   /** The lesson being written in the background: steps done of all, and each part. Null: written already. */
@@ -67,6 +71,7 @@ export const empty: LessonState = {
   section: null,
   entries: {},
   asking: null,
+  current: null,
   loading: null,
   material: null,
   checking: false,
@@ -127,6 +132,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
         buttons: event.buttons.filter(pressable),
         hints: event.actions.filter(([key]) => !pressable({ send: key, key, label: '' }) && key !== 'Enter'),
         choices: event.choices,
+        data: event.data ?? null,
       }
       return { ...state, asking: question, late: false, checking: false, judging: null, entries: append(state, where(state, event.section), question) }
     }
@@ -159,9 +165,12 @@ export function reduce(state: LessonState, event: Action): LessonState {
           : [...state.tutor, { question: event.question, answer: event.answer }]
       return { ...state, tutor }
     }
-    case 'question':
+    case 'question': {
+      const { type: _type, ...current } = event
+      return { ...state, current }
+    }
     case 'result':
-      return state   // the same as the lines around them, as values: the question card will draw them
+      return { ...state, current: null }
     case 'help':
       return { ...state, help: event.lines }
     case 'ended':
@@ -176,4 +185,12 @@ export const text = (line: Line) => line.spans.map(([, t]) => t).join('')
 export function bag(line: Line): string[] | null {
   const t = text(line).trim()
   return t.startsWith('🎒') ? t.slice(2).split('·').map((w) => w.trim()).filter(Boolean) : null
+}
+
+/** "Press Enter for the next word" -> "Next word": a pause, shown as a button rather than a box to type in. */
+export function pauseLabel(text: string): string | null {
+  const m = /^Press Enter\b(?:\s+(?:for|to)\s+(?:the\s+)?(.*?))?[.…:]*$/i.exec(text.trim())
+  if (!m) return null
+  const what = m[1] || 'continue'
+  return what[0].toUpperCase() + what.slice(1)
 }
