@@ -463,6 +463,16 @@ def test_line_colours():
     assert first != second and first.startswith("who") and looks("   白家月：再见")[first] == "白家月："
 
 
+def test_a_speaker_keeps_their_colour_in_the_questions():
+    tui.SPEAKERS.clear()
+    a, b = (next(k for k in looks(x) if k.startswith("who")) for x in ("   A：你每天怎么出行？", "   B：我骑电动车。"))
+    assert looks("   B为什么喜欢骑电动车？")[b] == "B" and looks("   A和B说什么？") == {"": "   和说什么？", a: "A", b: "B"}
+    assert "who" not in "".join(looks("     B. 不用充电")) and "who" not in "".join(looks("   (A bus, B a bike.)"))
+    looks("   王静：你好")
+    assert looks("   王静为什么高兴？")[next(k for k in looks("   王静：再见") if k.startswith("who"))] == "王静"
+    tui.SPEAKERS.clear()
+
+
 def test_colours_survive_wrapping_and_titles_fill_the_row():
     app = tui.StudyApp(DummyInput(), Screen(20, 24))
     app.section("reading")
