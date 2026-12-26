@@ -490,6 +490,8 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     lookup = Lookup(anki, llm, lesson_words, [w["word"] for w in day.new_words], date, run, inp, out,
                     make_card=make_card, default_section=day.sections[0].id)
     pacer.lookup = lookup
+    if hasattr(screen, "use_lookup"):  # the web page looks up selected text, and ticks the words to make cards of
+        screen.use_lookup(lookup)
 
     def ask(batch):
         batch = with_bags(batch, lesson_words, [w["word"] for w in day.new_words + day.known_words])

@@ -3,6 +3,8 @@ import { bag, pauseLabel, type Entry, type LessonState } from '../lesson'
 import { SECTIONS } from '../protocol'
 import { Elapsed } from './Elapsed'
 import { Feedback } from './Feedback'
+import { LookupCard } from './LookupCard'
+import { SelectionLookup } from './SelectionLookup'
 import { GrammarNote, WordCard } from './Notes'
 import { Line } from './Line'
 import { QuestionCard } from './QuestionCard'
@@ -14,6 +16,8 @@ interface Props {
   onGone: () => void
   onStop: () => void
   onStart: () => void
+  onLookup: (text: string) => void
+  onKeep: (word: string, keep: boolean) => void
 }
 
 function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
@@ -26,7 +30,9 @@ function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
   )
 }
 
-export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }: Props) {
+export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, onLookup, onKeep }: Props) {
+  const area = useRef<HTMLDivElement>(null)
+  const looking = state.started && !state.ended // look-up works during a lesson
   // null: follow the lesson's own section. A tab you pick stays until you pick "back".
   const [picked, setPicked] = useState<string | null>(null)
   const shown = picked ?? state.section ?? 'intro'
@@ -55,7 +61,9 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
   const unwritten = (key: string) => ['waiting', 'writing'].includes(job(key)?.state ?? '')
 
   return (
-    <div className="lesson">
+    <div className="lesson" ref={area}>
+      {looking && <SelectionLookup area={area} onLookup={onLookup} />}
+      {state.lookup && <LookupCard key="lookup" lookup={state.lookup} kept={state.kept} onKeep={onKeep} onLookup={onLookup} />}
       <nav className="tabs" aria-label="Sections">
         {SECTIONS.filter((s) => s.key in state.plan || state.entries[s.key]?.length || s.key === state.section).map((s) => (
           <button

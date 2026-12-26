@@ -288,3 +288,27 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .sheet-backdrop { animation: fade var(--calm) ease-out; }
 .sheet { animation: pop var(--calm) var(--ease); }
 @media (max-width: 760px) { .tutor { animation-name: slide-up; } }
+
+/* Look-up: a pill under selected Chinese, then a card with what was found. */
+.lookup-pill { position: fixed; z-index: 30; transform: translateX(-50%); min-height: 40px; padding: 0.3rem 0.9rem; border-radius: 999px;
+  background: var(--accent); color: var(--panel); border: none; font-weight: 600; box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+  white-space: nowrap; animation: pop 120ms ease-out; }
+.lookup-pill span { font-weight: 700; }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -4px); } }
+.lookup-card { position: fixed; z-index: 25; right: 1rem; bottom: 1rem; width: min(380px, calc(100vw - 2rem)); max-height: 70vh; overflow: auto;
+  padding: 0.9rem 1rem 1rem; border-radius: var(--radius); background: var(--panel); border: 2px solid var(--accent);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22); }
+.lookup-head { display: flex; align-items: baseline; gap: 0.6rem; }
+.lookup-title { font-size: 1.8rem; font-weight: 700; line-height: 1.2; }
+.lookup-head .close { margin-left: auto; align-self: center; }
+.lookup-meaning { margin: 0.5rem 0 0; font-size: 1.05rem; line-height: 1.5; }
+.lookup-example { margin: 0.6rem 0 0; padding: 0.5rem 0.7rem; border-radius: 10px; background: var(--bg); line-height: 1.5; }
+.lookup-example .muted, .lookup-words .muted { color: var(--muted); }
+.lookup-status, .lookup-note, .lookup-wait { margin: 0.7rem 0 0; color: var(--muted); line-height: 1.45; }
+.lookup-wait { display: flex; align-items: center; gap: 0.5rem; }
+.lookup-keep { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.8rem; min-height: 44px; padding: 0 0.7rem; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg)); font-weight: 600; cursor: pointer; }
+.lookup-keep input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+.lookup-words { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
+.lookup-words button { width: 100%; text-align: left; min-height: 40px; }
+@media (max-width: 520px) { .lookup-card { left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; } }

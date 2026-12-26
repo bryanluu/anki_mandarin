@@ -201,6 +201,44 @@ def test_nothing_is_added_unless_you_choose_it():
     assert look.add_cards([]) == 0                       # input ended: nothing is added
 
 
+def test_the_page_looks_up_quietly_and_gets_the_result_as_values():
+    anki = LookAnki({"材料": (2, 2)})
+    phrase = {"is_word": False, "translation": "I want to be a teacher.", "words": [{"word": "想", "pinyin": "xiǎng", "gloss": "want"}]}
+    look, out, _ = make(anki, replies=[IDENT, phrase])
+    deck = look.ask("材料", "4A-L01-T1")
+    assert deck == {**deck, "kind": "word", "word": "材料", "status": "deck", "deck": "review", "keep": None}
+    assert "cái liào" in deck["pinyin"] and anki.due                     # still tagged and made due
+    new = look.ask("另")
+    assert new["status"] == "new" and new["meaning"] == "pron: another; other" and new["example"]["zh"] == "另一个人来了。"
+    assert new["keep"] is False
+    assert look.ask("我想当教师。") == {"kind": "phrase", "text": "我想当教师。", "translation": "I want to be a teacher.",
+                                     "words": [{"word": "想", "pinyin": "xiǎng", "gloss": "want"}]}
+    assert look.ask("hello")["kind"] == "none"
+    assert out == []                                                      # nothing printed in the lesson
+    assert [x["word"] for x in look.run["lookups"]][:2] == ["材料", "另"]   # but logged as usual
+
+
+def test_with_ticks_the_page_chooses_the_cards_and_nothing_is_asked():
+    anki = LookAnki()
+    asked = []
+    look, out, _ = make(anki, replies=[IDENT], inp=lambda p="": asked.append(p) or "all")
+    look.ticks = True
+    look.ask("将来", "s")
+    look.ask("另", "s")
+    assert look.keep("另", True) and not look.keep("材料", True)          # only a word waiting for a card
+    assert look.ask("另")["keep"] is True                                  # asked again: the tick is remembered
+    assert look.add_cards([]) == 1 and anki.added[0]["fields"]["Chinese"] == "另" and not asked
+    assert {x["word"]: x["status"] for x in look.run["lookups"]} == {"将来": "skipped", "另": "added"}
+
+
+def test_a_typed_look_up_is_also_shown_as_values():
+    seen = []
+    look, out, _ = make()
+    look.shown = lambda text, result: seen.append((text, result))
+    look("?将来", {"kind": "translate", "section": "s"})
+    assert seen and seen[0][0] == "?将来" and seen[0][1]["word"] == "将来" and "jiānglái" in text(out)
+
+
 def test_ask_items_looks_up_and_asks_the_same_question_again():
     item = dict(te.MCQ if hasattr(te, "MCQ") else {"kind": "mcq", "q": "Q?", "options": ["a", "b", "c", "d"], "answer": "B",
                                                    "answer_text": "b", "section": "4A-L01-T3"}, kind="mcq")

@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, GrammarData, Job, PromptData, QuestionData, ResultData, ServerEvent, Span, WordData } from './protocol'
+import type { Button, GrammarData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Span, WordData } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -84,6 +84,10 @@ export interface LessonState {
   judging: number | null
   notice: string | null
   tutor: TutorMessage[]
+  /** The last look-up, numbered so the page can tell a new one from the same one coming back. */
+  lookup: { n: number; text: string; result: LookupResult | null } | null
+  /** "Make a card" ticks, by word, as last set from any tab. */
+  kept: Record<string, boolean>
   help: string[] | null
   ended: { text: string; slept: boolean } | null
   /** An answer this tab sent too late (another tab answered first). */
@@ -108,6 +112,8 @@ export const empty: LessonState = {
   judging: null,
   notice: null,
   tutor: [],
+  lookup: null,
+  kept: {},
   help: null,
   ended: null,
   late: false,
@@ -200,6 +206,14 @@ export function reduce(state: LessonState, event: Action): LessonState {
       return { ...state, material: { done: event.done, total: event.total, jobs: event.jobs, version: (state.material?.version ?? 0) + 1 } }
     case 'notice':
       return { ...state, notice: event.text }
+    case 'lookup': {
+      // The result of the look-up in progress keeps its number; anything else is a new look-up.
+      const last = state.lookup
+      const same = last !== null && last.text === event.text && last.result === null && event.result !== null
+      return { ...state, lookup: { n: same ? last.n : (last?.n ?? 0) + 1, text: event.text, result: event.result } }
+    }
+    case 'kept':
+      return { ...state, kept: { ...state.kept, [event.word]: event.keep } }
     case 'tutor': {
       // "thinking..." (answer null) is replaced by the answer to the same question
       const last = state.tutor.at(-1)

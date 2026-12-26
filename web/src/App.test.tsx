@@ -218,6 +218,35 @@ describe('App', () => {
     expect(within(word).queryByText('I ride my bike every day.')).toBeNull()
   })
 
+  it('shows a look-up as a card: a tick to make a card, words of a phrase to look up, closed until the next', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const word = { kind: 'word', word: '出行', pinyin: 'chū xíng', meaning: 'verb: to travel', status: 'new', deck: null,
+      example: { zh: '我骑车出行。', en: 'I travel by bike.' }, keep: false, note: '' } as const
+    await play({ type: 'started' }, { type: 'section', key: 'reading' }, { type: 'lookup', text: '出行', result: null })
+    let card = screen.getByRole('dialog', { name: 'Look-up: 出行' })
+    expect(within(card).getByRole('status')).toHaveTextContent('Looking it up')
+    await play({ type: 'lookup', text: '出行', result: word })
+    card = screen.getByRole('dialog', { name: 'Look-up: 出行' })
+    expect(within(card).getByText('verb: to travel')).toBeInTheDocument()
+    await user.click(within(card).getByRole('checkbox', { name: /Make a card/ }))
+    expect(sent).toContainEqual({ type: 'keep', word: '出行', keep: true })
+    await play({ type: 'kept', word: '出行', keep: true })
+    expect(within(card).getByRole('checkbox', { name: /Make a card/ })).toBeChecked()
+    await user.click(within(card).getByRole('button', { name: 'Close the look-up' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await play({ type: 'lookup', text: '我想出行', result: { kind: 'phrase', text: '我想出行', translation: 'I want to travel.',
+      words: [{ word: '想', pinyin: 'xiǎng', gloss: 'want' }] } })
+    card = screen.getByRole('dialog', { name: 'Look-up: 我想出行' })                      // a new look-up opens again
+    await user.click(within(card).getByRole('button', { name: /想/ }))
+    expect(sent).toContainEqual({ type: 'lookup', text: '想' })
+    await play({ type: 'lookup', text: '材料', result: { ...word, word: '材料', status: 'deck', deck: 'review', keep: null } })
+    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('set to review today')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
   it('builds a rearrangement from the number buttons before sending it', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()

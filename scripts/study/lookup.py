@@ -10,6 +10,7 @@ with proper nouns and one-offs. Everything is logged in the run.
 """
 import re
 import sys
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -116,19 +117,66 @@ class Lookup:
         self.run = run if run is not None else {}
         self.make_card, self.default_section = make_card, default_section
         self.flags = {}  # norm(word) -> entry
+        self.last = None  # the last look-up as values (lookup_result), for the web page
+        self.shown = None  # called with each typed look-up's result (the web page shows it as a card)
+        self.ticks = False  # the web page's "Make a card" ticks choose the cards, not a question at the end
+        self.lock = threading.RLock()  # the page looks up from another thread than the lesson
+        self.quiet = threading.local()  # set while the page looks up: nothing is printed
 
-    # -- entry point
+    # -- entry points
     def __call__(self, query, item):
         section = item.get("section") or self.default_section
         if not CJK.search(query):
-            self.out("   🔎 Type a Chinese word after ?, for example ?将来 (a pasted sentence works too).")
+            self.say("   🔎 Type a Chinese word after ?, for example ?将来 (a pasted sentence works too).")
             return
-        mode, value = split_query(query)
-        if mode == "words":
-            for word in value:
-                self.one_word(word, section, query)
-        else:
-            self.phrase(value, section)
+        with self.lock:
+            self.last = None
+            mode, value = split_query(query)
+            if mode == "words":
+                for word in value:
+                    self.one_word(word, section, query)
+            else:
+                self.phrase(value, section)
+            if self.shown and self.last:
+                self.shown(query, self.last)
+
+    def ask(self, text, section=None):
+        """A look-up from text selected on the web page: the result as values (see `result`), nothing printed.
+        A word in the deck is still tagged and made due, and a new one is kept for the end of the lesson."""
+        if not CJK.search(text):
+            return {"kind": "none", "text": text, "note": "Select some Chinese to look it up."}
+        with self.lock:
+            self.quiet.on = True
+            try:
+                self.last = None
+                mode, value = split_query(text)
+                if mode == "words" and len(value) == 1:
+                    self.one_word(value[0], section or self.default_section, text)
+                else:
+                    self.phrase(text if mode == "words" else value, section or self.default_section)
+                return self.last or {"kind": "none", "text": text, "note": "Qwen could not look it up just now."}
+            finally:
+                self.quiet.on = False
+
+    def keep(self, word, yes):
+        """The page's "Make a card" tick for a looked-up word not in the deck."""
+        with self.lock:
+            entry = self.flags.get(norm(word))
+            if entry and entry["status"] == "new":
+                entry["keep"] = bool(yes)
+                return True
+            return False
+
+    def say(self, *lines):
+        if not getattr(self.quiet, "on", False):
+            self.out(*lines)
+
+    def result(self, word, status, pinyin, meaning, example=None, deck=None, note=""):
+        """A word's look-up as values: status deck (with `deck`: review, learning, suspended, unknown), today
+        (one of today's new words) or new (with `keep`, the "Make a card" tick)."""
+        entry = self.flags.get(norm(word)) or {}
+        self.last = {"kind": "word", "word": word, "pinyin": pinyin, "meaning": meaning, "status": status,
+                     "deck": deck, "example": example, "keep": bool(entry.get("keep")) if status == "new" else None, "note": note}
 
     # -- Anki helpers (every call is guarded: a failing Anki must not end the lesson)
     def _anki(self, action, **params):
@@ -179,7 +227,7 @@ class Lookup:
             result, feedback = check_identified(data, text)
             if result:
                 return result
-        self.out(f"   ⚠️ Qwen could not look up {text} ({'; '.join(feedback or [])}).")
+        self.say(f"   ⚠️ Qwen could not look up {text} ({'; '.join(feedback or [])}).")
         return None
 
     # -- one word
@@ -187,24 +235,30 @@ class Lookup:
         key = norm(word)
         if key in self.flags:
             e = self.flags[key]
-            self.out(f"\n   🔎 {word}   {e['pinyin']}\n      {e['gloss']}\n      (already looked up in this lesson)")
+            self.say(f"\n   🔎 {word}   {e['pinyin']}\n      {e['gloss']}\n      (already looked up in this lesson)")
+            self.result(word, e["status"] if e["status"] in ("deck", "today") else "new", e["pinyin"], e["gloss"],
+                        deck=e.get("deck"))
             return
         note = self.deck_note(word)
         if note:
             status = self.mark_for_review(word)
-            self.out(f"\n   🔎 {word}   {note['pinyin']}")
-            self.out(f"      {note['pos']}: {note['meaning']}" if note["pos"] else f"      {note['meaning']}")
-            self.out({"review": "      📚 In your deck. Tagged 'lookup' and set to review today.",
+            self.say(f"\n   🔎 {word}   {note['pinyin']}")
+            self.say(f"      {note['pos']}: {note['meaning']}" if note["pos"] else f"      {note['meaning']}")
+            self.say({"review": "      📚 In your deck. Tagged 'lookup' and set to review today.",
                       "learning": "      📚 In your deck. Tagged 'lookup'; it is new or in learning, so it comes up anyway.",
                       "suspended": "      📚 In your deck but suspended. Tagged 'lookup', nothing else changed.",
                       "unknown": "      📚 In your deck, but Anki could not be updated just now."}[status])
             self.record(word, "deck", note["pinyin"], note["meaning"], section, query)
+            self.flags[key]["deck"] = status
+            self.result(word, "deck", note["pinyin"], f"{note['pos']}: {note['meaning']}" if note["pos"] else note["meaning"],
+                        deck=status)
             return
         if key in self.today and word in self.lesson_words:
             info = self.lesson_words[word]
-            self.out(f"\n   🔎 {word}   {info['pinyin']}\n      {info.get('english', '')}")
-            self.out("      🆕 One of today's new words: you will meet its card in a moment.")
+            self.say(f"\n   🔎 {word}   {info['pinyin']}\n      {info.get('english', '')}")
+            self.say("      🆕 One of today's new words: you will meet its card in a moment.")
             self.record(word, "today", info["pinyin"], info.get("english", ""), section, query)
+            self.result(word, "today", info["pinyin"], info.get("english", ""))
             return
         info = self.lesson_words.get(word)
         example = None
@@ -224,15 +278,18 @@ class Lookup:
                      "gloss": (entry or {}).get("gloss") or found["gloss"],
                      "section": (entry or {}).get("section"), "lesson": bool(entry)}
         entry["section"] = entry.get("section") or section
-        self.out(f"\n   🔎 {word}   {entry['pinyin']}")
-        self.out(f"      {', '.join(LABELS[p] for p in entry['pos'])}: {entry['gloss']}")
+        self.say(f"\n   🔎 {word}   {entry['pinyin']}")
+        self.say(f"      {', '.join(LABELS[p] for p in entry['pos'])}: {entry['gloss']}")
         if example:
-            self.out(f"      • {example['zh']} ({example['en']})")
+            self.say(f"      • {example['zh']} ({example['en']})")
         if note is False:
-            self.out("      ⚠️ Could not check your deck. It is added at the end if it is not there.")
-        self.out("      ➕ Not in your deck. At the end of the lesson you can choose whether to add it.")
+            self.say("      ⚠️ Could not check your deck. It is added at the end if it is not there.")
+        self.say("      ➕ Not in your deck. Tick \"Make a card\" to add it at the end of the lesson." if self.ticks
+                 else "      ➕ Not in your deck. At the end of the lesson you can choose whether to add it.")
         self.flags[key] = {**entry, "status": "new"}
         self.record(word, "new", entry["pinyin"], entry["gloss"], entry["section"], query)
+        self.result(word, "new", entry["pinyin"], f"{', '.join(LABELS[p] for p in entry['pos'])}: {entry['gloss']}", example,
+                    note="Couldn't check your deck just now." if note is False else "")
 
     # -- a phrase or sentence
     def phrase(self, text, section):
@@ -245,11 +302,13 @@ class Lookup:
     def show_phrase(self, found, section, text=""):
         """The translation and the words, then back to the question. Nothing is kept: to keep one of the
         words (and choose at the end whether it gets a card), look it up on its own."""
-        self.out(f"\n   🔎 {text}\n      {found['translation']}")
+        self.last = {"kind": "phrase", "text": text, "translation": found["translation"],
+                     "words": [{"word": w["word"], "pinyin": w["pinyin"], "gloss": w["gloss"]} for w in found["words"]]}
+        self.say(f"\n   🔎 {text}\n      {found['translation']}")
         for w in found["words"]:
-            self.out(f"      • {w['word']}  {w['pinyin']}  {w['gloss']}")
+            self.say(f"      • {w['word']}  {w['pinyin']}  {w['gloss']}")
         if found["words"]:
-            self.out("      💡 To keep one of these words, look it up on its own.")
+            self.say("      💡 To keep one of these words, look it up on its own.")
 
     def record(self, word, status, pinyin, gloss, section, query):
         names.add(word, pinyin)
@@ -287,7 +346,7 @@ class Lookup:
                 todo.remove(entry)
         if not todo:
             return 0
-        chosen = self.choose(todo, out)
+        chosen = [e for e in todo if e.get("keep")] if self.ticks else self.choose(todo, out)
         for entry in todo:
             if entry not in chosen:
                 entry["status"] = "skipped"
