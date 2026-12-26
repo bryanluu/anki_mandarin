@@ -36,9 +36,9 @@ def test_questions_results_and_prompts_bring_their_data():
     screen, seen = ws.WebScreen(), []
     screen.listen(seen.append)
     screen.section("practice")
-    question = {"kind": "translate", "n": 1, "total": 2, "en": "I need it.", "word": "材料"}
+    question = {"kind": "translate", "n": 1, "total": 2, "en": "I need it.", "word": "材料", "text": "4A-L01-T1"}
     screen.out(Prompt("🌐 1/2 · Translate into Chinese", progress=(1, 2), data={"question": question}))
-    screen.out(Prompt("   ❌ Answer: 我需要材料。", data={"result": {"verdict": "bad", "yours": "我要。"}}))
+    screen.out(Prompt("   ❌ Answer: 我需要材料。", data={"result": {"verdict": "bad", "yours": "我要。", "section": "x"}}))
     assert of(seen, "question") == [{"type": "question", "section": "practice", **question}]
     assert of(seen, "result") == [{"type": "result", "section": "practice", "verdict": "bad", "yours": "我要。"}]
     assert len(of(seen, "line")) == 2                                  # the lines still come, as before
