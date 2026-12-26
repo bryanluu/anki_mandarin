@@ -231,10 +231,10 @@ describe('App', () => {
     await play({ type: 'lookup', text: '出行', result: word })
     card = screen.getByRole('dialog', { name: 'Look-up: 出行' })
     expect(within(card).getByText('verb: to travel')).toBeInTheDocument()
-    await user.click(within(card).getByRole('checkbox', { name: /Make a card/ }))
+    await user.click(within(card).getByRole('checkbox', { name: 'Make a card' }))
     expect(sent).toContainEqual({ type: 'keep', word: '出行', keep: true })
     await play({ type: 'kept', word: '出行', keep: true })
-    expect(within(card).getByRole('checkbox', { name: /Make a card/ })).toBeChecked()
+    expect(within(card).getByRole('checkbox', { name: 'Make a card' })).toBeChecked()
     await user.click(within(card).getByRole('button', { name: 'Close the look-up' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     await play({ type: 'lookup', text: '我想出行', result: { kind: 'phrase', text: '我想出行', translation: 'I want to travel.',

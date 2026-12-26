@@ -78,7 +78,7 @@ export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
           {r.status === 'new' && (
             <label className="lookup-keep">
               <input type="checkbox" checked={kept[r.word] ?? r.keep ?? false} onChange={(e) => onKeep(r.word, e.target.checked)} />
-              Make a card at the end of the lesson
+              Make a card
             </label>
           )}
           {r.note && <p className="lookup-note">⚠️ {r.note}</p>}

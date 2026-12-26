@@ -290,8 +290,11 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 @media (max-width: 760px) { .tutor { animation-name: slide-up; } }
 
 /* Look-up: a pill under selected Chinese, then a card with what was found. */
+/* The choices' light blue, a little see-through (blurred behind, so the text stays clear). */
 .lookup-pill { position: fixed; z-index: 30; transform: translateX(-50%); min-height: 40px; padding: 0.3rem 0.9rem; border-radius: 999px;
-  background: var(--accent); color: var(--panel); border: none; font-weight: 600; box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+  background: color-mix(in srgb, color-mix(in srgb, var(--accent) 16%, var(--panel)) 85%, transparent); color: var(--accent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-weight: 600; box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
   white-space: nowrap; animation: pop 120ms ease-out; }
 .lookup-pill span { font-weight: 700; }
 @keyframes pop { from { opacity: 0; transform: translate(-50%, -4px); } }
