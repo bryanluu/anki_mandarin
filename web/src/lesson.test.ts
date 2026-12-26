@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bag, empty, pressable, reduce, type Action, type Question } from './lesson'
+import { bag, empty, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
 
 const run = (...events: Action[]) => events.reduce(reduce, empty)
 const prompt = (id: number, extra = {}): Action => ({
@@ -85,5 +85,20 @@ describe('helpers', () => {
   it('reads a word bag line', () => {
     expect(bag({ kind: 'line', spans: [['quiet', '   🎒 认为 · 觉得 · 以为']] })).toEqual(['认为', '觉得', '以为'])
     expect(bag({ kind: 'line', spans: [['', '你好']] })).toBeNull()
+  })
+
+  it('keeps the exercise being asked until its result, and names pauses', () => {
+    let s = reduce(reduce(empty, { type: 'started' }), { type: 'question', section: 'practice', text: null, kind: 'translate',
+      title: 'Translate', n: 1, total: 2, warmup: false, bag: ['出行'], word: '出行' })
+    expect(s.current?.bag).toEqual(['出行'])
+    expect(s.current?.text).toBeNull()
+    s = reduce(s, { type: 'result', section: 'practice', verdict: 'bad', how: 'judge', yours: '', answer: '', better: '',
+      reason: '', why: '', clean: false, claimed_clean: false })
+    expect(s.current).toBeNull()
+    expect(pauseLabel('Press Enter for the next word')).toBe('Next word')
+    expect(pauseLabel('Press Enter to start')).toBe('Start')
+    expect(pauseLabel('Press Enter for practice')).toBe('Practice')
+    expect(pauseLabel('Press Enter')).toBe('Continue')
+    expect(pauseLabel('The missing word')).toBeNull()
   })
 })
