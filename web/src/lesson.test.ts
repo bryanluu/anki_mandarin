@@ -107,7 +107,7 @@ describe('helpers', () => {
     let s = reduce(empty, { type: 'started' })
     s = reduce(s, { type: 'section', key: 'practice' })
     s = reduce(s, line('earlier'))
-    s = reduce(s, { type: 'question', section: 'practice', kind: 'translate', title: 'Translate', n: 1, total: 1,
+    s = reduce(s, { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 1,
       warmup: false, bag: [], word: '出行' })
     s = reduce(s, line('🌐 1/1 · Translate into Chinese'))
     s = reduce(s, prompt(5, { section: 'practice' }))

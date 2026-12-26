@@ -129,12 +129,12 @@ describe('App', () => {
     const result = (r: Partial<ResultData>) => ({ type: 'result', section: 'practice', how: 'judge', better: '', reason: '',
       why: '', clean: false, claimed_clean: false, ...r }) as ServerEvent
     await play({ type: 'started' }, { type: 'section', key: 'practice' },
-      { type: 'question', section: 'practice', kind: 'translate', title: 'Translate', n: 1, total: 3, warmup: false, bag: [] },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 3, warmup: false, bag: [] },
       result({ verdict: 'bad', yours: '我就是不想说关于那件事。', answer: '我就是不想说这个了。', better: '我就是不想说这件事了。',
         reason: '关于 can\'t follow 说 like this.' }),
-      { type: 'question', section: 'practice', kind: 'translate', title: 'Translate', n: 2, total: 3, warmup: false, bag: [] },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 2, total: 3, warmup: false, bag: [] },
       result({ verdict: 'good', how: 'exact', yours: '好。', answer: '好。' }),
-      { type: 'question', section: 'practice', kind: 'translate', title: 'Translate', n: 3, total: 3, warmup: false, bag: [] },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 3, total: 3, warmup: false, bag: [] },
       result({ verdict: 'skipped', how: 'skipped', yours: '', answer: '他每天练习。' }))
     const [wrong, right, skipped] = screen.getAllByRole('group', { name: /Your answer/ })
     expect(wrong).toHaveAccessibleName('Your answer: wrong')
