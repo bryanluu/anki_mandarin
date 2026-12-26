@@ -101,4 +101,28 @@ describe('helpers', () => {
     expect(pauseLabel('Press Enter')).toBe('Continue')
     expect(pauseLabel('The missing word')).toBeNull()
   })
+
+  it('turns a result into a result entry: its prompts and its text lines are drawn by it', () => {
+    const line = (text: string): Action => ({ type: 'line', section: 'practice', spans: [['', text]] })
+    let s = reduce(empty, { type: 'started' })
+    s = reduce(s, { type: 'section', key: 'practice' })
+    s = reduce(s, line('earlier'))
+    s = reduce(s, { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 1,
+      warmup: false, bag: [], word: '出行' })
+    s = reduce(s, line('🌐 1/1 · Translate into Chinese'))
+    s = reduce(s, prompt(5, { section: 'practice' }))
+    s = reduce(s, { type: 'answered', id: 5, text: '坐地铁' })
+    const data = { verdict: 'bad', how: 'judge', yours: '坐地铁', answer: '坐地铁出行。', better: '', reason: 'No 出行.',
+      why: '', clean: false, claimed_clean: false } as const
+    s = reduce(s, { type: 'result', section: 'practice', ...data })
+    s = reduce(s, line('   ❌ Answer: 坐地铁出行。'))
+    s = reduce(s, line('   🧐 Not accepted: No 出行.'))
+    s = reduce(s, line(''))
+    s = reduce(s, line('   after a gap, shown again'))
+    const list = s.entries.practice
+    expect(list.find((e) => e.kind === 'question')).toMatchObject({ id: 5, judged: true })
+    expect(list.find((e) => e.kind === 'result')).toMatchObject({ data, exercise: { word: '出行' } })
+    const shown = list.filter((e) => e.kind === 'line' && !e.hidden).map((e) => (e.kind === 'line' ? e.spans[0][1] : ''))
+    expect(shown).toEqual(['earlier', '🌐 1/1 · Translate into Chinese', '', '   after a gap, shown again'])
+  })
 })

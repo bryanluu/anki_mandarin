@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { Backend } from './backend'
-import type { Button, ClientMessage, Job, ServerEvent } from './protocol'
+import type { Button, ClientMessage, Job, ResultData, ServerEvent } from './protocol'
 
 /** A backend that records what the page sends, and lets the test play the server. */
 function fake() {
@@ -120,6 +120,31 @@ describe('App', () => {
     expect(sent).toEqual([{ type: 'answer', id: 3, text: '' }])
     await play({ type: 'answered', id: 3, text: '' })
     expect(screen.queryByText(/Press Enter/)).toBeNull()
+  })
+
+  it('shows your answer and the answer on rows, the differences marked, Qwen\'s correction first', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const result = (r: Partial<ResultData>) => ({ type: 'result', section: 'practice', how: 'judge', better: '', reason: '',
+      why: '', clean: false, claimed_clean: false, ...r }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 3, warmup: false, bag: [] },
+      result({ verdict: 'bad', yours: '我就是不想说关于那件事。', answer: '我就是不想说这个了。', better: '我就是不想说这件事了。',
+        reason: '关于 can\'t follow 说 like this.' }),
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 2, total: 3, warmup: false, bag: [] },
+      result({ verdict: 'good', how: 'exact', yours: '好。', answer: '好。' }),
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 3, total: 3, warmup: false, bag: [] },
+      result({ verdict: 'skipped', how: 'skipped', yours: '', answer: '他每天练习。' }))
+    const [wrong, right, skipped] = screen.getAllByRole('group', { name: /Your answer/ })
+    expect(wrong).toHaveAccessibleName('Your answer: wrong')
+    expect(within(wrong).getByText('Corrected').nextSibling).toHaveTextContent('我就是不想说这件事了。')
+    expect(within(wrong).getByText('Textbook').nextSibling).toHaveTextContent('我就是不想说这个了。')
+    expect(within(wrong).getByText('关于那').tagName).toBe('MARK')                     // in yours, not in the correction
+    expect(within(wrong).getByText(/can't follow/)).toBeInTheDocument()
+    expect(within(right).queryByText('Answer')).toBeNull()                            // right as it stands: one row
+    expect(within(skipped).getByText('Skipped.')).toBeInTheDocument()
+    expect(within(skipped).getByText('Answer').nextSibling).toHaveTextContent('他每天练习。')
   })
 
   it('builds a rearrangement from the number buttons before sending it', async () => {

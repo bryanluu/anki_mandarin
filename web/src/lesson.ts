@@ -3,11 +3,20 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, Job, PromptData, QuestionData, ServerEvent, Span } from './protocol'
+import type { Button, Job, PromptData, QuestionData, ResultData, ServerEvent, Span } from './protocol'
 
 export interface Line {
   kind: 'line'
   spans: Span[]
+  /** Said again by a result's data (the verdict lines), so not drawn. */
+  hidden?: boolean
+}
+
+/** How an exercise's answer was judged, with the exercise it was for. */
+export interface Result {
+  kind: 'result'
+  data: ResultData
+  exercise: QuestionData | null
 }
 
 export interface Question {
@@ -24,12 +33,14 @@ export interface Question {
   answer?: string | null
   /** How the answer was judged, from the line that came back for it (✅ 🟡 ❌), as in the terminal app. */
   verdict?: Verdict
+  /** Part of an exercise whose result is shown: the result draws your answer, so this isn't drawn. */
+  judged?: boolean
 }
 
 export type Verdict = 'good' | 'slip' | 'bad'
 const VERDICTS: [string, Verdict][] = [['✅', 'good'], ['🟡', 'slip'], ['❌', 'bad']]
 
-export type Entry = Line | Question
+export type Entry = Line | Question | Result
 
 export interface TutorMessage {
   question: string
@@ -48,6 +59,10 @@ export interface LessonState {
   asking: Question | null
   /** The exercise being asked, as values (its bag, its parts), until its answer is judged. */
   current: QuestionData | null
+  /** Where the current exercise's entries start in its section. */
+  from: number
+  /** A result just came: the indented lines after it (its text) are hidden. */
+  quiet: boolean
   /** The part this section waits for, while Qwen is still writing it. */
   loading: { key: string; emoji: string; title: string } | null
   /** The lesson being written in the background: steps done of all, and each part. Null: written already. */
@@ -72,6 +87,8 @@ export const empty: LessonState = {
   entries: {},
   asking: null,
   current: null,
+  from: 0,
+  quiet: false,
   loading: null,
   material: null,
   checking: false,
@@ -115,14 +132,17 @@ export function reduce(state: LessonState, event: Action): LessonState {
     case 'plan':
       return { ...state, plan: event.minutes, session: event.session }
     case 'section':
-      return { ...state, section: event.key, help: null }
+      return { ...state, section: event.key, help: null, quiet: false }
     case 'line': {
-      const entries = append(state, where(state, event.section), { kind: 'line', spans: event.spans })
-      const said = event.spans.map(([, t]) => t).join('').trim()
+      const raw = event.spans.map(([, t]) => t).join('')
+      const hidden = state.quiet && /^\s+\S/.test(raw)
+      const entries = append(state, where(state, event.section), { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}) })
+      const quiet = hidden
+      const said = raw.trim()
       const verdict = state.judging === null ? undefined : VERDICTS.find(([mark]) => said.startsWith(mark))?.[1]
       return verdict
-        ? { ...state, judging: null, entries: settle(entries, state.judging!, { verdict }) }
-        : { ...state, entries }
+        ? { ...state, quiet, judging: null, entries: settle(entries, state.judging!, { verdict }) }
+        : { ...state, quiet, entries }
     }
     case 'prompt': {
       const question: Question = {
@@ -134,7 +154,8 @@ export function reduce(state: LessonState, event: Action): LessonState {
         choices: event.choices,
         data: event.data ?? null,
       }
-      return { ...state, asking: question, late: false, checking: false, judging: null, entries: append(state, where(state, event.section), question) }
+      return { ...state, asking: question, late: false, checking: false, judging: null, quiet: false,
+        entries: append(state, where(state, event.section), question) }
     }
     case 'answered': {
       // A graded question (one with "!" for a bad item) is checked, unless it was skipped or a command.
@@ -167,10 +188,16 @@ export function reduce(state: LessonState, event: Action): LessonState {
     }
     case 'question': {
       const { type: _type, ...current } = event
-      return { ...state, current }
+      return { ...state, current, quiet: false, from: state.entries[where(state, event.section)]?.length ?? 0 }
     }
-    case 'result':
-      return { ...state, current: null }
+    case 'result': {
+      // The exercise's prompts (and any asked again) are drawn by the result from here on.
+      const key = where(state, event.section)
+      const list = (state.entries[key] ?? []).map((e, i) => (i >= state.from && e.kind === 'question' ? { ...e, judged: true } : e))
+      const { type: _type, section: _section, ...data } = event
+      const result: Result = { kind: 'result', data, exercise: state.current }
+      return { ...state, current: null, quiet: true, entries: { ...state.entries, [key]: [...list, result] } }
+    }
     case 'help':
       return { ...state, help: event.lines }
     case 'ended':
