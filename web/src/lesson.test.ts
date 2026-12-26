@@ -146,4 +146,19 @@ describe('helpers', () => {
     expect(lines.filter((e) => e.card && !e.hidden)).toHaveLength(1)
     expect(afterKey([['', '     '], ['key', 'B'], ['', '. '], ['name', '王静'], ['', '想去']])).toEqual([['name', '王静'], ['', '想去']])
   })
+
+  it('turns a word or grammar event into a note entry and hides the heading and lines it replaces', () => {
+    const line = (text: string): Action => ({ type: 'line', section: 'words', spans: [['', text]] })
+    let s = reduce(reduce(empty, { type: 'started' }), { type: 'section', key: 'words' })
+    s = reduce(s, line('🆕  New words'))
+    s = reduce(s, { type: 'word', section: 'words', n: 1, total: 2, word: '出行', pinyin: 'chū xíng', meanings: [], structure: '',
+      examples: [], note: '', context: [] })
+    for (const text of ['', '🆕 1/2   出行   chū xíng', '   verb: to go out', '   • 我出行。 (I travel.)']) s = reduce(s, line(text))
+    s = reduce(s, prompt(8, { section: 'words', text: 'Press Enter for the next word', choices: [] }))
+    s = reduce(s, line('after the pause'))
+    const list = s.entries.words
+    expect(list.filter((e) => e.kind === 'word')).toHaveLength(1)
+    const shown = list.filter((e) => e.kind === 'line' && !e.hidden).map((e) => (e.kind === 'line' ? e.spans[0][1] : ''))
+    expect(shown).toEqual(['🆕  New words', 'after the pause'])
+  })
 })

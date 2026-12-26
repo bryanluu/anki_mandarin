@@ -48,6 +48,37 @@ export interface QuestionData {
   sentence?: string
 }
 
+/** A new word's card (lesson_flow.word_data). */
+export interface WordData {
+  n: number
+  total: number
+  word: string
+  pinyin: string
+  meanings: { pos: string; gloss: string }[]
+  structure: string
+  examples: { zh: string; en: string }[]
+  note: string
+  context: string[]
+}
+
+/** A grammar point with its English note (lesson_flow.grammar_data). Note fields are blank without a note. */
+export interface GrammarData {
+  name: string
+  pattern: string
+  /** The textbook text it's from (4A-L04-T3). */
+  text: string
+  /** The pattern's words (既, 又), marked in the examples. */
+  fragments: string[]
+  /** [word, pinyin] of the pattern's words, where known. */
+  sounds: [string, string][]
+  meaning: string
+  structure: string
+  usage: string[]
+  /** Each example with its English, blank if the note has none. */
+  examples: { zh: string; en: string }[]
+  other_uses: string
+}
+
 /** How an answer was judged (exercises.result_data). */
 export interface ResultData {
   verdict: 'good' | 'slip' | 'bad' | 'skipped' | 'flagged'
@@ -85,6 +116,8 @@ export type ServerEvent =
     }
   | ({ type: 'question'; section: string | null } & QuestionData)
   | ({ type: 'result'; section: string | null } & ResultData)
+  | ({ type: 'word'; section: string | null } & WordData)
+  | ({ type: 'grammar'; section: string | null } & GrammarData)
   | { type: 'answered'; id: number; text: string | null }
   | { type: 'late'; id: number }
   | { type: 'loading'; job: { key: string; emoji: string; title: string } | null }

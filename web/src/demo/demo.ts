@@ -68,6 +68,7 @@ export function demo(events: Recorded[] = recorded.events as Recorded[]): Backen
     while (pos < events.length) {
       const e = events[pos++]
       if (e.type === 'line' && e.feedback) continue // shown, or replaced, when the question was answered
+      if (e.type === 'result') continue // the recording's verdict (skipped): the demo sends its own
       if (e.drop) continue // the recording's own timing (all 0 min) and sync note
       if (e.type === 'line' && e.result) {
         if (!events[pos - 2]?.result) {
@@ -100,7 +101,18 @@ export function demo(events: Recorded[] = recorded.events as Recorded[]): Backen
       return ask(prompt)
     }
     if (prompt.expected !== undefined) {
-      const verdict = check(text, prompt.expected, events.slice(Math.max(0, pos - 12), pos))
+      const before = events.slice(Math.max(0, pos - 12), pos)
+      const verdict = check(text, prompt.expected, before)
+      // The recorded result (right after the question) has the full answer; the page draws the verdict from it.
+      const result = events[pos]?.type === 'result' ? (events[pos] as Recorded & { type: 'result' }) : null
+      if (result) {
+        const { feedback: _f, ...recordedResult } = result
+        void _f
+        emit(verdict === 'skipped' ? recordedResult : {
+          ...recordedResult, verdict: verdict === 'right' ? 'good' : 'bad', how: 'exact', yours: ordered(t, before) ?? t,
+          reason: verdict === 'wrong' ? 'The demo only accepts the expected answer. The real app asks a local LLM, which also accepts other correct answers.' : '',
+        })
+      }
       score.total += 1
       if (verdict === 'right') {
         score.right += 1

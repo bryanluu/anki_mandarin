@@ -65,6 +65,32 @@ def test_sections_come_in_order_with_pauses_and_anki_last():
     assert "⏲️ Set a timer for" in out and "Press Enter when you have finished the review" in "".join(prompts)
 
 
+def test_word_cards_and_grammar_points_carry_their_data():
+    with tempfile.TemporaryDirectory() as d:
+        _, text, ex = setup(d)
+        point = {"name": "既……又……", "pattern": "既A又B", "examples": ["这家饭馆既好吃又便宜。", "她既聪明又努力。"]}
+        day = te.a.Day([te.a.Section(id="4A-L01-T1", lesson=1, text=1, text_type="dialogue", scene="s", grammar=point, words=WORDS)],
+                       WORDS, [], [])
+        lines = []
+        f.run_lesson(day, 100, "2026-12-18", text, cards(), ex, anki=ta.FakeAnki(due=30, unseen=0, stats=(0, 0, 30)),
+                     deck_words=lambda: [], mark_done=lambda *_: None, log_path=Path(d) / "log.json", llm=te.router(judge={"correct": True, "reason": "ok"}),
+                     inp=lambda p="": "", out=lines.append, clock=Clock(), grammar_notes={
+                         "4A-L01-T1": {"meaning": "Both … and …", "structure": "S + 既 + A，又 + B", "usage": ["Same subject."],
+                                       "translations": ["One."], "pinyin": {}, "other_uses": ""}})
+    data = [p.data for p in lines if getattr(p, "data", None)]
+    words = [x["word"] for x in data if "word" in x]
+    assert [w["word"] for w in words] == [w["word"] for w in day.new_words if w["word"] in cards()]
+    first = words[0]
+    assert first["n"] == 1 and first["total"] == len(words) and first["examples"][0].keys() == {"zh", "en"}
+    assert first["meanings"][0].keys() == {"pos", "gloss"} and first["pinyin"]
+    points = [x["grammar"] for x in data if "grammar" in x]
+    assert points, "the test day has a grammar point"
+    g = points[0]
+    assert g["text"] == "4A-L01-T1" and g["meaning"] == "Both … and …" and g["usage"] == ["Same subject."]
+    assert g["name"] == "既……又……" and g["pattern"] == "既A又B" and set(g["fragments"]) == {"既", "又"}
+    assert g["examples"][0]["en"] == "One." and all(x["en"] == "" for x in g["examples"][1:])   # no translation: blank
+
+
 def test_a_word_typed_at_a_pause_is_looked_up_and_the_pause_waits_again():
     feed, prompts, looked = iter(["?名词", "又向", "ok", ""]), [], []
     pacer = f.Pacer(inp=lambda p="": (prompts.append(p), next(feed))[1])

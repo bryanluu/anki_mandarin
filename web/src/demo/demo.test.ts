@@ -61,6 +61,28 @@ describe('the demo backend', () => {
     expect(seen.at(-1)?.type).toBe('ended')
   })
 
+  it("sends its own result in place of the recording's, for the page to draw", async () => {
+    const recordedResult = { type: 'result', section: 'practice', verdict: 'skipped', how: 'skipped', yours: '', answer: '手指',
+      better: '', reason: '', why: '', clean: false, claimed_clean: false } as Recorded
+    const withResults: Recorded[] = [
+      { type: 'section', key: 'practice' },
+      prompt(7, { expected: '手指', skipped: 3 }),
+      recordedResult,
+      { ...line('   ⏭️ Skipped. Answer: 手指'), feedback: true },
+      line('done'),
+    ]
+    const backend = demo(withResults)
+    const seen: ServerEvent[] = []
+    backend.connect((e) => seen.push(e), () => {}, () => {})
+    await backend.start([])
+    const asked = seen.at(-1) as Extract<ServerEvent, { type: 'prompt' }>
+    backend.send({ type: 'answer', id: asked.id, text: '手' })
+    const results = seen.filter((e) => e.type === 'result')
+    expect(results).toHaveLength(1)                                          // the recorded one isn't replayed
+    expect(results[0]).toMatchObject({ verdict: 'bad', how: 'exact', yours: '手', answer: '手指' })
+    expect((results[0] as { reason: string }).reason).toMatch(/only accepts the expected answer/)
+  })
+
   it('stops on :q and plays the real recording to the end', async () => {
     const backend = demo()
     const seen: ServerEvent[] = []

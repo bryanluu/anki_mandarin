@@ -40,8 +40,12 @@ def test_questions_results_and_prompts_bring_their_data():
     screen.out(Prompt("🌐 1/2 · Translate into Chinese", progress=(1, 2), data={"question": question}))
     screen.out(Prompt("   ❌ Answer: 我需要材料。", data={"result": {"verdict": "bad", "yours": "我要。", "section": "x"}}))
     assert of(seen, "question") == [{"type": "question", "section": "practice", **question}]
+    screen.out(Prompt("🆕 1/6   出行", data={"word": {"word": "出行"}}))
+    screen.out(Prompt("📐 既……又……", data={"grammar": {"name": "既……又……"}}))
+    assert of(seen, "word") == [{"type": "word", "section": "practice", "word": "出行"}]
+    assert of(seen, "grammar") == [{"type": "grammar", "section": "practice", "name": "既……又……"}]
     assert of(seen, "result") == [{"type": "result", "section": "practice", "verdict": "bad", "yours": "我要。"}]
-    assert len(of(seen, "line")) == 2                                  # the lines still come, as before
+    assert len(of(seen, "line")) == 4                                  # the lines still come, as before
     again = Prompt("   Answer in Chinese ▶ ", "Answer in Chinese", [STOP], data={"retry": "Answer in Chinese", "word": "材料"})
     thread, got = ask(screen, again)
     assert of(seen, "prompt")[-1]["data"] == {"retry": "Answer in Chinese", "word": "材料"}
