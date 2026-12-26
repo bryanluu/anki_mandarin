@@ -70,6 +70,18 @@ WORD = re.compile(r"^   ([\u4e00-\u9fff]+)  ")
 SOLUTION = re.compile(r"^   .*?(?:Answer|Reference|More natural): (.+)")
 CHINESE = re.compile(r"[\u4e00-\u9fff]+")
 SPEAKERS = {}  # name -> its colour number, in the order they first speak
+SPOKEN = {}    # name -> the pattern that finds it elsewhere, as in a question about the reading
+
+
+def spoken(name):
+    """Where a speaker's name is meant in other lines. A Latin letter (A, B) only right next to Chinese,
+    as in "B为什么…", so the A of "A. 选项" or of an English sentence stays as it is."""
+    if name not in SPOKEN:
+        cjk = "\u3400-\u9fff"
+        word = re.escape(name)
+        SPOKEN[name] = re.compile(word if re.search(f"[{cjk}]", name) else
+                                  rf"(?<![A-Za-z])(?:(?<=[{cjk}]){word}(?![A-Za-z])|{word}(?=[{cjk}]))")
+    return SPOKEN[name]
 
 # ------------------------------------------------------------------------ text
 
@@ -170,6 +182,9 @@ def _paint(line, name_pattern, emphasis=None):
     speaker = SPEAKER.match(line)
     if speaker:
         mark(SPEAKER, f"class:who{SPEAKERS.setdefault(speaker.group(1), len(SPEAKERS)) % 4}", 1)
+    for who, number in SPEAKERS.items():   # the same name in a question keeps its colour
+        if who != (speaker and speaker.group(1)):
+            mark(spoken(who.removesuffix("：")), f"class:who{number % 4}")
     if emphasis:
         mark(emphasis, "class:pattern")
     mark(BLANK, "class:blank")

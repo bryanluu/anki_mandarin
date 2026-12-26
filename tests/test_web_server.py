@@ -16,6 +16,8 @@ warnings.filterwarnings("ignore", message=".*httpx.*")   # the test client still
 from starlette.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
+lesson_guard.LOCK = Path(tempfile.mkdtemp()) / "lesson.lock"   # never the real one: a lesson may be running
+
 ME = {"Tailscale-User-Login": "me@github"}
 QUESTION = Prompt("\n   ▶ ", "你好 means?", [("Enter", "skip"), STOP])
 

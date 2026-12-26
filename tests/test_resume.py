@@ -13,6 +13,9 @@ import ai_lesson as a  # noqa: E402
 import resume as r  # noqa: E402
 import test_lesson_flow as tf  # noqa: E402
 import test_warmup as tw  # noqa: E402
+import lesson_guard  # noqa: E402
+
+lesson_guard.LOCK = Path(tempfile.mkdtemp()) / "lesson.lock"   # never the real one: a lesson may be running
 
 TEXTS = ["4A-L01-T1"]
 DAY = "2026-12-18"
