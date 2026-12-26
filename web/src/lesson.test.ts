@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bag, empty, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
+import { afterKey, bag, empty, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
 
 const run = (...events: Action[]) => events.reduce(reduce, empty)
 const prompt = (id: number, extra = {}): Action => ({
@@ -124,5 +124,26 @@ describe('helpers', () => {
     expect(list.find((e) => e.kind === 'result')).toMatchObject({ data, exercise: { word: '出行' } })
     const shown = list.filter((e) => e.kind === 'line' && !e.hidden).map((e) => (e.kind === 'line' ? e.spans[0][1] : ''))
     expect(shown).toEqual(['earlier', '🌐 1/1 · Translate into Chinese', '', '   after a gap, shown again'])
+  })
+
+  it('marks the lines an exercise card draws, keeps them for the card, and shows a reprinted line once', () => {
+    const line = (spans: [string, string][]): Action => ({ type: 'line', section: 'practice', spans })
+    let s = reduce(reduce(empty, { type: 'started' }), { type: 'section', key: 'practice' })
+    s = reduce(s, { type: 'question', section: 'practice', text: null, kind: 'cloze', title: 'Cloze', n: 1, total: 1, warmup: false, bag: [] })
+    s = reduce(s, line([['', '   他不太'], ['blank', '____'], ['', '这里。']]))
+    s = reduce(s, line([['', '   (He is not used to it.)']]))
+    s = reduce(s, prompt(4, { section: 'practice', choices: [] }))
+    expect(s.asking?.shown).toHaveLength(2)
+    s = reduce(s, { type: 'answered', id: 4, text: '?' })
+    s = reduce(s, line([['', '']]))
+    s = reduce(s, line([['', '   他不太'], ['blank', '____'], ['quiet', '('], ['pinyin', 'shìyìng'], ['quiet', ')'], ['', '这里。']]))
+    s = reduce(s, line([['', '   (He is not used to it.)']]))
+    s = reduce(s, prompt(5, { section: 'practice', choices: [] }))
+    expect(s.asking?.shown?.at(-2)?.[3]).toEqual(['pinyin', 'shìyìng'])    // the card draws the latest
+    const lines = s.entries.practice.filter((e) => e.kind === 'line')
+    const shown = lines.filter((e) => !e.hidden).map((e) => e.spans.map(([, t]) => t).join(''))
+    expect(shown).toEqual(['', '   他不太____(shìyìng)这里。', '   (He is not used to it.)'])
+    expect(lines.filter((e) => e.card && !e.hidden)).toHaveLength(1)
+    expect(afterKey([['', '     '], ['key', 'B'], ['', '. '], ['name', '王静'], ['', '想去']])).toEqual([['name', '王静'], ['', '想去']])
   })
 })
