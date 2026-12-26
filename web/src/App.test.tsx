@@ -192,6 +192,32 @@ describe('App', () => {
       { type: 'answer', id: 3, text: '?' }, { type: 'answer', id: 4, text: '适应 气候' }])
   })
 
+  it('draws a new word and a grammar note as cards, the English of an example shown when tapped', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'words' },
+      { type: 'word', section: 'words', n: 1, total: 6, word: '出行', pinyin: 'chū xíng', meanings: [{ pos: 'verb', gloss: 'to go out; travel' }],
+        structure: '', examples: [{ zh: '我每天骑车出行。', en: 'I ride my bike every day.' }], note: 'Slightly formal.', context: ['written'] },
+      { type: 'section', key: 'grammar' },
+      { type: 'grammar', section: 'grammar', name: '既……又……', pattern: '', text: '4A-L04-T3', fragments: ['既', '又'],
+        sounds: [['既', 'jì'], ['又', 'yòu']], meaning: 'Both … and …', structure: 'S + 既 + A，又 + B', usage: ['Same subject.'],
+        examples: [{ zh: '这家饭馆既好吃又便宜。', en: 'Both tasty and cheap.' }], other_uses: '' })
+    const note = screen.getByRole('article', { name: 'Grammar: 既……又……' })
+    expect(within(note).getByText('Both … and …')).toBeInTheDocument()
+    expect(within(note).getAllByText('既')[0].tagName).toBe('MARK')                      // the pattern picked out
+    const example = within(note).getByRole('button', { name: /这家饭馆/ })
+    expect(example).toHaveAttribute('aria-expanded', 'false')
+    expect(within(note).queryByText('Both tasty and cheap.')).toBeNull()                 // hidden until tapped
+    await user.click(example)
+    expect(within(note).getByText('Both tasty and cheap.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /new words/i }))
+    const word = screen.getByRole('article', { name: 'New word: 出行' })
+    expect(within(word).getByText('to go out; travel')).toBeInTheDocument()
+    expect(within(word).queryByText('I ride my bike every day.')).toBeNull()
+  })
+
   it('builds a rearrangement from the number buttons before sending it', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()

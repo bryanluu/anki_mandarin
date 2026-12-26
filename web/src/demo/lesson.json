@@ -247,7 +247,8 @@
 "key": ":q"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
 },
 {
 "type": "section",
@@ -380,6 +381,24 @@
 "我知道了，谢谢你关心我。"
 ]
 ]
+},
+{
+"kind": "mcq",
+"title": "Comprehension",
+"n": 1,
+"total": 1,
+"text": "4A-L03-T3",
+"warmup": false,
+"bag": [],
+"q": "乙的手指是怎么受伤的？",
+"options": [
+"切菜的时候",
+"洗碗的时候",
+"打球的时候",
+"走路的时候"
+],
+"type": "question",
+"section": "reading"
 },
 {
 "type": "line",
@@ -532,8 +551,22 @@
 "C",
 "D"
 ],
+"data": null,
 "expected": "A",
-"skipped": 38
+"skipped": 40
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "A. 切菜的时候",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "reading"
 },
 {
 "type": "line",
@@ -704,7 +737,8 @@
 "key": ":q"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
 },
 {
 "type": "line",
@@ -835,6 +869,24 @@
 ]
 },
 {
+"kind": "mcq",
+"title": "Comprehension",
+"n": 1,
+"total": 1,
+"text": "4A-L03-T4",
+"warmup": false,
+"bag": [],
+"q": "为什么A总接到陌生电话？",
+"options": [
+"他的个人信息可能被卖了",
+"他认识太多人",
+"他打错了很多电话",
+"他换了新手机号"
+],
+"type": "question",
+"section": "reading"
+},
+{
 "type": "line",
 "section": "reading",
 "spans": []
@@ -863,7 +915,15 @@
 "spans": [
 [
 "",
-"   为什么A总接到陌生电话？"
+"   为什么"
+],
+[
+"who0",
+"A"
+],
+[
+"",
+"总接到陌生电话？"
 ]
 ]
 },
@@ -985,8 +1045,22 @@
 "C",
 "D"
 ],
+"data": null,
 "expected": "A",
-"skipped": 65
+"skipped": 69
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "A. 他的个人信息可能被卖了",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "reading"
 },
 {
 "type": "line",
@@ -1157,7 +1231,8 @@
 "key": ":q"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
 },
 {
 "type": "section",
@@ -1177,6 +1252,33 @@
 "🆕  New words   2 cards"
 ]
 ]
+},
+{
+"n": 1,
+"total": 2,
+"word": "手指",
+"pinyin": "shǒu zhǐ",
+"meanings": [
+{
+"pos": "noun",
+"gloss": "finger"
+}
+],
+"structure": "",
+"examples": [
+{
+"zh": "我的手指受伤了，很疼。",
+"en": "My finger is hurt and it hurts a lot."
+},
+{
+"zh": "他用手指着墙上的地图。",
+"en": "He is pointing at the map on the wall."
+}
+],
+"note": "手指 means fingers of the hand; toes are 脚趾.",
+"context": [],
+"type": "word",
+"section": "words"
 },
 {
 "type": "line",
@@ -1300,7 +1402,37 @@
 "key": ":q"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
+},
+{
+"n": 2,
+"total": 2,
+"word": "个人",
+"pinyin": "gè rén",
+"meanings": [
+{
+"pos": "noun",
+"gloss": "individual; personal"
+}
+],
+"structure": "",
+"examples": [
+{
+"zh": "这只是我个人的看法。",
+"en": "This is just my personal view."
+},
+{
+"zh": "每个人都有自己的生活习惯。",
+"en": "Everyone has their own living habits."
+}
+],
+"note": "In 每个人, 个 is a measure word; 个人 as a unit means \"individual/personal\", as in 个人意见.",
+"context": [
+"spoken"
+],
+"type": "word",
+"section": "words"
 },
 {
 "type": "line",
@@ -1450,7 +1582,8 @@
 "key": ":q"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
 },
 {
 "type": "section",
@@ -1470,6 +1603,39 @@
 "📐  Grammar"
 ]
 ]
+},
+{
+"name": "甚至",
+"pattern": "",
+"text": "4A-L03-T3",
+"fragments": [
+"甚至"
+],
+"sounds": [],
+"meaning": "Even — introduces an extreme or surprising example that goes further than what you just said.",
+"structure": "clause 1，甚至 + clause/phrase 2 (the extreme item; often with 还 or 也)",
+"usage": [
+"Usually mid-sentence, before the most surprising item, often after a comma.",
+"Often used in lists: A、B、甚至C, to add an extreme final example.",
+"Common mistake: putting it before the first item — it must come before the extreme one."
+],
+"examples": [
+{
+"zh": "在中国网购，不仅选择多、价格不高，而且送货很快，很多留学生甚至改变了自己的购物习惯。",
+"en": "Shopping online in China: not only is there a lot of choice and low prices, but delivery is fast too; many international students even changed their shopping habits."
+},
+{
+"zh": "高铁速度（sùdù, speed）真快，甚至还没看清楚，它就已经开过去了。",
+"en": "The high-speed train is really fast — even before you can see clearly, it has already gone past."
+},
+{
+"zh": "这个小区真不错，有小花园、球场，甚至还有一个超市。",
+"en": "This neighborhood is really nice: it has a small garden, a sports court, and even a supermarket."
+}
+],
+"other_uses": "",
+"type": "grammar",
+"section": "grammar"
 },
 {
 "type": "line",
@@ -1669,6 +1835,39 @@
 "(This neighborhood is really nice: it has a small garden, a sports court, and even a supermarket.)"
 ]
 ]
+},
+{
+"name": "承接复句",
+"pattern": "……，于是……",
+"text": "4A-L03-T4",
+"fragments": [
+"于是"
+],
+"sounds": [],
+"meaning": "于是 joins two clauses meaning \"so, and so then\": the second clause is the result or the next action after the first.",
+"structure": "Clause 1 (cause or earlier event)，于是 + (subject) + verb phrase 2",
+"usage": [
+"于是 always starts the second clause, right after the comma; never put it in the first clause.",
+"Slightly formal and common in writing and narration; 所以 is more neutral in speech.",
+"The subject can be left out in the second clause if it is the same as in the first."
+],
+"examples": [
+{
+"zh": "在提供这些信息时，我们也会担心：我的个人信息能否得到保护？于是，有人在网上说出了自己的担心。",
+"en": "When we provide this information, we also worry: will my personal information be protected? So some people posted their worries online."
+},
+{
+"zh": "她从小就想当医生，于是上大学时就选择了学医。",
+"en": "She had wanted to be a doctor since she was little, so when she went to university she chose to study medicine."
+},
+{
+"zh": "最近总感冒，于是他决定病好后就开始锻炼身体。",
+"en": "He has been catching colds a lot lately, so he decided to start exercising regularly once he recovered."
+}
+],
+"other_uses": "",
+"type": "grammar",
+"section": "grammar"
 },
 {
 "type": "line",
@@ -1913,7 +2112,8 @@
 "key": ":q"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
 },
 {
 "type": "section",
@@ -1933,6 +2133,28 @@
 "✏️  Practice   7 items"
 ]
 ]
+},
+{
+"kind": "fill",
+"title": "Fill in the blank",
+"n": 1,
+"total": 7,
+"text": null,
+"warmup": false,
+"bag": [
+"手指",
+"个人"
+],
+"parts": [
+"妹妹的",
+"又细又长,很好看。"
+],
+"pinyin": [
+"shǒuzhǐ"
+],
+"en": "My little sister's fingers are thin and long, and they look very nice.",
+"type": "question",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2053,8 +2275,22 @@
 }
 ],
 "choices": [],
+"data": null,
 "expected": "手指",
-"skipped": 126
+"skipped": 136
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "手指",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2070,6 +2306,25 @@
 ]
 ],
 "feedback": true
+},
+{
+"kind": "rearrange",
+"title": "Rearrange the sentence",
+"n": 2,
+"total": 7,
+"text": null,
+"warmup": false,
+"bag": [],
+"pieces": [
+"喜欢",
+"个人",
+"喝咖啡",
+"不",
+"我"
+],
+"en": "I personally don't like drinking coffee.",
+"type": "question",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2245,8 +2500,22 @@
 "4",
 "5"
 ],
+"data": null,
 "expected": "我个人不喜欢喝咖啡",
-"skipped": 136
+"skipped": 148
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "我个人不喜欢喝咖啡",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2262,6 +2531,25 @@
 ]
 ],
 "feedback": true
+},
+{
+"kind": "rearrange",
+"title": "Rearrange the sentence",
+"n": 3,
+"total": 7,
+"text": null,
+"warmup": false,
+"bag": [],
+"pieces": [
+"用",
+"他",
+"手指",
+"手机屏幕",
+"点"
+],
+"en": "He taps the phone screen with his finger.",
+"type": "question",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2437,8 +2725,22 @@
 "4",
 "5"
 ],
+"data": null,
 "expected": "他用手指点手机屏幕",
-"skipped": 146
+"skipped": 160
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "他用手指点手机屏幕",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2454,6 +2756,22 @@
 ]
 ],
 "feedback": true
+},
+{
+"kind": "translate",
+"title": "Translate into Chinese",
+"n": 4,
+"total": 7,
+"text": null,
+"warmup": false,
+"bag": [
+"个人",
+"手指"
+],
+"en": "Personally, I think this plan is very good.",
+"word": "个人",
+"type": "question",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2514,7 +2832,7 @@
 "type": "prompt",
 "id": 12,
 "section": "practice",
-"text": "Chinese sentence, using one of the words",
+"text": "Chinese sentence, using 个人",
 "actions": [
 [
 "Enter",
@@ -2551,8 +2869,22 @@
 }
 ],
 "choices": [],
+"data": null,
 "expected": "我个人觉得这个计划很好。",
-"skipped": 152
+"skipped": 168
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "我个人觉得这个计划很好。",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2568,6 +2900,22 @@
 ]
 ],
 "feedback": true
+},
+{
+"kind": "translate",
+"title": "Translate into Chinese",
+"n": 5,
+"total": 7,
+"text": null,
+"warmup": false,
+"bag": [
+"手指",
+"个人"
+],
+"en": "My finger was hurt, so it hurts a lot.",
+"word": "手指",
+"type": "question",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2628,7 +2976,7 @@
 "type": "prompt",
 "id": 13,
 "section": "practice",
-"text": "Chinese sentence, using one of the words",
+"text": "Chinese sentence, using 手指",
 "actions": [
 [
 "Enter",
@@ -2665,8 +3013,22 @@
 }
 ],
 "choices": [],
+"data": null,
 "expected": "我的手指受了伤，很疼。",
-"skipped": 158
+"skipped": 176
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "我的手指受了伤，很疼。",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2682,6 +3044,22 @@
 ]
 ],
 "feedback": true
+},
+{
+"kind": "translate",
+"title": "Translate into Chinese",
+"n": 6,
+"total": 7,
+"text": null,
+"warmup": false,
+"bag": [
+"个人",
+"手指"
+],
+"en": "This is a personal question; please don't tell others.",
+"word": "个人",
+"type": "question",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2742,7 +3120,7 @@
 "type": "prompt",
 "id": 14,
 "section": "practice",
-"text": "Chinese sentence, using one of the words",
+"text": "Chinese sentence, using 个人",
 "actions": [
 [
 "Enter",
@@ -2779,8 +3157,22 @@
 }
 ],
 "choices": [],
+"data": null,
 "expected": "这是个人问题，请别告诉别人。",
-"skipped": 164
+"skipped": 184
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "这是个人问题，请别告诉别人。",
+"better": "",
+"reason": "",
+"why": "",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2796,6 +3188,18 @@
 ]
 ],
 "feedback": true
+},
+{
+"kind": "fix",
+"title": "Correct the sentence",
+"n": 7,
+"total": 7,
+"text": null,
+"warmup": false,
+"bag": [],
+"sentence": "他去一个人旅行了。",
+"type": "question",
+"section": "practice"
 },
 {
 "type": "line",
@@ -2894,8 +3298,22 @@
 }
 ],
 "choices": [],
+"data": null,
 "expected": "他一个人去旅行了。",
-"skipped": 170
+"skipped": 192
+},
+{
+"verdict": "skipped",
+"how": "skipped",
+"yours": "",
+"answer": "他一个人去旅行了。",
+"better": "",
+"reason": "",
+"why": "一个人 meaning \"alone\" goes before the verb, not after the subject.",
+"clean": false,
+"claimed_clean": false,
+"type": "result",
+"section": "practice"
 },
 {
 "type": "line",
@@ -3222,7 +3640,8 @@
 "key": "p"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
 },
 {
 "type": "prompt",
@@ -3251,7 +3670,8 @@
 "key": "b"
 }
 ],
-"choices": []
+"choices": [],
+"data": null
 },
 {
 "type": "section",

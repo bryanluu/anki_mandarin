@@ -103,7 +103,7 @@ class WebScreen:
     def out(self, text=""):
         self.transcript.append(str(text))
         for kind, data in (getattr(text, "data", None) or {}).items():   # a question or a result, as values
-            if kind in ("question", "result"):
+            if kind in ("question", "result", "word", "grammar"):
                 self.emit({**data, "type": kind, "section": self.key})   # the screen's section, last: it wins
         for line in getattr(text, "short", str(text)).split("\n"):
             self.add(line)

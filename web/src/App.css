@@ -140,6 +140,36 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
   border: none; background: transparent; display: grid; place-items: center; }
 .clear span { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--line); color: var(--panel); font-size: 0.75rem;
   display: grid; place-items: center; font-weight: 700; }
+/* A new word's card and a grammar note, drawn from their data. */
+.note-card { margin: 0.6rem 0 0.9rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.note-kicker { margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.word-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.8rem; }
+.word-hanzi { font-size: 2.2rem; font-weight: 700; line-height: 1.2; }
+.word-pinyin { font-size: 1.2rem; color: var(--pinyin, #b0407a); font-style: italic; }
+.tag { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: 0.8rem; color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 12%, transparent); }
+.meanings { margin: 0.6rem 0 0; display: grid; gap: 0.3rem; }
+.meanings div { display: flex; gap: 0.6rem; align-items: baseline; }
+.meanings dd { margin: 0; font-size: 1.1rem; }
+.note-card .label { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.3rem; }
+.note-card .structure, .word-note, .other-uses { margin: 0.7rem 0 0; line-height: 1.55; }
+.note-part { margin-top: 0.9rem; }
+.note-part h4 { margin: 0 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.note-part h4 .aside { font-weight: 400; }
+.examples { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
+.example-toggle { display: grid; gap: 0.2rem; width: 100%; text-align: left; padding: 0.55rem 0.8rem; min-height: 44px; border-radius: 10px;
+  background: var(--bg); border: 1px solid transparent; }
+.example-toggle:hover { border-color: var(--line); }
+.example > .example-zh { display: block; padding: 0.55rem 0.8rem; }
+.example-zh { font-size: 1.15rem; line-height: 1.5; }
+.example-en { font-size: 0.95rem; color: var(--fg); }
+.example-en.closed { color: var(--muted); font-size: 0.85rem; }
+mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 700; border-radius: 4px; padding: 0 2px; }
+.grammar-name { margin: 0; font-size: 1.6rem; }
+.grammar-pattern { margin: 0.2rem 0 0; color: var(--muted); }
+.grammar-sounds { margin: 0.2rem 0 0; color: var(--pinyin, #b0407a); font-style: italic; }
+.grammar-meaning { margin: 0.6rem 0 0; font-size: 1.05rem; line-height: 1.5; }
+.tips { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; line-height: 1.5; }
 /* Multiple choice: each option is the button, its letter in a badge. */
 .options { display: grid; gap: 0.5rem; margin-bottom: 0.8rem; }
 .option { display: flex; align-items: center; gap: 0.8rem; text-align: left; padding: 0.65rem 0.9rem; min-height: 52px; font-size: 1.1rem; line-height: 1.45; }

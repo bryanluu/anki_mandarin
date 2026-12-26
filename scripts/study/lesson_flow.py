@@ -273,6 +273,27 @@ def section_of(day, word):
     return next((s.id for s in day.sections if word in s.words), None)
 
 
+def word_data(card, n, total):
+    """A new word's card as plain values, for the web page to draw."""
+    return {"n": n, "total": total, "word": card["word"], "pinyin": space_pinyin(card["word"], card["pinyin"])[0],
+            "meanings": [{"pos": LABELS[m["pos"]], "gloss": m["gloss"]} for m in card["meanings"]],
+            "structure": card.get("structure") or "", "examples": [{"zh": e["zh"], "en": e["en"]} for e in card["examples"]],
+            "note": card.get("note") or "", "context": list(card.get("context") or [])}
+
+
+def grammar_data(section, note, sounds):
+    """A grammar point and its English note as plain values, for the web page to draw. `sounds` is
+    [(fragment, pinyin)]: the pattern's words in order, the pinyin None where unknown."""
+    g = section.grammar
+    pattern = g.get("pattern")
+    translations = note.get("translations", [])
+    return {"name": g.get("name") or "", "pattern": pattern if pattern and pattern not in ("None", g.get("name")) else "",
+            "text": section.id, "fragments": [w for w, _ in sounds], "sounds": [[w, p] for w, p in sounds if p],
+            "meaning": note.get("meaning", ""), "structure": note.get("structure", ""), "usage": list(note.get("usage", [])),
+            "examples": [{"zh": e, "en": translations[i] if i < len(translations) else ""} for i, e in enumerate(g.get("examples", []))],
+            "other_uses": note.get("other_uses", "")}
+
+
 def word_cards(day, cards, pacer, out, place=None, look_back=False):
     place = Place("") if place is None else place
     words = [w for w in day.new_words if w["word"] in cards]
@@ -287,7 +308,8 @@ def word_cards(day, cards, pacer, out, place=None, look_back=False):
         if w not in todo and not look_back:
             continue
         c = cards[w["word"]]
-        out(Prompt(f"\n🆕 {i}/{len(words)}   {c['word']}   {space_pinyin(c['word'], c['pinyin'])[0]}", progress=(i, len(words))))
+        out(Prompt(f"\n🆕 {i}/{len(words)}   {c['word']}   {space_pinyin(c['word'], c['pinyin'])[0]}", progress=(i, len(words)),
+                   data={"word": word_data(c, i, len(words))}))
         out("   " + "; ".join(f"{LABELS[m['pos']]}: {m['gloss']}" for m in c["meanings"]))
         if c.get("structure"):
             out(f"   🧱 {c['structure']}")
@@ -325,8 +347,9 @@ def grammar(day, pacer, out, place=None, look_back=False, notes=None, known=None
     for s in points:
         g, note = s.grammar, found.get(s.id) or {}
         pattern = g.get("pattern")
-        out(f"\n📐 {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" and pattern != g.get("name") else "") + f"   ({s.id})")
         sounds = [(w, known.get(w) or note.get("pinyin", {}).get(w)) for w in sorted(fragments(g), key=lambda w: (g.get("pattern") or g.get("name") or "").find(w))]
+        out(Prompt(f"\n📐 {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" and pattern != g.get("name") else "") + f"   ({s.id})",
+                   data={"grammar": grammar_data(s, note, sounds)}))
         if any(p for _, p in sounds):
             out("   🔤 " + " · ".join(f"{w} {p}" for w, p in sounds if p))
         if note:

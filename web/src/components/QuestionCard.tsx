@@ -115,6 +115,9 @@ export function QuestionCard({ question, exercise, draft, late, onAnswer }: Prop
         <div className="actions">
           <button ref={next} className="primary next" onClick={() => submit('')}>{pause} →</button>
           <span className="spacer" />
+          {others.map((b) => (
+            <button key={b.key} title={`Or type ${b.send}`} onClick={() => submit(b.send)}>{capital(b.label)}</button>
+          ))}
           {stop && <button className="danger" onClick={() => submit(stop.send)}>Stop</button>}
         </div>
         {late && <p className="late" role="status">Another device answered that question first.</p>}

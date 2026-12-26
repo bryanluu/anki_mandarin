@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, Job, PromptData, QuestionData, ResultData, ServerEvent, Span } from './protocol'
+import type { Button, GrammarData, Job, PromptData, QuestionData, ResultData, ServerEvent, Span, WordData } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -44,7 +44,10 @@ export interface Question {
 export type Verdict = 'good' | 'slip' | 'bad'
 const VERDICTS: [string, Verdict][] = [['✅', 'good'], ['🟡', 'slip'], ['❌', 'bad']]
 
-export type Entry = Line | Question | Result
+/** A new word's card, or a grammar point's note: drawn from its data, in place of its lines. */
+export type Note = { kind: 'word'; data: WordData } | { kind: 'grammar'; data: GrammarData }
+
+export type Entry = Line | Question | Result | Note
 
 export interface TutorMessage {
   question: string
@@ -69,6 +72,8 @@ export interface LessonState {
   quiet: boolean
   /** The current exercise's lines since its last prompt. */
   shown: Span[][]
+  /** A word card or grammar note just came: its heading and indented lines (the same, as text) are hidden. */
+  covering: 'heading' | 'body' | null
   /** The part this section waits for, while Qwen is still writing it. */
   loading: { key: string; emoji: string; title: string } | null
   /** The lesson being written in the background: steps done of all, and each part. Null: written already. */
@@ -96,6 +101,7 @@ export const empty: LessonState = {
   from: 0,
   quiet: false,
   shown: [],
+  covering: null,
   loading: null,
   material: null,
   checking: false,
@@ -142,7 +148,10 @@ export function reduce(state: LessonState, event: Action): LessonState {
       return { ...state, section: event.key, help: null, quiet: false }
     case 'line': {
       const raw = event.spans.map(([, t]) => t).join('')
-      const hidden = state.quiet && /^\s+\S/.test(raw)
+      // The heading line of a card (after the blank line before it), then its indented lines.
+      const covered = state.covering === 'heading' || (state.covering === 'body' && /^\s+\S/.test(raw))
+      if (state.covering) state = { ...state, covering: state.covering === 'heading' ? (raw.trim() ? 'body' : 'heading') : covered ? 'body' : null }
+      const hidden = covered || (state.quiet && /^\s+\S/.test(raw))
       const card = !hidden && inCard(state.current, raw, event.spans)
       const entry: Line = { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}), ...(card ? { card } : {}) }
       let entries = append(state, where(state, event.section), entry)
@@ -150,7 +159,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
         state = { ...state, shown: [...state.shown, event.spans] }
         entries = shownAgain(entries, where(state, event.section), state.from, raw, card)
       }
-      const quiet = hidden
+      const quiet = state.quiet && hidden   // still within a result's text
       const said = raw.trim()
       const verdict = state.judging === null ? undefined : VERDICTS.find(([mark]) => said.startsWith(mark))?.[1]
       return verdict
@@ -168,7 +177,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
         data: event.data ?? null,
         ...(state.current ? { shown: state.shown } : {}),
       }
-      return { ...state, asking: question, late: false, checking: false, judging: null, quiet: false,
+      return { ...state, asking: question, late: false, checking: false, judging: null, quiet: false, covering: null,
         entries: append(state, where(state, event.section), question) }
     }
     case 'answered': {
@@ -211,6 +220,14 @@ export function reduce(state: LessonState, event: Action): LessonState {
       const { type: _type, section: _section, ...data } = event
       const result: Result = { kind: 'result', data, exercise: state.current }
       return { ...state, current: null, quiet: true, shown: [], entries: { ...state.entries, [key]: [...list, result] } }
+    }
+    case 'word': {
+      const { type: _type, section, ...data } = event
+      return { ...state, covering: 'heading', entries: append(state, where(state, section), { kind: 'word', data }) }
+    }
+    case 'grammar': {
+      const { type: _type, section, ...data } = event
+      return { ...state, covering: 'heading', entries: append(state, where(state, section), { kind: 'grammar', data }) }
     }
     case 'help':
       return { ...state, help: event.lines }

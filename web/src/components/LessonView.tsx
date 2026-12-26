@@ -3,6 +3,7 @@ import { bag, pauseLabel, type Entry, type LessonState } from '../lesson'
 import { SECTIONS } from '../protocol'
 import { Elapsed } from './Elapsed'
 import { Feedback } from './Feedback'
+import { GrammarNote, WordCard } from './Notes'
 import { Line } from './Line'
 import { QuestionCard } from './QuestionCard'
 
@@ -86,6 +87,10 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
             bag(entry) || entry.hidden || (entry.card && i >= live) ? null : <Line key={i} line={entry} />   // the bag is in the card
           ) : entry.kind === 'result' ? (
             <Feedback key={i} result={entry.data} exercise={entry.exercise} />
+          ) : entry.kind === 'word' ? (
+            <WordCard key={i} data={entry.data} />
+          ) : entry.kind === 'grammar' ? (
+            <GrammarNote key={i} data={entry.data} />
           ) : entry.answer !== undefined && !entry.judged && !(pauseLabel(entry.text) && entry.answer === '') ? (
             <Answered key={i} entry={entry} />
           ) : null,
