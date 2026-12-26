@@ -4,7 +4,6 @@ import { SECTIONS } from '../protocol'
 import { Elapsed } from './Elapsed'
 import { Line } from './Line'
 import { QuestionCard } from './QuestionCard'
-import { Writing } from './Writing'
 
 interface Props {
   state: LessonState
@@ -50,7 +49,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
   const lastBag = [...lines].reverse().map(bag).find((b) => b !== null) ?? null
   const asking = state.asking && following ? state.asking : null
   const job = (key: string) => state.material?.jobs.find((j) => j.key === key)
-  const waitingFor = state.loading ? job(state.loading.key) : undefined
+  // Not written yet: greyed out until Qwen has written it, with a spinner while it's being written.
+  const unwritten = (key: string) => ['waiting', 'writing'].includes(job(key)?.state ?? '')
 
   return (
     <div className="lesson">
@@ -58,14 +58,14 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
         {SECTIONS.filter((s) => s.key in state.plan || state.entries[s.key]?.length || s.key === state.section).map((s) => (
           <button
             key={s.key}
-            className={`tab ${s.key === shown ? 'active' : ''} ${s.key === state.section ? 'current' : ''}`}
+            className={`tab ${s.key === shown ? 'active' : ''} ${s.key === state.section ? 'current' : ''} ${unwritten(s.key) ? 'unwritten' : ''}`}
             aria-current={s.key === shown ? 'page' : undefined}
-            disabled={!state.entries[s.key]?.length && s.key !== state.section}
+            disabled={s.key !== state.section && (!state.entries[s.key]?.length || unwritten(s.key))}
             onClick={() => setPicked(s.key === state.section ? null : s.key)}
           >
             <span aria-hidden="true">{s.emoji}</span> {s.title}
             {state.plan[s.key] ? <small> {state.plan[s.key]}′</small> : null}
-            {/* Its part of the lesson, while Qwen writes it (like the terminal app's overview). */}
+            {/* Its part of the lesson, while Qwen writes it. */}
             {job(s.key)?.state === 'writing' && <span className="spinner small" role="img" aria-label="being written" />}
             {job(s.key)?.state === 'trouble' && <span role="img" aria-label="had a problem"> ⚠️</span>}
           </button>
@@ -79,19 +79,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
           <button className="danger" onClick={onGone}>⏹ Stop the lesson</button>
         </div>
       )}
-      {state.loading && (
-        <div className="banner loading" role="status">
-          <span>
-            <span className="spinner" aria-hidden="true" /> Qwen is still writing {state.loading.emoji} {state.loading.title}
-            {waitingFor && ` (${waitingFor.done}/${waitingFor.steps})`}… It opens by itself; this wait isn't counted.
-            <Elapsed key={state.loading.key} />
-          </span>
-        </div>
-      )}
-
-      {state.material && !state.ended && <Writing material={state.material} />}
-
-      <article className="transcript" aria-live="polite">
+      <article className="transcript" aria-live="polite" hidden={entries.length === 0}>
         {entries.map((entry, i) =>
           entry.kind === 'line' ? (
             <Line key={i} line={entry} />
@@ -101,6 +89,14 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
         )}
         <div ref={end} />
       </article>
+
+      {state.loading && following && (
+        <div className="writing-wait" role="status">
+          <span className="spinner big" aria-hidden="true" />
+          <strong>Qwen is still writing {state.loading.title}</strong>
+          <span>It opens by itself. This wait isn't counted.</span>
+        </div>
+      )}
 
       {!following && (
         <button className="back" onClick={() => setPicked(null)}>
