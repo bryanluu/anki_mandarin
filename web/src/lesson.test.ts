@@ -88,10 +88,10 @@ describe('helpers', () => {
   })
 
   it('keeps the exercise being asked until its result, and names pauses', () => {
-    let s = reduce(reduce(empty, { type: 'started' }), { type: 'question', section: 'practice', kind: 'translate',
+    let s = reduce(reduce(empty, { type: 'started' }), { type: 'question', section: 'practice', text: null, kind: 'translate',
       title: 'Translate', n: 1, total: 2, warmup: false, bag: ['出行'], word: '出行' })
     expect(s.current?.bag).toEqual(['出行'])
-    expect(s.current?.section).toBe('practice')
+    expect(s.current?.text).toBeNull()
     s = reduce(s, { type: 'result', section: 'practice', verdict: 'bad', how: 'judge', yours: '', answer: '', better: '',
       reason: '', why: '', clean: false, claimed_clean: false })
     expect(s.current).toBeNull()
