@@ -1,12 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { LookupResult } from '../protocol'
+import type { Anchor } from './SelectionLookup'
 
 interface Props {
   lookup: { n: number; text: string; result: LookupResult | null }
   kept: Record<string, boolean>
   onKeep: (word: string, keep: boolean) => void
   onLookup: (text: string) => void
+  /** The selected text it's about, if it came from a selection: the card sits by it. */
+  anchor: Anchor | null
 }
+
+const GAP = 10
+const EDGE = 8
 
 const IN_DECK: Record<string, string> = {
   review: 'Tagged "lookup" and set to review today.',
@@ -17,9 +24,26 @@ const IN_DECK: Record<string, string> = {
 
 /** What a look-up found: pinyin, meaning, an example, and what it means for your deck. Closes with ✕ or Esc,
  *  and comes back for the next look-up. */
-export function LookupCard({ lookup, kept, onKeep, onLookup }: Props) {
+export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
   const [closed, setClosed] = useState(0) // the number of the last look-up closed
   const open = closed !== lookup.n
+  const card = useRef<HTMLElement>(null)
+  const [place, setPlace] = useState<{ left: number; top: number; arrow: number; above: boolean } | null>(null)
+
+  // Under the selected text, or above it if there's no room below; within the window's width. Measured after
+  // each render that can change its size (the result coming in), before the browser paints.
+  useLayoutEffect(() => {
+    const el = card.current
+    if (!open || !el) return
+    const width = el.offsetWidth
+    const height = el.offsetHeight
+    const view = document.documentElement.clientWidth
+    const at = anchor ?? { x: window.scrollX + view / 2, top: window.scrollY + 64, bottom: window.scrollY + 64 } // a typed look-up: near the top
+    const left = Math.max(EDGE, Math.min(view - width - EDGE, at.x - width / 2))
+    const roomBelow = window.scrollY + window.innerHeight - at.bottom
+    const above = !!anchor && roomBelow < height + GAP + EDGE && at.top - window.scrollY > height + GAP + EDGE
+    setPlace({ left, top: above ? at.top - GAP - height : at.bottom + GAP, arrow: anchor ? at.x - left : -1, above })
+  }, [open, anchor, lookup.n, lookup.result])
 
   useEffect(() => {
     if (!open) return
@@ -31,8 +55,10 @@ export function LookupCard({ lookup, kept, onKeep, onLookup }: Props) {
   if (!open) return null
   const r = lookup.result
   const title = r?.kind === 'word' ? r.word : lookup.text.replace(/^\?/, '')
-  return (
-    <aside className="lookup-card" role="dialog" aria-label={`Look-up: ${title}`}>
+  return createPortal(
+    <aside ref={card} className={`lookup-card${place?.above ? ' above' : ''}`} role="dialog" aria-label={`Look-up: ${title}`}
+      style={place ? { left: place.left, top: place.top } : { visibility: 'hidden' }}>
+      {place && place.arrow >= 0 && <span className="lookup-arrow" style={{ left: place.arrow }} aria-hidden="true" />}
       <div className="lookup-head">
         <span className="lookup-title" lang="zh">{title}</span>
         {r?.kind === 'word' && <span className="word-pinyin">{r.pinyin}</span>}
@@ -75,6 +101,7 @@ export function LookupCard({ lookup, kept, onKeep, onLookup }: Props) {
         </>
       )}
       {r?.kind === 'none' && <p className="lookup-note">{r.note}</p>}
-    </aside>
+    </aside>,
+    document.body,
   )
 }

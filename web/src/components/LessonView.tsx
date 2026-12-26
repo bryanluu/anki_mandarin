@@ -4,7 +4,7 @@ import { SECTIONS } from '../protocol'
 import { Elapsed } from './Elapsed'
 import { Feedback } from './Feedback'
 import { LookupCard } from './LookupCard'
-import { SelectionLookup } from './SelectionLookup'
+import { SelectionLookup, type Anchor } from './SelectionLookup'
 import { GrammarNote, WordCard } from './Notes'
 import { Line } from './Line'
 import { QuestionCard } from './QuestionCard'
@@ -33,6 +33,13 @@ function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
 export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, onLookup, onKeep }: Props) {
   const area = useRef<HTMLDivElement>(null)
   const looking = state.started && !state.ended // look-up works during a lesson
+  // Where the text being looked up is selected: the card sits by it (a typed look-up has no place).
+  const [anchor, setAnchor] = useState<{ text: string; at: Anchor } | null>(null)
+  const lookUp = (text: string, at?: Anchor) => {
+    const by = at ?? anchor?.at // a word of a looked-up phrase: by the same text
+    setAnchor(by ? { text, at: by } : null)
+    onLookup(text)
+  }
   // null: follow the lesson's own section. A tab you pick stays until you pick "back".
   const [picked, setPicked] = useState<string | null>(null)
   const shown = picked ?? state.section ?? 'intro'
@@ -62,8 +69,11 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
 
   return (
     <div className="lesson" ref={area}>
-      {looking && <SelectionLookup area={area} onLookup={onLookup} />}
-      {state.lookup && <LookupCard key="lookup" lookup={state.lookup} kept={state.kept} onKeep={onKeep} onLookup={onLookup} />}
+      {looking && <SelectionLookup area={area} onLookup={lookUp} />}
+      {state.lookup && (
+        <LookupCard key="lookup" lookup={state.lookup} kept={state.kept} onKeep={onKeep} onLookup={(text) => lookUp(text)}
+          anchor={anchor?.text === state.lookup.text ? anchor.at : null} />
+      )}
       <nav className="tabs" aria-label="Sections">
         {SECTIONS.filter((s) => s.key in state.plan || state.entries[s.key]?.length || s.key === state.section).map((s) => (
           <button

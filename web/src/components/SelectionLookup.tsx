@@ -7,6 +7,14 @@ interface Pill {
   text: string
   x: number
   y: number
+  top: number
+}
+
+/** Where the looked-up text is on the page (not the window), so a card can sit by it and scroll with it. */
+export interface Anchor {
+  x: number
+  top: number
+  bottom: number
 }
 
 /** The selection inside `area`, if it's some Chinese to look up, with where to put the pill (under it). */
@@ -20,11 +28,11 @@ function selected(area: HTMLElement | null): Pill | null {
   const text = selection.toString().replace(/\s+/g, ' ').trim()
   if (!text || !CJK.test(text) || [...text].length > MAX) return null
   const rect = range.getBoundingClientRect()
-  return { text, x: rect.left + rect.width / 2, y: rect.bottom }
+  return { text, x: rect.left + rect.width / 2, y: rect.bottom, top: rect.top }
 }
 
 /** A "Look up …" pill under Chinese selected in `area`. Tapping it looks the selection up. */
-export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElement | null>; onLookup: (text: string) => void }) {
+export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElement | null>; onLookup: (text: string, at: Anchor) => void }) {
   const [pill, setPill] = useState<Pill | null>(null)
   const hide = useRef<number | undefined>(undefined)
 
@@ -60,7 +68,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
       onPointerDown={(e) => e.preventDefault()}
       onClick={() => {
         window.clearTimeout(hide.current)
-        onLookup(pill.text)
+        onLookup(pill.text, { x: pill.x + window.scrollX, top: pill.top + window.scrollY, bottom: pill.y + window.scrollY })
         document.getSelection()?.removeAllRanges()
         setPill(null)
       }}
