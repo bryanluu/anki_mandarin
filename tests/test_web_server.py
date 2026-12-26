@@ -111,6 +111,16 @@ def test_a_lesson_over_the_websocket_with_a_late_second_tab():
             lesson_guard.LOCK = saved
 
 
+def test_selected_text_is_looked_up_over_the_websocket():
+    with tempfile.TemporaryDirectory() as d:
+        app, _ = client(d)
+        with app.websocket_connect("/ws", headers=ME) as tab:
+            tab.send_json({"type": "lookup", "text": "出行"})
+            event = tab.receive_json()
+            assert event["type"] == "lookup" and event["text"] == "出行"
+            assert event["result"]["note"] == "Look-up works during a lesson."        # no lesson running
+
+
 def test_stop_and_a_lesson_elsewhere():
     with tempfile.TemporaryDirectory() as d:
         saved, lesson_guard.LOCK = lesson_guard.LOCK, Path(d) / "lesson.lock"

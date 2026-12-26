@@ -216,6 +216,36 @@ def test_waiting_for_a_part_names_it():
     assert [e["job"] for e in of(seen, "loading")] == [{"key": "grammar", "emoji": "📐", "title": "Grammar"}, None]
 
 
+def test_selected_text_is_looked_up_with_the_lessons_lookup_and_ticks_go_to_every_tab():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.look_up("出行")
+    assert of(seen, "lookup")[-1]["result"]["note"] == "Look-up works during a lesson."
+
+    class FakeLookup:
+        ticks, shown, kept = False, None, {}
+
+        def ask(self, text, section):
+            return {"kind": "word", "word": text, "section": section}
+
+        def keep(self, word, yes):
+            self.kept[word] = yes
+            return word == "出行"
+    look = FakeLookup()
+    screen.use_lookup(look)
+    screen.section("reading")
+    screen.look_up("  出行\n ")
+    assert [e["result"] for e in of(seen, "lookup")[-2:]] == [None, {"kind": "word", "word": "出行", "section": "reading"}]
+    assert look.ticks                                                     # the page's ticks choose the cards
+    look.shown("?出行", {"kind": "word"})                                  # a typed look-up comes as a card too
+    assert of(seen, "lookup")[-1] == {"type": "lookup", "text": "?出行", "result": {"kind": "word"}}
+    screen.keep("出行", True)
+    screen.keep("别的", True)
+    assert of(seen, "kept") == [{"type": "kept", "word": "出行", "keep": True}]
+    screen.reset()
+    assert screen.lookup is None
+
+
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in tests:

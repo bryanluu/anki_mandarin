@@ -139,6 +139,8 @@ export default function App({ backend }: { backend: Backend }) {
             onGone={() => backend.send({ type: 'gone' })}
             onStop={() => backend.send({ type: 'stop' })}
             onStart={() => start('continue')}
+            onLookup={(text) => backend.send({ type: 'lookup', text })}
+            onKeep={(word, keep) => backend.send({ type: 'keep', word, keep })}
           />
         )}
         {page === 'history' && <History backend={backend} />}

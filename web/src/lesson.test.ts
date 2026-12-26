@@ -161,4 +161,16 @@ describe('helpers', () => {
     const shown = list.filter((e) => e.kind === 'line' && !e.hidden).map((e) => (e.kind === 'line' ? e.spans[0][1] : ''))
     expect(shown).toEqual(['🆕  New words', 'after the pause'])
   })
+
+  it('numbers look-ups: the result keeps its number, the next look-up gets a new one, and ticks are kept by word', () => {
+    let s = reduce(empty, { type: 'started' })
+    s = reduce(s, { type: 'lookup', text: '出行', result: null })
+    s = reduce(s, { type: 'lookup', text: '出行', result: { kind: 'none', text: '出行', note: '' } })
+    expect(s.lookup).toMatchObject({ n: 1, text: '出行' })
+    s = reduce(s, { type: 'lookup', text: '出行', result: { kind: 'none', text: '出行', note: '' } })   // again: shown again
+    expect(s.lookup?.n).toBe(2)
+    s = reduce(s, { type: 'kept', word: '出行', keep: true })
+    expect(s.kept).toEqual({ 出行: true })
+    expect(reduce(s, { type: 'started' }).lookup).toBeNull()
+  })
 })

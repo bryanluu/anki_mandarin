@@ -30,8 +30,8 @@ describe('the demo backend', () => {
     line('   ⏭️ Skipped. Answer: 手指'),
     prompt(8, { expected: '个人', skipped: 4 }),
     line('   ⏭️ Skipped. Answer: 个人'),
-    { ...line('🎯 Result: 0/2 correct'), result: true },
-    { ...line('   ❌ Fill in the blank: 0/2'), result: true },
+    { ...line('🎯 Result: 0/2 correct'), result: true } as Recorded,
+    { ...line('   ❌ Fill in the blank: 0/2'), result: true } as Recorded,
     { ...line('⏱️ The lesson took 0 min'), drop: true },
     line('done'),
   ]

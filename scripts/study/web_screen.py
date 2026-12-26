@@ -71,6 +71,7 @@ class WebScreen:
         self.choices = []
         self.transcript = []              # plain text, for the tutor
         self.tutor = None
+        self.lookup = None                # the lesson's Lookup: selected text is looked up with it
         self.stopping = False             # /stop while the lesson is busy: the next question stops it
         self.slept = False
         self.active_at = clock()          # your last answer, click or "I'm here": the sleep timer watches it
@@ -226,12 +227,34 @@ class WebScreen:
         reply = self.tutor.ask(asked, "\n".join(self.transcript[-30:]), self.key)
         self.emit({"type": "tutor", "question": asked, "answer": reply})
 
+    def use_lookup(self, lookup):
+        """The lesson's Lookup: the page looks up what's selected, and its ticks choose the cards to make."""
+        self.lookup = lookup
+        lookup.ticks = True
+        lookup.shown = lambda text, result: self.emit({"type": "lookup", "text": text, "result": result})
+
+    def look_up(self, text):
+        """Selected text, looked up: every tab gets "looking..." (result None), then the result."""
+        text = " ".join(str(text).split())[:60]
+        if not self.lookup:
+            self.emit({"type": "lookup", "text": text, "result": {"kind": "none", "text": text,
+                                                                  "note": "Look-up works during a lesson."}})
+            return
+        self.emit({"type": "lookup", "text": text, "result": None})
+        self.emit({"type": "lookup", "text": text, "result": self.lookup.ask(text, self.key)})
+
+    def keep(self, word, yes):
+        """The "Make a card" tick of a looked-up word, for every tab."""
+        if self.lookup and self.lookup.keep(word, yes):
+            self.emit({"type": "kept", "word": word, "keep": bool(yes)})
+
     # -- what the server calls around a lesson
     def reset(self):
         """A new lesson starts: the page clears (for tabs that connect later too)."""
         with self.lock:
             self.events = []
         self.key, self.emphasis, self.stopping, self.slept, self.tutor = None, None, False, False, None
+        self.lookup = None
         self.lines, self.choices, self.transcript = [], [], []
         self.material, self.written = None, None
         self.emit({"type": "started"})

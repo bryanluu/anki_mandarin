@@ -140,6 +140,9 @@ export function demo(events: Recorded[] = recorded.events as Recorded[]): Backen
     send(message: ClientMessage) {
       if (message.type === 'answer') answer(message.id, message.text)
       else if (message.type === 'stop' && running) answer(nextId - 1, ':q')
+      else if (message.type === 'lookup')
+        emit({ type: 'lookup', text: message.text, result: { kind: 'none', text: message.text,
+          note: 'Look-up asks your Anki deck and a local LLM (Qwen) on my computer, so it isn\'t in the demo. In the real app it shows the pinyin and meaning here, and you can tick a word to make a card of it.' } })
       else if (message.type === 'tutor')
         emit({ type: 'tutor', question: message.question,
           answer: 'The tutor is a local LLM (Qwen) on my computer, so it isn\'t in the demo. In the real app it answers here, knowing the day\'s texts and what\'s on the screen.' })

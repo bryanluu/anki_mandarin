@@ -124,8 +124,31 @@ export type ServerEvent =
   | { type: 'material'; done: number; total: number; jobs: Job[] }
   | { type: 'notice'; text: string | null }
   | { type: 'tutor'; question: string; answer: string | null }
+  /** Text looked up (selected on the page, or typed as ?word): result null while it's being looked up. */
+  | { type: 'lookup'; text: string; result: LookupResult | null }
+  /** A looked-up word's "Make a card" tick, from any tab. */
+  | { type: 'kept'; word: string; keep: boolean }
   | { type: 'help'; lines: string[] }
   | { type: 'ended'; text: string; slept: boolean }
+
+/** A look-up's result (lookup.Lookup): a word, a phrase broken into words, or nothing found. */
+export type LookupResult =
+  | {
+      kind: 'word'
+      word: string
+      pinyin: string
+      meaning: string
+      /** deck: in your deck (tagged, made due); today: one of today's new words; new: not in the deck. */
+      status: 'deck' | 'today' | 'new'
+      /** For a deck word: what was done (review: due today; learning: comes up anyway; suspended; unknown). */
+      deck: 'review' | 'learning' | 'suspended' | 'unknown' | null
+      example: { zh: string; en: string } | null
+      /** For a new word: the "Make a card" tick. */
+      keep: boolean | null
+      note: string
+    }
+  | { kind: 'phrase'; text: string; translation: string; words: { word: string; pinyin: string; gloss: string }[] }
+  | { kind: 'none'; text: string; note: string }
 
 export type ClientMessage =
   | { type: 'answer'; id: number; text: string }
@@ -133,6 +156,8 @@ export type ClientMessage =
   | { type: 'gone' }
   | { type: 'stop' }
   | { type: 'tutor'; question: string }
+  | { type: 'lookup'; text: string }
+  | { type: 'keep'; word: string; keep: boolean }
 
 export interface Status {
   running: string | null
