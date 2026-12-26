@@ -82,7 +82,7 @@ describe('App', () => {
       buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: 'bad item', send: '!', key: '!' }, { label: '⏹ stop', send: ':q', key: ':q' }],
       actions: [['Enter', 'skip'], ['?word', 'look up'], ['!', 'bad item'], [':q', 'stop']] } as ServerEvent
     await play({ type: 'started' }, { type: 'section', key: 'practice' },
-      { type: 'question', section: 'practice', kind: 'translate', title: 'Translate into Chinese', n: 1, total: 8,
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate into Chinese', n: 1, total: 8,
         warmup: false, bag: ['出行', '速度'], en: 'Taking the subway…', word: '出行' },
       { type: 'line', section: 'practice', spans: [['', '   🎒 出行 · 速度']] }, translate)
     expect(screen.queryByText(/🎒/)).toBeNull()                                    // the bag is only in the card
