@@ -118,27 +118,33 @@ describe('App', () => {
     expect(screen.getByRole('dialog', { name: 'Help' })).toHaveTextContent(/Enter\s+skip/)
   })
 
-  it("shows what Qwen is writing, each part on a tap, and the wait after an answer", async () => {
+  it("greys out the parts not written yet, spins on the one being written, and waits in place", async () => {
     const { backend, play } = fake()
-    const user = userEvent.setup()
     location.hash = '#lesson'
     render(<App backend={backend} />)
     const job = (key: string, title: string, state: Job['state'], done: number): Job =>
       ({ key, emoji: '📖', title, state, done, steps: 3, seconds: 5, problems: [] })
-    await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6, grammar: 4 }, session: 55 },
+    await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6, grammar: 4, practice: 8 }, session: 55 },
       { type: 'section', key: 'reading' },
-      { type: 'material', done: 4, total: 6, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'writing', 1)] })
-    const bar = screen.getByRole('button', { name: /Writing 📖 Grammar\s*4\/6$/ })
-    expect(screen.getByRole('progressbar', { name: 'Lesson written' })).toHaveAttribute('aria-valuenow', '4')
-    expect(screen.getByRole('img', { name: 'being written' })).toBeInTheDocument()      // on the Grammar tab
-    await user.click(bar)
-    const parts = screen.getByRole('list', { name: "The lesson's parts" })
-    expect(within(parts).getAllByRole('listitem')[0]).toHaveTextContent(/Reading\s*3\/3\s*ready, 5 s/)
+      { type: 'material', done: 4, total: 9, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'writing', 1),
+        job('practice', 'Practice', 'waiting', 0)] })
+    const tab = (name: RegExp) => screen.getByRole('button', { name })
+    expect(within(tab(/Grammar/)).getByRole('img', { name: 'being written' })).toBeInTheDocument()
+    expect(tab(/Grammar/)).toBeDisabled()
+    expect(tab(/Practice/)).toBeDisabled()
+    expect(tab(/Practice/)).toHaveClass('unwritten')
+    expect(screen.queryByRole('progressbar')).toBeNull()                       // no separate bar any more
     const graded: Button[] = [...(question as { buttons: Button[] }).buttons, { label: 'bad item', send: '!', key: '!' }]
     await play({ ...question, buttons: graded } as ServerEvent,
       { type: 'answered', id: 7, text: '因为他想去' })
     expect(screen.getByText('Checking your answer…')).toBeInTheDocument()
-    await play({ type: 'material', done: 6, total: 6, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'ready', 3)] })
-    expect(screen.getByRole('button', { name: /All written\s*6\/6$/ })).toBeInTheDocument()
+    await play({ type: 'section', key: 'grammar' }, { type: 'loading', job: { key: 'grammar', emoji: '📐', title: 'Grammar' } })
+    expect(screen.getByRole('status')).toHaveTextContent("Qwen is still writing GrammarIt opens by itself. This wait isn't counted.")
+    expect(tab(/Grammar/)).toBeEnabled()                                          // the lesson's own section
+    await play({ type: 'loading', job: null },
+      { type: 'material', done: 9, total: 9, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'ready', 3),
+        job('practice', 'Practice', 'ready', 3)] })
+    expect(screen.queryByRole('img', { name: 'being written' })).toBeNull()
+    expect(tab(/Practice/)).not.toHaveClass('unwritten')
   })
 })

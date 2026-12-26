@@ -174,66 +174,24 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .footer__link:hover, .footer__link:focus-visible { color: var(--ink); background: var(--mark-bg); transform: scale(1.04); }
 .footer__link:active { transform: scale(0.97); }
 
-/* Qwen's progress: a spinner, the lesson being written (like the terminal app's ⏳ 7/19), its parts */
+/* Qwen's progress: spinners on the tab being written and in a section waiting for it */
 .spinner { display: inline-block; width: 0.9em; height: 0.9em; vertical-align: -0.12em; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 .spinner.small { width: 0.7em; height: 0.7em; margin-left: 0.35em; border-width: 1.5px; }
 .tab.active .spinner { border-color: color-mix(in srgb, var(--accent-ink) 35%, transparent); border-top-color: var(--accent-ink); }
 .elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
 .working { display: flex; justify-content: center; align-items: center; gap: 0.45rem; }
-.writing { margin-bottom: 0.6rem; position: relative; }
-.writing-bar { width: 100%; display: block; text-align: left; min-height: 0; padding: 0.45rem 0.8rem 0.65rem; font-size: 0.88rem; color: var(--muted); }
-.writing.all-written .writing-bar { width: auto; padding-bottom: 0.45rem; }
-.writing-label { display: flex; align-items: center; gap: 0.4rem; }
-.writing-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-.meter { position: absolute; left: 0.8rem; right: 0.8rem; top: calc(0.45rem + 1.55em * 0.88 + 0.3rem); pointer-events: none;
-  display: block; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 15%, transparent); overflow: hidden; }
-.meter > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 0.6s var(--ease); }
-.writing.all-written .meter { display: none; }
-.jobs { list-style: none; margin: 0.4rem 0 0; padding: 0.6rem 0.9rem; background: var(--panel); border: 1px solid var(--line);
-  border-radius: var(--radius); font-size: 0.9rem; display: grid; gap: 0.25rem; animation: rise var(--calm) var(--ease); }
-.job { display: grid; grid-template-columns: 1.6rem 1fr auto 4.5rem; align-items: baseline; }
-.job-steps, .job-time { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-.job.writing .job-title { font-weight: 600; }
-.job.waiting { color: var(--muted); }
-.job-problem { grid-column: 2 / -1; color: var(--slip); font-size: 0.85rem; }
-.job-note { color: var(--muted); font-size: 0.82rem; margin-top: 0.3rem; }
-
-/* ---- motion ---- */
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-@keyframes fade { from { opacity: 0; } }
-@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
-@keyframes slide-in { from { transform: translateX(100%); } }
-@keyframes slide-up { from { transform: translateY(100%); } }
-@keyframes pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
-@keyframes flash { from { background: color-mix(in srgb, var(--good) 22%, transparent); } }
-@keyframes shake { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@keyframes typing { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
-
-/* A new page fades in (App gives <main> a key per page, so it's a new element each time). */
-.page { animation: fade var(--calm) var(--ease); }
-
-/* New lines rise into the lesson as they come. Only the last few match: CSS starts an animation when an
-   element first gets it, so each line animates once, as it arrives, and a long lesson isn't replayed. */
-.transcript > .line:nth-last-child(-n + 7), .transcript > .answered:nth-last-child(-n + 7) { animation: rise var(--calm) var(--ease) both; }
-/* The verdict on an answer: a green glow when right, a small shake when wrong (:has looks inside the line). */
-.transcript > .line:nth-last-child(-n + 7):has(.s-right) { animation: rise var(--calm) var(--ease) both, flash 1.2s ease-out; border-radius: 6px; }
-.transcript > .line:nth-last-child(-n + 7):has(.s-bad) { animation: rise var(--calm) var(--ease) both, shake 0.35s var(--calm) ease-in-out; }
-
-/* Each question pops in (a new card per question: the parent passes key={id}). */
-.question { animation: pop var(--calm) var(--ease); }
-.choice, .chip { transition: transform var(--quick) var(--ease), box-shadow var(--quick), background-color var(--quick), border-color var(--quick); }
-@media (hover: hover) { .chip:hover { background: var(--mark-bg); } }
-.answer input { transition: border-color var(--quick), box-shadow var(--quick); }
+/* A part Qwen hasn't written yet: its tab is dashed and greyed; the section waits with one spinner. */
+.tab.unwritten:not(.current) { border-style: dashed; background: transparent; color: var(--muted); }
+.spinner.big { width: 2rem; height: 2rem; border-width: 3px; }
+.writing-wait { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; padding: 2.5rem 1rem;
+  color: var(--muted); animation: rise var(--calm) var(--ease); }
+.writing-wait strong { color: var(--ink); font-size: 1.1rem; }
 .answer input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); outline: none; }
 
-/* Section tabs ease between states; the section being written shimmers while it waits. */
+/* Section tabs ease between states. */
 .tab { transition: background-color var(--calm) var(--ease), color var(--calm), border-color var(--calm), transform var(--quick) var(--ease); }
 .banner { animation: rise var(--calm) var(--ease); }
-.banner.loading { background: linear-gradient(90deg, var(--mark-bg) 30%, color-mix(in srgb, var(--mark-bg) 50%, var(--panel)) 50%, var(--mark-bg) 70%);
-  background-size: 200% 100%; animation: rise var(--calm) var(--ease), shimmer 1.8s linear infinite; }
 .banner.notice { animation: rise var(--calm) var(--ease), shake 0.4s 0.3s ease-in-out; }   /* "are you still there?" */
 
 /* The tutor slides in from the side (from the bottom on a phone); the help sheet rises over a fading backdrop. */
