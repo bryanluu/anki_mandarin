@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { bag, pauseLabel, type Entry, type LessonState } from '../lesson'
 import { SECTIONS } from '../protocol'
 import { Elapsed } from './Elapsed'
+import { Feedback } from './Feedback'
 import { Line } from './Line'
 import { QuestionCard } from './QuestionCard'
 
@@ -80,8 +81,10 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
       <article className="transcript" aria-live="polite" hidden={entries.length === 0}>
         {entries.map((entry, i) =>
           entry.kind === 'line' ? (
-            bag(entry) ? null : <Line key={i} line={entry} />   // the bag is in the question card
-          ) : entry.answer !== undefined && !(pauseLabel(entry.text) && entry.answer === '') ? (
+            bag(entry) || entry.hidden ? null : <Line key={i} line={entry} />   // the bag is in the question card
+          ) : entry.kind === 'result' ? (
+            <Feedback key={i} result={entry.data} exercise={entry.exercise} />
+          ) : entry.answer !== undefined && !entry.judged && !(pauseLabel(entry.text) && entry.answer === '') ? (
             <Answered key={i} entry={entry} />
           ) : null,
         )}

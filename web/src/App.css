@@ -73,6 +73,28 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .transcript { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; min-height: 8rem; }
 .line { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.55em; }
 .blank-line { min-height: 0.8em; }
+/* How an answer was judged: yours and the answer on rows, the differences marked, then why. */
+.feedback { margin: 0.4rem 0 0.9rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: var(--bg); }
+.feedback .rows { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0; align-items: baseline; }
+.feedback .row { display: contents; }
+.feedback dt { font-size: 0.85rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.feedback dd { margin: 0; font-size: 1.15rem; line-height: 1.5; }
+.feedback .note { grid-column: 1 / -1; margin: 0; color: var(--muted); }
+.feedback .yours dd { justify-self: start; padding: 0 0.35em; border-radius: 6px; }
+.feedback.good .yours dt { color: var(--good); }
+.feedback.good .yours dd { background: color-mix(in srgb, var(--good) 13%, transparent); }
+.feedback.slip .yours dt { color: var(--slip); }
+.feedback.slip .yours dd { background: color-mix(in srgb, var(--slip) 15%, transparent); }
+.feedback.bad .yours dt { color: var(--bad); }
+.feedback .answer dt, .feedback .answer dd { color: var(--good); }   /* the one to learn from: the only green */
+.feedback .textbook dd { color: var(--muted); font-size: 1rem; }
+.feedback mark { background: none; color: inherit; }
+.feedback mark.extra { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); text-decoration: line-through; border-radius: 3px; }
+.feedback mark.missing { font-weight: 700; text-decoration: underline 2px; text-underline-offset: 0.3em; }
+.feedback .why { margin: 0.5rem 0 0; line-height: 1.5; }
+.feedback .legend { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.feedback:has(.legend) ~ .feedback .legend { display: none; }   /* explained once per section */
+@media (max-width: 520px) { .feedback .rows { grid-template-columns: 1fr; } .feedback dd { margin-bottom: 0.3rem; } }
 .answered { color: var(--muted); margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
 .answered-a { color: var(--accent); font-weight: 600; border-radius: 5px; transition: background-color var(--calm), color var(--calm); }
 /* Your answer once judged, like the terminal app: green right, yellow nearly, red wrong. */
