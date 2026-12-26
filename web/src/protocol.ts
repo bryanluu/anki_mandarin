@@ -30,7 +30,8 @@ export interface QuestionData {
   title: string
   n: number
   total: number
-  section: string | null
+  /** The textbook text it's about (e.g. 4A-L01-T1), if any. */
+  text: string | null
   warmup: boolean
   /** The word bag: the answers among a few other words. Empty when there is none. */
   bag: string[]

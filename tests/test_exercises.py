@@ -268,7 +268,7 @@ def test_a_translation_without_its_word_or_in_no_chinese_is_asked_again():
 def test_questions_and_results_carry_their_data():
     items = [{"kind": "rearrange", "chunks": ["我", "在", "家"], "shuffled": ["在", "家", "我"], "zh": "我在家", "en": "I am home"},
              {"kind": "fill", "word": "材料", "zh": "我要材料。", "en": "I need it", "pinyin": "cáiliào", "bag": ["材料", "厨房"]},
-             {"kind": "translate", "word": "材料", "zh": "我需要材料。", "en": "I need materials."},
+             {"kind": "translate", "word": "材料", "zh": "我需要材料。", "en": "I need materials.", "section": "4A-L01-T1"},
              {"kind": "fix", "word": "厨房", "wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "why": "Time first."}]
     feed = iter(["3 1 2", "", "我要材料。", "我在厨房每天做饭。"])
     judge = {"reading": "", "verdict": "wrong", "reason": "Word order.", "better": "我每天在厨房做饭。"}
@@ -280,6 +280,7 @@ def test_questions_and_results_carry_their_data():
     assert [q["kind"] for q in questions] == ["rearrange", "fill", "translate", "fix"] and questions[0]["pieces"] == ["在", "家", "我"]
     assert questions[1]["parts"] == ["我要", "。"] and questions[1]["pinyin"] == ["cáiliào"] and questions[1]["bag"] == ["材料", "厨房"]
     assert questions[2]["word"] == "材料" and "zh" not in questions[2] and questions[3]["sentence"] == "我在厨房做饭每天。"
+    assert questions[2]["text"] == "4A-L01-T1" and "section" not in questions[2]   # the screen says which section
     assert results[0] == {**results[0], "verdict": "good", "yours": "我在家", "answer": "我在家"}
     assert results[1]["verdict"] == "skipped" and results[1]["answer"] == "材料"
     assert results[2]["verdict"] == "bad" and results[2]["reason"] == "Word order." and results[2]["better"] == "我每天在厨房做饭。"

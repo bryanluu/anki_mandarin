@@ -536,7 +536,7 @@ def question_data(item, n, total):
     """A question as plain values, without its answer: what the web page needs to draw it."""
     k = item["kind"]
     bag = item.get("bag") or []
-    data = {"kind": k, "title": TITLES[k], "n": n, "total": total, "section": item.get("section"),
+    data = {"kind": k, "title": TITLES[k], "n": n, "total": total, "text": item.get("section"),
             "warmup": bool(item.get("warmup")), "bag": bag if len(bag) > 1 else []}
     if k == "mcq":
         data.update(q=item["q"], options=item["options"])
