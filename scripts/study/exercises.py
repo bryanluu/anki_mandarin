@@ -358,7 +358,7 @@ def prompt_lines(item, pinyin=False):
         return lines + [f"Missing line, in English: {item['en']}"], "The missing line in Chinese"
     if k == "translate":
         bag = bag_line(item)
-        return [item["en"], *bag], "Chinese sentence, using one of the words" if bag else "Chinese sentence"
+        return [item["en"], *bag], f"Chinese sentence, using {item['word']}" if item.get("word") else "Chinese sentence"
     shown = item["right"] if item.get("clean") else item["wrong"]
     return [shown, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
                           "(it may have one mistake)")], \
@@ -574,6 +574,21 @@ def result_data(item, response, graded):
             "clean": bool(item.get("clean")), "claimed_clean": bool(graded.get("claimed_clean"))}
 
 
+def needs_more(item, response):
+    """Why a typed answer can't be judged yet, or None. An answer in no Chinese, or a translation that leaves
+    out the word being practised, is asked again rather than marked wrong: it's a slip of reading, not of
+    Chinese."""
+    said = response.strip()
+    if item["kind"] not in ("translate", "reply") or not said or said in (":q", "!") or said.startswith(("?", ":")):
+        return None
+    if not CJK.search(said):
+        return "Answer in Chinese"
+    word = item.get("word") if item["kind"] == "translate" else None
+    if word and word not in said:
+        return f"Your sentence doesn't use {word} yet: add it"
+    return None
+
+
 def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print, lookup=None):
     """Ask the items one by one and grade them, adding each result to `run` and saving the log
     after every item. Enter skips an item and ! flags a bad one. Returns True if every item was
@@ -610,6 +625,10 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             while item["kind"] == "rearrange" and response.strip() and response.strip() not in (":q", "!") \
                     and parse_order(response, item["shuffled"]) is None:
                 response = inp(answer_prompt(item, f"Use each number 1-{len(item['shuffled'])} once, or type the sentence", pinyin, lookup))
+            while (missing := needs_more(item, response)):
+                again = answer_prompt(item, f"{missing}, or press Enter to skip", pinyin, lookup)
+                again.data = {"retry": missing, "word": item.get("word", "")}
+                response = inp(again)
             if response.strip() == ":q":
                 return False
             expected = expected_text(item)

@@ -250,6 +250,21 @@ def test_run_session_quit_and_invalid_rearrange_retry():
         assert json.loads(path.read_text(encoding="utf-8"))["runs"][0]["finished"] is False
 
 
+def test_a_translation_without_its_word_or_in_no_chinese_is_asked_again():
+    """Leaving out the practised word is a slip of reading, not of Chinese: it isn't marked wrong."""
+    item = {"kind": "translate", "word": "材料", "zh": "我需要材料。", "en": "I need materials."}
+    prompts, shown = [], []
+    feed = iter(["I need it", "我需要东西。", "我需要材料。"])
+    with tempfile.TemporaryDirectory() as d:
+        run = e.new_run()
+        assert e.ask_items([item], run, Path(d) / "l.json", "d", None, lambda p="": prompts.append(p) or next(feed), shown.append)
+    assert [getattr(p, "data", None) for p in prompts] == [
+        None, {"retry": "Answer in Chinese", "word": "材料"}, {"retry": "Your sentence doesn't use 材料 yet: add it", "word": "材料"}]
+    assert "Enter to skip" in prompts[2] and run["items"][0]["correct"] and run["items"][0]["response"] == "我需要材料。"
+    assert e.needs_more(item, "") is None and e.needs_more(item, ":q") is None and e.needs_more(item, "?材料") is None
+    assert e.needs_more({**item, "kind": "reply"}, "我需要东西。") is None and e.needs_more({**item, "kind": "fix"}, "ok") is None
+
+
 def test_questions_and_results_carry_their_data():
     items = [{"kind": "rearrange", "chunks": ["我", "在", "家"], "shuffled": ["在", "家", "我"], "zh": "我在家", "en": "I am home"},
              {"kind": "fill", "word": "材料", "zh": "我要材料。", "en": "I need it", "pinyin": "cáiliào", "bag": ["材料", "厨房"]},
