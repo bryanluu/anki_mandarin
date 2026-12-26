@@ -147,6 +147,51 @@ describe('App', () => {
     expect(within(skipped).getByText('Answer').nextSibling).toHaveTextContent('他每天练习。')
   })
 
+  it('answers multiple choice with its options, a rearrangement with tiles, a cloze in its blanks', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const line = (spans: [string, string][]): ServerEvent => ({ type: 'line', section: 'practice', spans })
+    const ask = (id: number, choices: string[]) => ({ ...question, id, section: 'practice', text: 'Answer', choices,
+      buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: 'show pinyin', send: '?', key: '?' }, { label: '⏹ stop', send: ':q', key: ':q' }] }) as ServerEvent
+    const exercise = (kind: string, bag: string[] = []) =>
+      ({ type: 'question', section: 'practice', text: null, kind, title: kind, n: 1, total: 3, warmup: false, bag }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, exercise('mcq'),
+      line([['', '王静为什么去北京？']]), line([['', '   '], ['key', 'A'], ['', '. 去看朋友']]),
+      line([['', '   '], ['key', 'B'], ['', '. 去上'], ['name', '北京'], ['', '大学']]), ask(1, ['A', 'B']))
+    let card = screen.getByRole('region', { name: 'Question' })
+    expect(within(card).getByText('北京')).toHaveClass('s-name')                    // the option keeps its colours
+    expect(screen.queryByText('. 去看朋友')).toBeNull()                              // shown in the card, not above it
+    expect(screen.getAllByRole('button', { name: /Stop/ })).toHaveLength(1)          // the card's Stop, not two
+    await user.click(within(card).getByRole('button', { name: /去看朋友/ }))
+
+    await play({ type: 'answered', id: 1, text: 'A' }, exercise('rearrange'),
+      line([['', '   '], ['key', '1'], ['', '. 适应了']]), line([['', '   '], ['key', '2'], ['', '. 我']]), ask(2, ['1', '2']))
+    card = screen.getByRole('region', { name: 'Question' })
+    expect(within(card).getByRole('button', { name: 'Check' })).toBeDisabled()
+    await user.click(within(card).getByRole('button', { name: '2: 我' }))
+    await user.click(within(card).getByRole('button', { name: '1: 适应了' }))
+    expect(within(within(card).getByRole('group', { name: /Your sentence/ })).getAllByRole('button').map((b) => b.textContent)).toEqual(['我', '适应了'])
+    await user.click(within(card).getByRole('button', { name: 'Check' }))
+
+    await play({ type: 'answered', id: 2, text: '2 1' }, exercise('cloze', ['适应', '气候']),
+      line([['', '   他不太'], ['blank', '____'], ['', '这里的'], ['blank', '____'], ['', '。']]), ask(3, []))
+    card = screen.getByRole('region', { name: 'Question' })
+    expect(within(card).getByRole('textbox', { name: 'Blank 1' })).toHaveFocus()
+    await user.click(within(card).getByRole('button', { name: '适应' }))             // the bag fills the blank in use
+    expect(within(card).getByRole('textbox', { name: 'Blank 2' })).toHaveFocus()      // and moves on
+    await user.click(within(card).getByRole('button', { name: 'Show pinyin' }))
+    await play({ type: 'answered', id: 3, text: '?' },
+      line([['', '   他不太'], ['blank', '____'], ['quiet', '('], ['pinyin', 'shìyìng'], ['quiet', ')'], ['', '这里的'], ['blank', '____'], ['', '。']]), ask(4, []))
+    card = screen.getByRole('region', { name: 'Question' })
+    expect(within(card).getByRole('textbox', { name: 'Blank 1' })).toHaveValue('适应') // kept through the pinyin
+    expect(within(card).getByText('shìyìng')).toHaveClass('s-pinyin')
+    await user.type(within(card).getByRole('textbox', { name: 'Blank 2' }), '气候{Enter}')
+    expect(sent).toEqual([{ type: 'answer', id: 1, text: 'A' }, { type: 'answer', id: 2, text: '2 1' },
+      { type: 'answer', id: 3, text: '?' }, { type: 'answer', id: 4, text: '适应 气候' }])
+  })
+
   it('builds a rearrangement from the number buttons before sending it', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()

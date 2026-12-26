@@ -24,9 +24,12 @@ export function Feedback({ result, exercise }: { result: ResultData; exercise: Q
   const kind = exercise?.kind ?? ''
   // What to learn from: Qwen's correction of your sentence if it has one (it's closest to yours, so the
   // marks mean something), else the textbook's answer. The textbook's then follows in grey.
+  // A letter is shown with its option: "B. 他想去北京"
+  const letter = kind === 'mcq' ? 'ABCD'.indexOf(result.yours.toUpperCase()) : -1
+  const yours = letter >= 0 && exercise?.options?.[letter] ? `${'ABCD'[letter]}. ${exercise.options[letter]}` : result.yours
   const target = result.better || result.answer
   const marked = (verdict === 'bad' || verdict === 'slip') && SENTENCES.includes(kind) && CJK.test(result.yours)
-  const [mine, theirs] = marked ? diff(result.yours, target) : [[{ text: result.yours, same: true }], [{ text: target, same: true }]]
+  const [mine, theirs] = marked ? diff(yours, target) : [[{ text: yours, same: true }], [{ text: target, same: true }]]
   const exact = verdict === 'good' && result.how === 'exact'
   const answered = verdict !== 'skipped' && verdict !== 'flagged'
 
@@ -49,7 +52,7 @@ export function Feedback({ result, exercise }: { result: ResultData; exercise: Q
             <dd lang="zh"><Pieces pieces={theirs} mark="missing" /></dd>
           </div>
         )}
-        {(result.better || (verdict === 'good' && !exact)) && result.answer !== result.yours && (
+        {(result.better || (verdict === 'good' && !exact)) && result.answer !== yours && (
           <div className="row textbook">
             <dt>Textbook</dt>
             <dd lang="zh">{result.answer}</dd>

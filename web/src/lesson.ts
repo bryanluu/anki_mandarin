@@ -10,6 +10,8 @@ export interface Line {
   spans: Span[]
   /** Said again by a result's data (the verdict lines), so not drawn. */
   hidden?: boolean
+  /** Drawn in the question card while its exercise is asked (choices, pieces, a sentence with blanks). */
+  card?: boolean
 }
 
 /** How an exercise's answer was judged, with the exercise it was for. */
@@ -24,6 +26,8 @@ export interface Question {
   id: number
   text: string
   buttons: Button[]
+  /** The exercise's lines shown before this prompt, styled: the card draws choices and blanks from them. */
+  shown?: Span[][]
   /** Typed patterns shown as hints, e.g. ["A-D", "choose"] or ["??question", "ask the tutor"]. */
   hints: [string, string][]
   choices: string[]
@@ -63,6 +67,8 @@ export interface LessonState {
   from: number
   /** A result just came: the indented lines after it (its text) are hidden. */
   quiet: boolean
+  /** The current exercise's lines since its last prompt. */
+  shown: Span[][]
   /** The part this section waits for, while Qwen is still writing it. */
   loading: { key: string; emoji: string; title: string } | null
   /** The lesson being written in the background: steps done of all, and each part. Null: written already. */
@@ -89,6 +95,7 @@ export const empty: LessonState = {
   current: null,
   from: 0,
   quiet: false,
+  shown: [],
   loading: null,
   material: null,
   checking: false,
@@ -136,7 +143,13 @@ export function reduce(state: LessonState, event: Action): LessonState {
     case 'line': {
       const raw = event.spans.map(([, t]) => t).join('')
       const hidden = state.quiet && /^\s+\S/.test(raw)
-      const entries = append(state, where(state, event.section), { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}) })
+      const card = !hidden && inCard(state.current, raw, event.spans)
+      const entry: Line = { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}), ...(card ? { card } : {}) }
+      let entries = append(state, where(state, event.section), entry)
+      if (state.current && !hidden) {
+        state = { ...state, shown: [...state.shown, event.spans] }
+        entries = shownAgain(entries, where(state, event.section), state.from, raw, card)
+      }
       const quiet = hidden
       const said = raw.trim()
       const verdict = state.judging === null ? undefined : VERDICTS.find(([mark]) => said.startsWith(mark))?.[1]
@@ -153,6 +166,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
         hints: event.actions.filter(([key]) => !pressable({ send: key, key, label: '' }) && key !== 'Enter'),
         choices: event.choices,
         data: event.data ?? null,
+        ...(state.current ? { shown: state.shown } : {}),
       }
       return { ...state, asking: question, late: false, checking: false, judging: null, quiet: false,
         entries: append(state, where(state, event.section), question) }
@@ -188,7 +202,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
     }
     case 'question': {
       const { type: _type, ...current } = event
-      return { ...state, current, quiet: false, from: state.entries[where(state, event.section)]?.length ?? 0 }
+      return { ...state, current, quiet: false, shown: [], from: state.entries[where(state, event.section)]?.length ?? 0 }
     }
     case 'result': {
       // The exercise's prompts (and any asked again) are drawn by the result from here on.
@@ -196,7 +210,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
       const list = (state.entries[key] ?? []).map((e, i) => (i >= state.from && e.kind === 'question' ? { ...e, judged: true } : e))
       const { type: _type, section: _section, ...data } = event
       const result: Result = { kind: 'result', data, exercise: state.current }
-      return { ...state, current: null, quiet: true, entries: { ...state.entries, [key]: [...list, result] } }
+      return { ...state, current: null, quiet: true, shown: [], entries: { ...state.entries, [key]: [...list, result] } }
     }
     case 'help':
       return { ...state, help: event.lines }
@@ -220,4 +234,44 @@ export function pauseLabel(text: string): string | null {
   if (!m) return null
   const what = m[1] || 'continue'
   return what[0].toUpperCase() + what.slice(1)
+}
+
+/** The exercise printed a line again (showing or hiding the pinyin prints it all again): the earlier copy
+ *  is hidden, so it shows once. A sentence with blanks replaces the one before, with or without its pinyin. */
+function shownAgain(entries: Record<string, Entry[]>, key: string, from: number, raw: string, card: boolean): Record<string, Entry[]> {
+  const list = entries[key]
+  const text = (e: Line) => e.spans.map(([, t]) => t).join('')
+  const blanks = card && /____/.test(raw)
+  if (!raw.trim()) return entries
+  const same = (e: Entry, i: number) =>
+    i >= from && i < list.length - 1 && e.kind === 'line' && !e.hidden &&
+    (text(e) === raw || (blanks && !!e.card && /____/.test(text(e))))
+  if (!list.some(same)) return entries
+  return { ...entries, [key]: list.map((e, i) => (same(e, i) ? { ...(e as Line), hidden: true } : e)) }
+}
+
+/** A line the question card draws in its own way while its exercise is asked: a choice (mcq), a piece to put
+ *  in order (rearrange), or the sentence with blanks to fill in (cloze, fill). */
+function inCard(current: QuestionData | null, raw: string, spans: Span[]): boolean {
+  switch (current?.kind) {
+    case 'mcq':
+      return /^\s+[A-D]\.\s/.test(raw)
+    case 'rearrange':
+      return /^\s+\d+\.\s/.test(raw)
+    case 'cloze':
+    case 'fill':
+      return spans.some(([style]) => style === 'blank')
+    default:
+      return false
+  }
+}
+
+/** The text of a choice or piece line ("   B. 王静想去北京"), styled, without its "B. ". */
+export function afterKey(spans: Span[]): Span[] {
+  const at = spans.findIndex(([style]) => style === 'key')
+  if (at < 0) return spans
+  const rest = spans.slice(at + 1)
+  return rest.length && /^\.\s*/.test(rest[0][1])
+    ? [[rest[0][0], rest[0][1].replace(/^\.\s*/, '')] as Span, ...rest.slice(1)].filter(([, t]) => t)
+    : rest
 }

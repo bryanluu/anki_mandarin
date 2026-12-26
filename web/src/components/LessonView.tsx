@@ -30,6 +30,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
   const [picked, setPicked] = useState<string | null>(null)
   const shown = picked ?? state.section ?? 'intro'
   const entries = state.entries[shown] ?? []
+  // The exercise being asked draws its choices, pieces or blanks in its card; afterwards they're back in place.
+  const live = state.current && shown === state.section ? state.from : Infinity
   const end = useRef<HTMLDivElement>(null)
   const following = picked === null || picked === state.section
 
@@ -81,7 +83,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
       <article className="transcript" aria-live="polite" hidden={entries.length === 0}>
         {entries.map((entry, i) =>
           entry.kind === 'line' ? (
-            bag(entry) || entry.hidden ? null : <Line key={i} line={entry} />   // the bag is in the question card
+            bag(entry) || entry.hidden || (entry.card && i >= live) ? null : <Line key={i} line={entry} />   // the bag is in the card
           ) : entry.kind === 'result' ? (
             <Feedback key={i} result={entry.data} exercise={entry.exercise} />
           ) : entry.answer !== undefined && !entry.judged && !(pauseLabel(entry.text) && entry.answer === '') ? (
@@ -104,7 +106,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
           ↩ Back to {SECTIONS.find((s) => s.key === state.section)?.title ?? 'the lesson'}
         </button>
       )}
-      {asking && <QuestionCard key={asking.id} question={asking} bag={state.current?.bag ?? []} late={state.late} onAnswer={(t) => onAnswer(asking.id, t)} />}
+      {asking && <QuestionCard key={asking.id} question={asking} exercise={state.current} draft={`${state.section}:${state.from}`} late={state.late} onAnswer={(t) => onAnswer(asking.id, t)} />}
 
       {state.ended && (
         <div className="banner ended" role="status">
@@ -118,7 +120,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart }:
           <Elapsed />
         </p>
       )}
-      {!state.ended && (
+      {!state.ended && !state.asking?.buttons.some((b) => b.send === ':q') && (   // a card has its own Stop
         <button className="stop-lesson" onClick={onStop} title="Stop like :q; your place is saved">
           ⏹ Stop
         </button>
