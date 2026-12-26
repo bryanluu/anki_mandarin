@@ -159,6 +159,9 @@ export function reduce(state: LessonState, event: Action): LessonState {
           : [...state.tutor, { question: event.question, answer: event.answer }]
       return { ...state, tutor }
     }
+    case 'question':
+    case 'result':
+      return state   // the same as the lines around them, as values: the question card will draw them
     case 'help':
       return { ...state, help: event.lines }
     case 'ended':

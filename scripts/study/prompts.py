@@ -12,18 +12,21 @@ ASLEEP, GONE = "\x00asleep", "\x00gone"
 
 class Prompt(str):
     """A string with `short`, the text without key hints, and `actions`, (what to type, what it does) pairs.
-    A numbered title also has `progress`, such as (3, 7)."""
+    A numbered title also has `progress`, such as (3, 7). `data` is what the text says, as plain values,
+    for a screen that draws it its own way (the web page): a question's parts, or how an answer was judged.
+    The other screens print the text and ignore it."""
 
-    def __new__(cls, text, short=None, actions=(), progress=None):
+    def __new__(cls, text, short=None, actions=(), progress=None, data=None):
         self = super().__new__(cls, text)
         self.short = str(text) if short is None else short
         self.actions = tuple(actions)
         self.progress = progress
+        self.data = data
         return self
 
 
 def indent(line, by="   "):
-    """The line indented, keeping its short form and actions."""
+    """The line indented, keeping its short form, actions and data."""
     if isinstance(line, Prompt):
-        return Prompt(by + line, by + line.short if line.short else "", line.actions)
+        return Prompt(by + line, by + line.short if line.short else "", line.actions, line.progress, line.data)
     return by + line

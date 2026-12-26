@@ -532,6 +532,48 @@ def item_words(item):
     return item.get("words") or ([item["word"]] if item.get("word") else [])
 
 
+def question_data(item, n, total):
+    """A question as plain values, without its answer: what the web page needs to draw it."""
+    k = item["kind"]
+    bag = item.get("bag") or []
+    data = {"kind": k, "title": TITLES[k], "n": n, "total": total, "section": item.get("section"),
+            "warmup": bool(item.get("warmup")), "bag": bag if len(bag) > 1 else []}
+    if k == "mcq":
+        data.update(q=item["q"], options=item["options"])
+    elif k == "cloze":
+        data.update(parts=blank_cloze(item).replace("____ ____", "________").split("____"),
+                    pinyin=[b["pinyin"] for b in item["blanks"]])
+    elif k == "fill":
+        data.update(parts=blank_sentence(item).split("____"), pinyin=[item.get("pinyin", "")], en=item["en"])
+    elif k == "rearrange":
+        data.update(pieces=item["shuffled"], en=item["en"])
+    elif k == "reply":
+        data.update(lines=[{"speaker": t["speaker"], "zh": None if i == item["blank"] else t["zh"]}
+                           for i, t in enumerate(item["lines"])], en=item["en"])
+    elif k == "translate":
+        data.update(en=item["en"], word=item.get("word", ""))
+    else:
+        data.update(sentence=item["right"] if item.get("clean") else item["wrong"])
+    return data
+
+
+def result_data(item, response, graded):
+    """How an answer was judged, as plain values: verdict good, slip, bad, skipped or flagged."""
+    how, judge = graded["how"], graded.get("judge") or {}
+    verdict = ("flagged" if how == "flagged" else "skipped" if how == "skipped"
+               else "slip" if graded["correct"] and graded.get("verdict") == "acceptable"
+               else "good" if graded["correct"] else "bad")
+    yours = response.strip()
+    if item["kind"] == "rearrange" and yours:
+        yours = parse_order(yours, item["shuffled"]) or yours
+    answer = item["right"] if item["kind"] == "fix" else graded["expected"]
+    better = judge.get("better") or ""
+    return {"verdict": verdict, "how": how, "yours": yours, "answer": answer,
+            "better": "" if squash(better) == squash(answer) else better, "reason": judge.get("reason") or "",
+            "why": item.get("why", "") if item["kind"] == "fix" and not item.get("clean") else "",
+            "clean": bool(item.get("clean")), "claimed_clean": bool(graded.get("claimed_clean"))}
+
+
 def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print, lookup=None):
     """Ask the items one by one and grade them, adding each result to `run` and saving the log
     after every item. Enter skips an item and ! flags a bad one. Returns True if every item was
@@ -543,7 +585,8 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
     try:
         for i, item in enumerate(items, 1):
             lines, hint = prompt_lines(item)
-            out(Prompt(f"\n{EMOJI[item['kind']]} {i}/{total} · {TITLES[item['kind']]}", progress=(i, total)))
+            out(Prompt(f"\n{EMOJI[item['kind']]} {i}/{total} · {TITLES[item['kind']]}", progress=(i, total),
+                       data={"question": question_data(item, i, total)}))
             for line in lines:
                 out(indent(line))
             started = time.time()
@@ -570,43 +613,47 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             if response.strip() == ":q":
                 return False
             expected = expected_text(item)
+            said = []
             if response.strip() == "!":
                 graded = {"correct": False, "how": "flagged", "judge": None, "expected": expected, "missed": []}
-                out(f"   🚩 Flagged as a bad item, not counted. (Answer was: {expected})")
+                said.append(f"   🚩 Flagged as a bad item, not counted. (Answer was: {expected})")
             elif not response.strip():
                 graded = {"correct": False, "how": "skipped", "judge": None, "expected": expected,
                           "missed": item_words(item)}
-                out(f"   ⏭️ Skipped. Answer: {expected}")
+                said.append(f"   ⏭️ Skipped. Answer: {expected}")
             else:
                 graded = grade(item, response, llm)
                 if item["kind"] == "fix" and (item.get("clean") or graded.get("claimed_clean")):
                     if graded["correct"]:
-                        out("   ✅ Correct, nothing needed fixing" + (": the sentence was already right" if not graded.get("claimed_clean") else ""))
+                        said.append("   ✅ Correct, nothing needed fixing" + (": the sentence was already right" if not graded.get("claimed_clean") else ""))
                     elif item.get("clean"):
-                        out(f"   ❌ That sentence was already correct, nothing to fix: {item['right']}")
+                        said.append(f"   ❌ That sentence was already correct, nothing to fix: {item['right']}")
                     else:
-                        out(f"   ❌ There was a mistake. Answer: {item['right']}")
-                        out(f"   💡 {item['why']}")
+                        said.append(f"   ❌ There was a mistake. Answer: {item['right']}")
+                        said.append(f"   💡 {item['why']}")
                 elif graded["correct"] and graded["how"] == "exact":
-                    out("   ✅ Correct")
+                    said.append("   ✅ Correct")
                 elif graded["correct"] and graded.get("verdict") == "acceptable":
-                    out(f"   🟡 Accepted, with a small slip: {graded['judge'].get('reason', '')}")
+                    said.append(f"   🟡 Accepted, with a small slip: {graded['judge'].get('reason', '')}")
                     if graded["judge"].get("better"):
-                        out(f"      More natural: {graded['judge']['better']}")
-                    out(f"      Reference: {expected}")
+                        said.append(f"      More natural: {graded['judge']['better']}")
+                    said.append(f"      Reference: {expected}")
                 elif graded["correct"]:
-                    out(f"   ✅ Correct, accepted as an alternative: {graded['judge'].get('reason', '')}")
-                    out(f"      Reference: {expected}")
+                    said.append(f"   ✅ Correct, accepted as an alternative: {graded['judge'].get('reason', '')}")
+                    said.append(f"      Reference: {expected}")
                 else:
-                    out(f"   ❌ Answer: {expected}")
+                    said.append(f"   ❌ Answer: {expected}")
                     if graded["how"] == "judge":
-                        out(f"   🧐 Not accepted: {(graded['judge'] or {}).get('reason', '')}")
+                        said.append(f"   🧐 Not accepted: {(graded['judge'] or {}).get('reason', '')}")
                         if (graded["judge"] or {}).get("better"):
-                            out(f"      More natural: {graded['judge']['better']}")
+                            said.append(f"      More natural: {graded['judge']['better']}")
                     if graded["how"] == "judge_failed":
-                        out("   ⚠️ Qwen could not judge this one, counted as wrong (see the log).")
+                        said.append("   ⚠️ Qwen could not judge this one, counted as wrong (see the log).")
                 if item["kind"] == "fix" and not graded["correct"] and not item.get("clean") and not graded.get("claimed_clean"):
-                    out(f"   💡 {item['why']}")
+                    said.append(f"   💡 {item['why']}")
+            out(Prompt(said[0], data={"result": result_data(item, response, graded)}))
+            for line in said[1:]:
+                out(line)
             run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
                                  "response": response, "seconds": round(time.time() - started, 1),
                                  "item": item, **graded,
