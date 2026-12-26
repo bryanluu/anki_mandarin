@@ -102,6 +102,9 @@ class WebScreen:
     # -- what the lesson calls, from its own thread
     def out(self, text=""):
         self.transcript.append(str(text))
+        for kind, data in (getattr(text, "data", None) or {}).items():   # a question or a result, as values
+            if kind in ("question", "result"):
+                self.emit({**data, "type": kind, "section": self.key})   # the screen's section, last: it wins
         for line in getattr(text, "short", str(text)).split("\n"):
             self.add(line)
 
@@ -126,7 +129,7 @@ class WebScreen:
                 asked = self.asking = self.next_id
             self.emit({"type": "prompt", "id": asked, "section": self.key, "text": prompt.short.strip(),
                        "actions": [list(a) for a in prompt.actions], "buttons": keys(prompt.actions),
-                       "choices": self.choices})
+                       "choices": self.choices, "data": prompt.data})
             answer = self.answers.get()
             self.asking = None
             if answer in (ASLEEP, GONE):

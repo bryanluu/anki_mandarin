@@ -46,7 +46,8 @@ def test_which_questions_show_it():
     shown = {i["kind"]: e.prompt_lines(i) for i in e.with_bags([tw.FILL, tw.CLOZE, tw.TR, tw.FIX, tw.REARRANGE, tw.REPLY, tw.MCQ], LESSON)}
     for kind, (lines, hint) in shown.items():
         assert any(str(line).startswith("🎒") for line in lines) is (kind in ("fill", "cloze", "translate")), kind
-    assert "using one of the words" in shown["translate"][1] and e.prompt_lines(tw.TR)[1] == "Chinese sentence"
+    assert shown["translate"][1] == "Chinese sentence, using 材料" == e.prompt_lines(tw.TR)[1]   # the word it checks for
+    assert e.prompt_lines({**tw.TR, "word": ""})[1] == "Chinese sentence"
     item = e.with_bags([tw.FILL], LESSON)[0]
     assert e.prompt_lines(item)[0][-1] == e.prompt_lines(item, pinyin=True)[0][-1]
     assert "bag" not in tw.FILL

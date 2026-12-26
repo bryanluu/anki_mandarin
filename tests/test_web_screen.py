@@ -32,6 +32,24 @@ def of(events, kind):
     return [e for e in events if e["type"] == kind]
 
 
+def test_questions_results_and_prompts_bring_their_data():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.section("practice")
+    question = {"kind": "translate", "n": 1, "total": 2, "en": "I need it.", "word": "材料", "text": "4A-L01-T1"}
+    screen.out(Prompt("🌐 1/2 · Translate into Chinese", progress=(1, 2), data={"question": question}))
+    screen.out(Prompt("   ❌ Answer: 我需要材料。", data={"result": {"verdict": "bad", "yours": "我要。", "section": "x"}}))
+    assert of(seen, "question") == [{"type": "question", "section": "practice", **question}]
+    assert of(seen, "result") == [{"type": "result", "section": "practice", "verdict": "bad", "yours": "我要。"}]
+    assert len(of(seen, "line")) == 2                                  # the lines still come, as before
+    again = Prompt("   Answer in Chinese ▶ ", "Answer in Chinese", [STOP], data={"retry": "Answer in Chinese", "word": "材料"})
+    thread, got = ask(screen, again)
+    assert of(seen, "prompt")[-1]["data"] == {"retry": "Answer in Chinese", "word": "材料"}
+    screen.answer(of(seen, "prompt")[-1]["id"], "我需要材料。")
+    thread.join(2)
+    assert got == ["我需要材料。"]
+
+
 def test_lines_come_as_styled_spans_and_rules_are_left_out():
     screen, seen = ws.WebScreen(), []
     screen.listen(seen.append)

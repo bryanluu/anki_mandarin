@@ -24,6 +24,50 @@ export interface Job {
   problems: string[]
 }
 
+/** A question as the lesson asks it, without its answer (exercises.question_data). */
+export interface QuestionData {
+  kind: 'mcq' | 'cloze' | 'fill' | 'rearrange' | 'reply' | 'translate' | 'fix'
+  title: string
+  n: number
+  total: number
+  /** The textbook text it's about (e.g. 4A-L01-T1), if any. */
+  text: string | null
+  warmup: boolean
+  /** The word bag: the answers among a few other words. Empty when there is none. */
+  bag: string[]
+  q?: string
+  options?: string[]
+  /** cloze and fill: the text around the blanks, one more part than blanks. */
+  parts?: string[]
+  pinyin?: string[]
+  pieces?: string[]
+  lines?: { speaker: string; zh: string | null }[]
+  en?: string
+  /** translate: the word the sentence has to use. */
+  word?: string
+  sentence?: string
+}
+
+/** How an answer was judged (exercises.result_data). */
+export interface ResultData {
+  verdict: 'good' | 'slip' | 'bad' | 'skipped' | 'flagged'
+  how: string
+  yours: string
+  answer: string
+  /** Qwen's corrected version of yours, when it differs from the answer. */
+  better: string
+  reason: string
+  why: string
+  clean: boolean
+  claimed_clean: boolean
+}
+
+/** What a prompt asks for when the answer can't be judged yet, as a translation without its word. */
+export interface PromptData {
+  retry: string
+  word: string
+}
+
 export type ServerEvent =
   | { type: 'started' }
   | { type: 'plan'; minutes: Record<string, number>; session: number }
@@ -37,7 +81,10 @@ export type ServerEvent =
       actions: [string, string][]
       buttons: Button[]
       choices: string[]
+      data?: PromptData | null
     }
+  | ({ type: 'question'; section: string | null } & QuestionData)
+  | ({ type: 'result'; section: string | null } & ResultData)
   | { type: 'answered'; id: number; text: string | null }
   | { type: 'late'; id: number }
   | { type: 'loading'; job: { key: string; emoji: string; title: string } | null }
