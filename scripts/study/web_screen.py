@@ -91,7 +91,6 @@ class WebScreen:
         self.written = None               # what the page was last told about it
         self.material_lock = threading.Lock()
         self.solution = ""                # the answer to the question asked, for the dictation check; never sent
-        self.part = None                  # "question" or "result": the lines that the page draws from data
         self.held = None                  # a part set by `drawn` (the Anki plan, the results), until it ends
         self.slips = []                   # dictation slips fixed on the page, for the run's log
         self.results_last = True          # the lesson shows the Anki review before the results
@@ -125,11 +124,9 @@ class WebScreen:
                 self.emit({**value, "type": kind, "section": self.key})   # the screen's section, last: it wins
         if "check" in data:
             self.solution = data["check"].get("solution") or ""
-        if "result" in data:       # the verdict's lines follow it, indented
-            self.part, self.solution = "result", ""
-        elif "question" in data:
-            self.part = None
-        tag = "question" if "question" in data else data.get("part")   # these lines only
+        if "result" in data:
+            self.solution = ""
+        tag = "question" if "question" in data else "result" if "result" in data else data.get("part")
         for line in getattr(text, "short", str(text)).split("\n"):
             self.add(line, tag)
 
@@ -137,12 +134,9 @@ class WebScreen:
         line = line.rstrip()
         if RULE.match(line):
             return
-        if self.part == "result" and line.strip() and not line.startswith(" ") and not line.lstrip().startswith(
-                ("✅", "🟡", "❌", "⏭️", "🚩", "🧐", "💡", "⚠️")):
-            self.part = None   # the verdict's own lines are indented: anything else is the lesson going on
         self.lines.append(line)
         event = {"type": "line", "section": self.key, "spans": spans(line, self.emphasis if self.key == "grammar" else None)}
-        part = (self.held if self.held and DRAWN[self.held].match(line) else None) or tag or self.part
+        part = (self.held if self.held and DRAWN[self.held].match(line) else None) or tag
         if part:
             event["part"] = part
         self.emit(event)
@@ -197,7 +191,7 @@ class WebScreen:
 
     def section(self, key):
         if key != self.key:
-            self.key, self.part = key, None
+            self.key = key
             self.emit({"type": "section", "key": key})
 
     def emphasise(self, fragments):
@@ -313,7 +307,7 @@ class WebScreen:
         self.key, self.emphasis, self.stopping, self.slept, self.tutor = None, None, False, False, None
         self.lookup = None
         self.lines, self.choices, self.transcript = [], [], []
-        self.solution, self.part, self.slips = "", None, []
+        self.solution, self.slips = "", []
         self.material, self.written = None, None
         self.emit({"type": "started"})
 

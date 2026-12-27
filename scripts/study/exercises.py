@@ -618,11 +618,11 @@ def needs_more(item, response):
     return None
 
 
-def drawn_line(line):
-    """A line of the question itself, indented: the web page draws the question from its data and leaves it out."""
-    line = indent(line)
+def drawn_line(line, part="question", by="   "):
+    """A line the web page draws from data (a question's, or its verdict's), so it leaves it out: tagged `part`."""
+    line = indent(line, by)
     return Prompt(line, line.short if isinstance(line, Prompt) else line, getattr(line, "actions", None) or [],
-                  getattr(line, "progress", None), {**(getattr(line, "data", None) or {}), "part": "question"})
+                  getattr(line, "progress", None), {**(getattr(line, "data", None) or {}), "part": part})
 
 
 def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print, lookup=None):
@@ -709,7 +709,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                     said.append(f"   💡 {item['why']}")
             out(Prompt(said[0], data={"result": result_data(item, response, graded)}))
             for line in said[1:]:
-                out(line)
+                out(drawn_line(line, "result", by=""))
             run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
                                  "response": response, "seconds": round(time.time() - started, 1), "shown": [i, total],
                                  "item": item, **graded,

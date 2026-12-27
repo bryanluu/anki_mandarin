@@ -256,12 +256,13 @@ def test_question_and_result_lines_are_marked_and_the_solution_is_never_sent():
     screen.out("   🚫 Practice's time won't count.")                     # not the question's: shown
     assert "这条路很宽" not in str(seen) and screen.solution == "这条路很宽。"
     screen.out(Prompt("   ❌ Answer: 这条路很宽。", data={"result": {"verdict": "bad"}}))
-    screen.out("      More natural: 这条路很宽。")
+    screen.out(Prompt("      More natural: 这条路很宽。", data={"part": "result"}))   # exercises.drawn_line
     screen.out("")
     screen.out("🎯 Result: 0/1 correct")
     parts = [(e.get("part"), "".join(t for _, t in e["spans"])) for e in of(seen, "line")]
     assert parts[:4] == [("question", "🔧 1/1 · Correct the sentence"), ("question", "   这个路很款。"),
                          (None, "   🚫 Practice's time won't count."), ("result", "   ❌ Answer: 这条路很宽。")]
+    assert parts[4] == ("result", "      More natural: 这条路很宽。")
     assert parts[-1] == (None, "🎯 Result: 0/1 correct") and screen.solution == ""
 
 
