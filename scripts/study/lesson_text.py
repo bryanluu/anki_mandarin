@@ -31,22 +31,34 @@ def _norm(text):
 
 # ------------------------------------------------------------ grammar checking
 
-def grammar_markers(grammar):
-    """Loose check list for a textbook grammar point: fragments (as tuples of alternatives)
-    that a dialogue using the pattern should contain, in order. Descriptor words such as
-    动词 or 主语, optional parts in brackets and placeholders like × are ignored."""
+def grammar_forms(grammar):
+    """The pattern's forms: "来得及 / 来不及" is a pair, and either form uses the grammar point."""
     grammar = grammar or {}
     pattern = str(grammar.get("pattern") or "").strip()
     if not pattern or pattern == "None":
         pattern = str(grammar.get("name") or "")
-    pattern = pattern.split(" / ")[0]
-    pattern = re.sub(r"[（(][^）)]*[）)]", " ", pattern)
+    return [f for f in pattern.split(" / ") if f.strip()] or [""]
+
+
+def grammar_markers(grammar, form=0):
+    """Loose check list for a textbook grammar point: fragments (as tuples of alternatives)
+    that a dialogue using the pattern should contain, in order. Descriptor words such as
+    动词 or 主语, optional parts in brackets and placeholders like × are ignored. `form` picks
+    one of the pattern's forms (see grammar_forms)."""
+    forms = grammar_forms(grammar)
+    pattern = re.sub(r"[（(][^）)]*[）)]", " ", forms[min(form, len(forms) - 1)])
     markers = []
     for frag in re.findall(r"[\u4e00-\u9fff/]+", pattern):
         alts = tuple(a for a in frag.split("/") if a)
         if alts and not all(a in DESCRIPTORS for a in alts):
             markers.append(alts)
     return markers
+
+
+def pattern_gap(text, grammar):
+    """What is missing for the closest of the pattern's forms (empty if one of them is used)."""
+    gaps = [missing_markers(text, grammar_markers(grammar, n)) for n in range(len(grammar_forms(grammar)))]
+    return min(gaps, key=len)
 
 
 def missing_markers(text, markers):
@@ -118,7 +130,7 @@ def validate_dialogue(data, section, targets):
     missing = [w["word"] for w in targets if w["word"] not in text]
     if missing:
         soft.append("these target words are missing from the dialogue: " + ", ".join(missing))
-    gap = missing_markers(text, grammar_markers(section.grammar))
+    gap = pattern_gap(text, section.grammar)
     if gap:
         soft.append("the grammar pattern is not used, missing: " + ", ".join(gap))
 

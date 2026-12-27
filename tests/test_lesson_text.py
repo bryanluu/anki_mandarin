@@ -49,6 +49,9 @@ def test_grammar_markers():
     assert t.grammar_markers({"name": "转折", "pattern": "不仅/不光……，还/而且……"}) == [("不仅", "不光"), ("还", "而且")]
     assert t.grammar_markers({"name": "可能补语", "pattern": "动词+得/不+了"}) == [("得", "不"), ("了",)]
     assert t.grammar_markers({"name": "x", "pattern": "说什么/怎么（着）也得×"}) == [("说什么", "怎么"), ("也得",)]
+    pair = {"name": "来得及/来不及", "pattern": "来得及 / 来不及"}
+    assert t.grammar_markers(pair) == [("来得及",)] and t.grammar_markers(pair, 1) == [("来不及",)]
+    assert t.pattern_gap("我来不及了。", pair) == [] and t.pattern_gap("我走了。", pair) == ["来得及"]
     assert t.grammar_markers({"name": "兼语句", "pattern": "主语+使+宾语+动词短语"}) == [("使",)]
     assert t.grammar_markers({"name": "越……越……", "pattern": None}) == [("越",), ("越",)]
     assert t.grammar_markers({"name": "偶尔", "pattern": "None"}) == [("偶尔",)]

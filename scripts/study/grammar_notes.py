@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.ollama_client import generate_json  # noqa: E402
-from lesson_text import _load, _save, grammar_markers  # noqa: E402
+from lesson_text import _load, _save, grammar_forms, grammar_markers  # noqa: E402
 
 KEY = "grammar_notes"
 LATIN = re.compile(r"[A-Za-z]{3}")
@@ -152,4 +152,5 @@ def build_grammar_notes(day, cache_path, llm=generate_json, regenerate=False, ou
 
 def fragments(grammar):
     """The Chinese of the pattern, to pick out in the examples: 不是……，而是…… -> 不是, 而是."""
-    return sorted({alt for alts in grammar_markers(grammar) for alt in alts}, key=len, reverse=True)
+    every = range(len(grammar_forms(grammar)))
+    return sorted({alt for n in every for alts in grammar_markers(grammar, n) for alt in alts}, key=len, reverse=True)
