@@ -540,4 +540,30 @@ describe('App', () => {
     expect(document.querySelector('.learn-step')).toHaveTextContent('Reading 2:05 of 6 min')
     expect(screen.getByText('Paused')).toBeVisible()
   })
+
+
+
+  it('takes ok, or the sentence left as it was, as "already right", and answers a reply in its missing line', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const ask = (id: number) => ({ ...question, id, section: 'practice', text: 'Answer', choices: [],
+      buttons: [{ label: 'skip', send: '', key: 'Enter' }] }) as ServerEvent
+    const fix = { type: 'question', section: 'practice', text: null, kind: 'fix', title: 'Correct the sentence', n: 1, total: 3,
+      warmup: false, bag: [], sentence: '我每天在厨房做饭。', en: 'I cook in the kitchen every day.', word: '厨房' } as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, fix, ask(1))
+    await user.click(screen.getByRole('button', { name: 'Check' }))                  // left as it was
+    await play({ type: 'answered', id: 1, text: 'ok' }, { ...fix, n: 2 } as ServerEvent, ask(2))
+    const line = screen.getByRole('textbox', { name: 'The sentence: edit it to fix it' })
+    await user.clear(line)
+    await user.type(line, 'ok{Enter}')
+    await play({ type: 'answered', id: 2, text: 'ok' },
+      { type: 'question', section: 'practice', text: null, kind: 'reply', title: 'Reply', n: 3, total: 3, warmup: false, bag: [],
+        lines: [{ speaker: 'A', zh: '你去哪儿？' }, { speaker: 'B', zh: null }], en: "I'm going to the kitchen." } as ServerEvent, ask(3))
+    await user.type(screen.getByRole('textbox', { name: 'The missing line' }), '我去厨房。{Enter}')
+    await play({ type: 'dictation', text: '我去厨房。', slips: [] })
+    expect(sent.filter((m) => m.type === 'answer').map((m) => m.type === 'answer' && m.text)).toEqual(['ok', 'ok', '我去厨房。'])
+  })
+
 })
