@@ -430,9 +430,9 @@ Learner's answer: {answer}
 {f"The answer must use the word {required}." if required else ""}
 Steps: 1) Translate the learner's answer into English as literally as you can ("reading"). 2) Compare that meaning with the task. 3) Choose a verdict:
 - "correct": natural Chinese with the same meaning as the reference. A different wording is fine.
-- "acceptable": the meaning is right and every required word is used correctly, but there is a small slip a native speaker would fix, such as a missing 了 or 的, a slightly wrong measure word, or a redundant particle.
+- "acceptable": the meaning is right and every required word is used correctly, but there is a small slip a native speaker would fix, such as a missing 了 or 的, a wrong measure word (个 instead of 条, 本 or 张), or a redundant particle.
 - "wrong": the meaning is different, a required word is missing or misused, there is a wrong or made-up word, the word order breaks Chinese grammar, or the sentence pattern is ungrammatical. Examples of "wrong": a time word placed after the verb (他练习每天), 是 placed before an adjective (厨房是大), 吗 on a statement, 他 instead of 她.
-Do not mark an answer wrong just because it differs from the reference or lacks 了, 的 or a measure word.
+Do not mark an answer wrong just because it differs from the reference, lacks 了 or 的, or uses the wrong measure word: a wrong measure word is always "acceptable" when everything else is right.
 "reason" is one short English sentence (you may quote Chinese words, never explain in Chinese). "better" is a natural corrected Chinese sentence when the verdict is acceptable or wrong, otherwise "".
 Reply with ONLY a JSON object: {{"reading": "...", "verdict": "correct", "reason": "...", "better": ""}}"""
 

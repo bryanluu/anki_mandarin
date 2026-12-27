@@ -48,6 +48,9 @@ CASES = [
      "太好了！要是需要帮忙告诉我给你加油。", ("wrong", "acceptable")),  # from a real run: garbled
     (reply(DIALOGUE_2, 2, "That's great! Tell me if you need help, I'll cheer for you."),
      "太好了！需要帮忙的话就告诉我，我给你加油。", R),
+    # a wrong measure word is a slip, not an error (Bryan's real answer, 2026-12-27)
+    (translate("This road is very wide.", "这条路很宽。", "宽"), "这个路很宽。", ("acceptable",)),
+    (translate("I bought two books.", "我买了两本书。", "买"), "我买了两个书。", ("acceptable",)),
 ]
 
 
