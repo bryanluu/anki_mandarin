@@ -16,7 +16,8 @@ Each open tab has a WebSocket: the screen's events go out on it, and answers com
     POST /api/ignore     {"day", "index", "key"}: leave a part's time out
     POST /api/lesson     {"flags": ["--restart", ...]}: start or continue today's lesson
     POST /api/stop       stop it, like :q
-    WS   /ws             events out; {"type": "answer" | "here" | "gone" | "tutor" | "lookup" | "keep" | "stop", ...} in
+    WS   /ws             events out; {"type": "answer" | "here" | "gone" | "tutor" | "lookup" | "keep" | "stop" |
+                         "dictation" | "slip", ...} in
 """
 import argparse
 import asyncio
@@ -239,6 +240,11 @@ def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None):
                     asyncio.get_running_loop().run_in_executor(None, screen.ask_tutor, str(message["question"]))
                 elif kind == "lookup" and message.get("text"):
                     asyncio.get_running_loop().run_in_executor(None, screen.look_up, str(message["text"]))
+                elif kind == "dictation" and message.get("text"):
+                    asyncio.get_running_loop().run_in_executor(None, screen.check_dictation, str(message["text"]),
+                                                               bool(message.get("answer")))
+                elif kind == "slip" and message.get("typed") and message.get("picked"):
+                    screen.slip(message["typed"], message["picked"])
                 elif kind == "keep" and message.get("word"):
                     asyncio.get_running_loop().run_in_executor(None, screen.keep, str(message["word"]), bool(message.get("keep")))
         except (WebSocketDisconnect, RuntimeError):
