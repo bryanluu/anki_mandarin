@@ -381,6 +381,15 @@ def test_reading_survives_a_missing_scene():
     assert any("你好" in s for s in shown)
 
 
+def test_the_tutor_sees_the_run_it_is_in():
+    class Tutor:
+        day = run = None
+        record = []
+    tutor = Tutor()
+    with tempfile.TemporaryDirectory() as d:
+        result, *_ = run(d, [""] * 60, tutor=tutor)
+    assert tutor.run is result and result["tutor"] is tutor.record
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:
