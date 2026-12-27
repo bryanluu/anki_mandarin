@@ -113,14 +113,15 @@ class WebScreen:
                 self.emit({**value, "type": kind, "section": self.key})   # the screen's section, last: it wins
         if "check" in data:
             self.solution = data["check"].get("solution") or ""
-        if "question" in data or "result" in data:
-            self.part = "question" if "question" in data else "result"
-            if "result" in data:
-                self.solution = ""
+        if "result" in data:       # the verdict's lines follow it, indented
+            self.part, self.solution = "result", ""
+        elif "question" in data:
+            self.part = None
+        tag = "question" if "question" in data else data.get("part")   # these lines only
         for line in getattr(text, "short", str(text)).split("\n"):
-            self.add(line)
+            self.add(line, tag)
 
-    def add(self, line):
+    def add(self, line, tag=None):
         line = line.rstrip()
         if RULE.match(line):
             return
@@ -129,8 +130,8 @@ class WebScreen:
             self.part = None   # the verdict's own lines are indented: anything else is the lesson going on
         self.lines.append(line)
         event = {"type": "line", "section": self.key, "spans": spans(line, self.emphasis if self.key == "grammar" else None)}
-        if self.part:
-            event["part"] = self.part
+        if tag or self.part:
+            event["part"] = tag or self.part
         self.emit(event)
 
     def inp(self, prompt=""):

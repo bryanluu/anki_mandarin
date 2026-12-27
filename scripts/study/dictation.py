@@ -124,14 +124,20 @@ def slips(typed, solution=None):
     `at` is the character's index in `typed`. With a solution, a character that stands where the solution has
     a different, similar-sounding one; without, one whose swap makes an unknown word a known one."""
     found = {s["at"]: s for s in unknown_words(typed)}
-    found.update({s["at"]: s for s in compared(typed, solution)} if solution else {})
+    if solution:  # what matches the solution is right, whatever it sounds like
+        right = {at for op, a1, a2, _, _ in matcher(typed, solution).get_opcodes() if op == "equal" for at in range(a1, a2)}
+        found = {at: s for at, s in found.items() if at not in right}
+        found.update({s["at"]: s for s in compared(typed, solution)})
     return [found[at] for at in sorted(found)]
+
+
+def matcher(typed, solution):
+    return difflib.SequenceMatcher(None, typed, solution, autojunk=False)
 
 
 def compared(typed, solution):
     found = []
-    matcher = difflib.SequenceMatcher(None, typed, solution, autojunk=False)
-    for op, a1, a2, b1, b2 in matcher.get_opcodes():
+    for op, a1, a2, b1, b2 in matcher(typed, solution).get_opcodes():
         if op != "replace" or a2 - a1 != b2 - b1:
             continue
         for at, meant in zip(range(a1, a2), solution[b1:b2]):
