@@ -386,6 +386,16 @@ def test_a_pairs_other_form_is_sent_to_colour_apart():
     assert f.negative_forms({"name": "来得及/来不及", "pattern": "来得及 / 来不及"}) == ["来不及"]
     assert f.negative_forms({"name": "不是……而是……", "pattern": "不是……，而是……"}) == []
 
+
+def test_the_tutor_sees_the_run_it_is_in():
+    class Tutor:
+        day = run = None
+        record = []
+    tutor = Tutor()
+    with tempfile.TemporaryDirectory() as d:
+        result, *_ = run(d, [""] * 60, tutor=tutor)
+    assert tutor.run is result and result["tutor"] is tutor.record
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:
