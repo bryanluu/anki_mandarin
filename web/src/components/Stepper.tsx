@@ -17,7 +17,7 @@ export function Ring({ size, width, part, label, className }: { size: number; wi
 
 function Tick() {
   return (
-    <svg className="tick" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="done">
+    <svg className="tick" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Done">
       <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
