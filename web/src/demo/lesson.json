@@ -3198,6 +3198,7 @@
 "warmup": false,
 "bag": [],
 "sentence": "他去一个人旅行了。",
+"en": "He went traveling by himself.",
 "type": "question",
 "section": "practice"
 },
@@ -3231,6 +3232,20 @@
 [
 "",
 "   他去一个人旅行了。"
+]
+]
+},
+{
+"type": "line",
+"section": "practice",
+"spans": [
+[
+"",
+"   "
+],
+[
+"quiet",
+"(He went traveling by himself.)"
 ]
 ]
 },
@@ -3300,7 +3315,7 @@
 "choices": [],
 "data": null,
 "expected": "他一个人去旅行了。",
-"skipped": 192
+"skipped": 193
 },
 {
 "verdict": "skipped",
@@ -3467,7 +3482,7 @@
 "spans": [
 [
 "good",
-"  ✅ Day marked done: 4A-L03-T3, 4A-L03-T4"
+"  ✅ Lesson day done: texts 4A-L03-T3 and 4A-L03-T4"
 ]
 ]
 },
