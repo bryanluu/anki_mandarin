@@ -152,8 +152,10 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
 
   const exercise = asking && state.current && !pauseLabel(asking.text) && !asking.data?.review ? state.current : null
   const card = asking && (exercise ? (
-    <ExerciseCard key={asking.id} exercise={exercise} question={asking} draft={`${state.section}:${state.from}`} late={state.late}
-      dictation={state.dictation} onAnswer={(t) => onAnswer(asking.id, t)} onDictation={onDictation} onSlip={onSlip} />
+    <section key={asking.id} className="question" aria-label="Question">
+      <ExerciseCard exercise={exercise} question={asking} draft={`${state.section}:${state.from}`} late={state.late}
+        dictation={state.dictation} onAnswer={(t) => onAnswer(asking.id, t)} onDictation={onDictation} onSlip={onSlip} />
+    </section>
   ) : (
     <QuestionCard key={asking.id} question={asking} exercise={state.current} draft={`${state.section}:${state.from}`} late={state.late}
       onAnswer={(t) => onAnswer(asking.id, t)} />
