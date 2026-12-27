@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { bag, pauseLabel, type Entry, type LessonState } from '../lesson'
-import { SECTIONS } from '../protocol'
+import { SECTIONS, type Job } from '../protocol'
 import { Elapsed } from './Elapsed'
 import { Feedback } from './Feedback'
 import { LookupCard } from './LookupCard'
@@ -28,6 +28,19 @@ function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
       <span className="answered-q">{entry.text}</span>{' '}
       <span className={`answered-a ${entry.verdict ?? ''}`}>▶ {said ?? '…'}</span>
     </div>
+  )
+}
+
+/** How far the part being waited for is: "1 of 2 written · 40 s", so a slow wait can be told from a stuck one.
+ *  The seconds come from the server's count (sent on each change, and again to a page that reconnects). */
+function WritingProgress({ job, version }: { job: Job | undefined; version: number }) {
+  if (!job) return null
+  if (job.state === 'waiting') return <span className="writing-progress">Waiting for the parts before it</span>
+  return (
+    <span className="writing-progress">
+      {job.steps > 1 && `${job.done} of ${job.steps} written${job.state === 'writing' ? ' ·' : ''}`}
+      {job.state === 'writing' && <Elapsed key={version} from={job.seconds} after={0} />}
+    </span>
   )
 }
 
@@ -121,6 +134,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
         <div className="writing-wait" role="status">
           <span className="spinner big" aria-hidden="true" />
           <strong>Qwen is still writing {state.loading.title}</strong>
+          <WritingProgress job={state.material?.jobs.find((j) => j.key === state.loading?.key)} version={state.material?.version ?? 0} />
           <span>It opens by itself. This wait isn't counted.</span>
         </div>
       )}

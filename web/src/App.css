@@ -271,6 +271,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .writing-wait { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; padding: 2.5rem 1rem;
   color: var(--muted); animation: rise var(--calm) var(--ease); }
 .writing-wait strong { color: var(--ink); font-size: 1.1rem; }
+.writing-progress { color: var(--muted); font-variant-numeric: tabular-nums; }
 .answer input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); outline: none; }
 
 /* Section tabs ease between states. */
