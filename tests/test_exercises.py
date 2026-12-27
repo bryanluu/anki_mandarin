@@ -228,6 +228,7 @@ def test_run_session_grades_logs_and_summarises():
         run = e.run_session(res, path, "2026-12-18", router(judge={"correct": True, "reason": "ok"}),
                             inp=lambda p: next(feed), out=shown.append)
         assert run["finished"] and len(run["items"]) == len(items)
+        assert [i["shown"] for i in run["items"]] == [[n, len(items)] for n in range(1, len(items) + 1)]   # the tutor's numbers
         text = "\n".join(map(str, shown))
         assert "accepted as an alternative" in text and "Result:" in text and "Answer:" in text
         saved = json.loads(path.read_text(encoding="utf-8"))
@@ -320,6 +321,12 @@ def test_show_exercises_prints_answers_and_show_reading_can_hide_them():
         assert "好，我们一起吧" in out  # the dialogue is always shown
         assert ("answer:" in out) == answers and ("Retell cloze" in out) == answers and ("Q1." in out) == answers
 
+
+def test_a_fix_item_needs_its_meaning():
+    names = {"厨房"}
+    item = {k: v for k, v in FIX["items"][0].items() if k != "en"}
+    found, problem = e.check_fix(item, names)
+    assert found is None and "en must be present" in problem
 
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
