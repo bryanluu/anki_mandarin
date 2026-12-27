@@ -23,7 +23,7 @@ REARR = {"items": [{"chunks": ["我", "每天", "在", "厨房", "练习"], "en"
 TRANS = {"items": [{"en": "I need materials.", "zh": "我需要材料。", "word": "材料"},
                    {"en": "He practises daily.", "zh": "他每天练习。", "word": "练习"},
                    {"en": "The kitchen is big.", "zh": "厨房很大。", "word": "厨房"}]}
-FIX = {"items": [{"wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "why": "Time comes before place.", "word": "厨房"}]}
+FIX = {"items": [{"wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "en": "I cook in the kitchen every day.", "why": "Time comes before place.", "word": "厨房"}]}
 
 
 def router(replies=None, judge=None):

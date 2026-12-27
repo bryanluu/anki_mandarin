@@ -24,7 +24,7 @@ from prompts import STOP, Prompt, indent  # noqa: E402
 CJK = re.compile(r"[\u4e00-\u9fff]")
 STRIP = re.compile(r"[\s\u3000-\u303f!-/:-@\[-`{-~]")
 COUNTS = {"fill": 1, "rearrange": 2, "reply": 0, "translate": 3, "fix": 1}
-PROMPT_VERSION = 3  # bump when prompts change, so cached exercises are rebuilt
+PROMPT_VERSION = 4  # bump when prompts change, so cached exercises are rebuilt
 ORDER = ["mcq", "cloze", "fill", "rearrange", "reply", "translate", "fix"]
 TITLES = {"mcq": "Comprehension", "cloze": "Retell cloze", "fill": "Fill in the blank",
           "rearrange": "Rearrange the sentence", "reply": "Complete the dialogue",
@@ -78,8 +78,8 @@ def fix_prompt(words, count, feedback=None):
 Write {count} pairs of a Chinese sentence with one realistic learner mistake and its correction, each using one of these words:
 {_words_lines(words)}
 
-Reply with ONLY a JSON object: {{"items": [{{"wrong": "...", "right": "...", "why": "...", "word": "..."}}]}}
-Rules: the mistake is a single wrong word order, a wrong or missing word, or a wrong measure word. "right" is a natural sentence of at most 25 characters that contains the word exactly as written, and "wrong" differs from it only by that one mistake. "why" is one short English sentence explaining the fix. Both sentences must be things a native speaker could say in daily life, so avoid fixed expressions and interjections.{_tail(feedback)}"""
+Reply with ONLY a JSON object: {{"items": [{{"wrong": "...", "right": "...", "en": "...", "why": "...", "word": "..."}}]}}
+Rules: "en" is the English meaning of "right", so the learner knows which way to correct it. The mistake is a single wrong word order, a wrong or missing word, or a wrong measure word. "right" is a natural sentence of at most 25 characters that contains the word exactly as written, and "wrong" differs from it only by that one mistake. "why" is one short English sentence explaining the fix. Both sentences must be things a native speaker could say in daily life, so avoid fixed expressions and interjections.{_tail(feedback)}"""
 
 
 def check_fill(raw, names):
@@ -118,16 +118,16 @@ def check_translate(raw, names):
 
 
 def check_fix(raw, names):
-    wrong, right, why, word = (str(raw.get(k, "")).strip() for k in ("wrong", "right", "why", "word"))
+    wrong, right, why, word, en = (str(raw.get(k, "")).strip() for k in ("wrong", "right", "why", "word", "en"))
     if word not in names or word not in right:
         return None, "word must be one of the given words and appear in 'right'"
-    if not CJK.search(wrong) or not CJK.search(right) or len(right) > 30 or not why:
-        return None, "wrong and right must be Chinese sentences and why must be present"
+    if not CJK.search(wrong) or not CJK.search(right) or len(right) > 30 or not why or not en:
+        return None, "wrong and right must be Chinese sentences, and why and en must be present"
     if squash(wrong) == squash(right):
         return None, "'wrong' must differ from 'right'"
     if difflib.SequenceMatcher(None, squash(wrong), squash(right)).ratio() < 0.6:
         return None, "'wrong' must differ from 'right' by only one small mistake"
-    return {"kind": "fix", "word": word, "wrong": wrong, "right": right, "why": why}, None
+    return {"kind": "fix", "word": word, "wrong": wrong, "right": right, "en": en, "why": why}, None
 
 
 GENERATORS = {"fill": (fill_prompt, check_fill), "rearrange": (rearrange_prompt, check_rearrange),
@@ -360,7 +360,8 @@ def prompt_lines(item, pinyin=False):
         bag = bag_line(item)
         return [item["en"], *bag], f"Chinese sentence, using {item['word']}" if item.get("word") else "Chinese sentence"
     shown = item["right"] if item.get("clean") else item["wrong"]
-    return [shown, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
+    meaning = [f"({item['en']})"] if item.get("en") else []
+    return [shown, *meaning, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
                           "(it may have one mistake)")], \
         Prompt("The corrected sentence, or ok if nothing needs fixing", "The corrected sentence")
 
@@ -553,7 +554,7 @@ def question_data(item, n, total):
     elif k == "translate":
         data.update(en=item["en"], word=item.get("word", ""))
     else:
-        data.update(sentence=item["right"] if item.get("clean") else item["wrong"])
+        data.update(sentence=item["right"] if item.get("clean") else item["wrong"], en=item.get("en", ""))
     return data
 
 
