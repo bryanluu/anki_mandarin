@@ -381,6 +381,11 @@ def test_reading_survives_a_missing_scene():
     assert any("你好" in s for s in shown)
 
 
+
+def test_a_pairs_other_form_is_sent_to_colour_apart():
+    assert f.negative_forms({"name": "来得及/来不及", "pattern": "来得及 / 来不及"}) == ["来不及"]
+    assert f.negative_forms({"name": "不是……而是……", "pattern": "不是……，而是……"}) == []
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:

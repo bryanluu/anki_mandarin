@@ -292,6 +292,19 @@ def test_the_learn_time_clock():
     assert clocks == [(600, "reading", 0, True), (630, None, 0, False), (630, "reading", 30, True), (645, "words", 0, True)]
 
 
+def test_lines_drawn_from_data_are_tagged_and_the_rest_are_not():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.section("anki")
+    with f.drawn(screen, "plan"):
+        screen.out("⏱️ The lesson took 20 min\nNOT INDENTED")
+    screen.out("⚠️ Sync skipped")
+    parts = [(e.get("part"), "".join(t for _, t in e["spans"])) for e in of(seen, "line")]
+    assert parts == [("plan", "⏱️ The lesson took 20 min"), ("plan", "NOT INDENTED"), (None, "⚠️ Sync skipped")]
+    with f.drawn(object(), "plan"):   # another screen: nothing changes
+        pass
+
+
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in tests:

@@ -13,6 +13,7 @@ whole lesson so far. A tab that connects late, or reloads, is sent `events` firs
 page as the others. Answers come back through `answer(id, text)`; an answer to a question that is no
 longer asked (another tab answered it first) is ignored.
 """
+import contextlib
 import queue
 import re
 import sys
@@ -81,6 +82,7 @@ class WebScreen:
         self.material_lock = threading.Lock()
         self.solution = ""                # the answer to the question asked, for the dictation check; never sent
         self.part = None                  # "question" or "result": the lines that the page draws from data
+        self.held = None                  # a part set by `drawn` (the Anki plan, the results), until it ends
         self.slips = []                   # dictation slips fixed on the page, for the run's log
         self.results_last = True          # the lesson shows the Anki review before the results
 
@@ -129,9 +131,18 @@ class WebScreen:
             self.part = None   # the verdict's own lines are indented: anything else is the lesson going on
         self.lines.append(line)
         event = {"type": "line", "section": self.key, "spans": spans(line, self.emphasis if self.key == "grammar" else None)}
-        if self.part:
-            event["part"] = self.part
+        if self.held or self.part:
+            event["part"] = self.held or self.part
         self.emit(event)
+
+    @contextlib.contextmanager
+    def drawn(self, part):
+        """Lines printed inside are tagged `part`: the page draws the same from data and leaves them out."""
+        self.held = part
+        try:
+            yield
+        finally:
+            self.held = None
 
     def inp(self, prompt=""):
         prompt = prompt if isinstance(prompt, Prompt) else Prompt(prompt, prompt.strip())
