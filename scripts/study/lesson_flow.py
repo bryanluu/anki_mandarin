@@ -220,8 +220,9 @@ def intro(day, left, date, plan, session_minutes, pacer, out, place):
     pacer.wait("Press Enter to start")
 
 
-def warm_up(warmup, ask, pacer, out):
-    """Items missed in earlier lessons. Nothing is shown when none are due."""
+def warm_up(warmup, ask, pacer, out, place=None):
+    """Items missed in earlier lessons. Nothing is shown when none are due. Once passed, the step "warmup"
+    is logged, so a lesson continued later the same day skips it (`warmup.warmup_today`)."""
     items = (warmup or {}).get("items", [])
     if not items:
         return
@@ -231,6 +232,8 @@ def warm_up(warmup, ask, pacer, out):
            "! drops a bad item · :q stops")
     if not ask(items):
         raise Quit
+    if place is not None:
+        place.did("warmup")
     pacer.wait("Press Enter for the new material")
 
 
@@ -507,7 +510,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     finished = True
     try:
         intro(day, left, date, plan, time_left, pacer, out, place)
-        warm_up(fetch("warmup", warmup), ask, pacer, out)
+        warm_up(fetch("warmup", warmup), ask, pacer, out, place)
         text_result = fetch("reading", text_result)
         if tutor:
             tutor.texts = text_result

@@ -45,7 +45,7 @@ from lesson_guard import Busy, only_lesson  # noqa: E402
 from resume import DAY, Place, ask_how, find_place, ignore_parts  # noqa: E402
 from generation import Generation  # noqa: E402
 from tutor import Tutor, with_tutor  # noqa: E402
-from warmup import build_queue, build_warmup, due_items, fresh_target, load_logs  # noqa: E402
+from warmup import MAX_ITEMS, build_queue, build_warmup, due_items, fresh_target, load_logs, warmup_today  # noqa: E402
 
 ANKI_URL = "http://localhost:8765"
 DECK_NAME = "Keats Mandarin"
@@ -504,12 +504,15 @@ def main(argv=None, screen=None, where="the terminal"):
     restarted, rewrite = args.restart or args.regenerate, args.regenerate
     if restarted:  # --restart keeps the saved material, --regenerate has it written again
         place = Place(args.date if args.regenerate else place.lesson_date)
-    with_warmup = not (args.no_warmup or args.skip_exercises)
+    # The warm-up is once a day: a lesson continued (or begun again) later the same day doesn't write a new one.
+    warmed, warm_answers = warmup_today(STUDY_LOGS_DIR, args.date)
+    warm_limit = 0 if warmed else max(0, MAX_ITEMS - warm_answers)
+    with_warmup = not (args.no_warmup or args.skip_exercises) and warm_limit > 0
     if args.plan_only:
         if place:
             print(f"Continues the lesson begun on {place.lesson_date}: {len(place.records)} questions answered")
         if with_warmup:
-            chosen, waiting = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date)
+            chosen, waiting = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date, warm_limit)
             print(f"Warm-up: {len(chosen)} missed items due" + (f" ({waiting} more waiting)" if waiting else ""))
         return
 
@@ -522,12 +525,13 @@ def main(argv=None, screen=None, where="the terminal"):
         return LESSONS_DIR / f"{place.lesson_date}.json"    # a continued lesson keeps its own material
     warmup_cache = LESSONS_DIR / f"{args.date}.json"        # the warm-up is always today's
 
-    chosen = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date)[0] if with_warmup else []
+    chosen = due_items(build_queue(load_logs(STUDY_LOGS_DIR, args.date)), args.date, warm_limit)[0] if with_warmup else []
     material = Generation()
     writer = names.asking(generate_json, NAMES_FILE, lesson_words)
 
     def write_warmup(out):
-        return build_warmup(STUDY_LOGS_DIR, warmup_cache, args.date, lesson_words, writer, regenerate=args.regenerate, out=out), []
+        return build_warmup(STUDY_LOGS_DIR, warmup_cache, args.date, lesson_words, writer, regenerate=args.regenerate, out=out,
+                            limit=warm_limit), []
 
     def write_reading(out):
         result = build_lesson_text(day, cache(), place.lesson_date, writer, regenerate=rewrite, out=out)

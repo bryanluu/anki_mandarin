@@ -190,6 +190,25 @@ def test_lesson_asks_it_before_the_reading_and_scores_it_apart():
         saved = json.loads((Path(d) / "log.json").read_text(encoding="utf-8"))
         entry = [x for x in queue(log("2026-12-17", rec(old)), saved) if x["id"] == key][0]
         assert (entry["corrects"], entry["due"]) == (1, "2026-12-21")
+        assert result["passed"][0] == "warmup"  # a lesson continued later today skips it
+
+
+def test_the_warm_up_is_once_a_day():
+    def day(*runs):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "2026-12-26.json").write_text(json.dumps({"runs": list(runs)}), encoding="utf-8")
+            return wu.warmup_today(d, "2026-12-26")
+    with tempfile.TemporaryDirectory() as d:
+        assert wu.warmup_today(d, "2026-12-26") == (False, 0)  # no lesson yet today
+    two = [{"item": TR, "warmup": "a"}, {"item": TR, "warmup": "b"}, {"item": TR}]
+    assert day({"items": two, "passed": []}) == (False, 2)  # stopped during it: the rest is still asked
+    assert day({"items": two, "passed": ["warmup"]}) == (True, 2)
+    assert day({"items": two, "passed": ["reading:4A-L04-T4"]}, {"items": [], "passed": []}) == (True, 2)  # an older log
+
+
+def test_a_warm_up_stopped_part_way_asks_only_the_rest_of_the_day():
+    entries = [{"id": str(i), "due": "2026-12-26", "item": TR} for i in range(8)]
+    assert len(wu.due_items(entries, "2026-12-26", wu.MAX_ITEMS - 2)[0]) == 4
 
 
 def test_stopping_the_warm_up_stops_the_lesson_and_logs_only_what_was_asked():

@@ -135,6 +135,21 @@ def fresh_item(entry, date, lesson_words, llm):
     return None
 
 
+def warmup_today(logs_dir, date):
+    """(done, answered): whether today's warm-up is over, and how many warm-up answers were given today.
+    A run passed it if it logged the step "warmup", or (logs from before that step) passed any later step:
+    the warm-up comes first. A warm-up that was stopped part way goes on with what is left of the day's
+    MAX_ITEMS, so resuming the lesson does not start a new one."""
+    path = Path(logs_dir) / f"{date}.json"
+    try:
+        runs = json.loads(path.read_text(encoding="utf-8")).get("runs", [])
+    except (OSError, ValueError):
+        return False, 0
+    done = any(run.get("passed") for run in runs)  # "warmup", or a later step
+    answered = sum(1 for run in runs for r in run.get("items", []) if r.get("warmup"))
+    return done, answered
+
+
 def build_warmup(logs_dir, cache_path, date, lesson_words=None, llm=generate_json, regenerate=False, out=print,
                  limit=MAX_ITEMS):
     """Today's warm-up: {"items", "waiting", "warnings"}. The logs are only read. Fresh items are
