@@ -51,6 +51,29 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /reading/i })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('ends the Anki review with Done, and pauses it with Pause and Continue', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const review = (id: number, paused: boolean): ServerEvent => ({
+      type: 'prompt', id, section: 'anki', text: paused ? 'Paused. Press Enter to go on' : 'Press Enter when you have finished the review',
+      actions: paused ? [['Enter', 'go on']] : [['Enter', 'review finished'], ['p', 'pause'], ['b', 'finished after a break']],
+      buttons: [], choices: [], data: { review: { minutes: 25, paused } },
+    })
+    await play({ type: 'started' }, { type: 'section', key: 'anki' }, review(1, false))
+    const card = screen.getByRole('region', { name: 'Anki review' })
+    expect(within(card).queryByRole('textbox')).toBeNull()
+    await user.click(within(card).getByRole('button', { name: 'Pause' }))
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 1, text: 'p' })
+    await play({ type: 'answered', id: 1, text: 'p' }, review(2, true))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 2, text: '' })
+    await play({ type: 'answered', id: 2, text: '' }, review(3, false))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 3, text: '' })
+  })
+
   it('answers by tapping a choice, by typing, or with a key button', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()

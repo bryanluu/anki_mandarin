@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, GrammarData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Span, WordData } from './protocol'
+import type { Button, GrammarData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Slip, Span, WordData } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -12,6 +12,8 @@ export interface Line {
   hidden?: boolean
   /** Drawn in the question card while its exercise is asked (choices, pieces, a sentence with blanks). */
   card?: boolean
+  /** A line of a question or of its verdict: the page draws those from their data. */
+  part?: 'question' | 'result'
 }
 
 /** How an exercise's answer was judged, with the exercise it was for. */
@@ -92,6 +94,10 @@ export interface LessonState {
   ended: { text: string; slept: boolean } | null
   /** An answer this tab sent too late (another tab answered first). */
   late: boolean
+  /** The learn-time clock as last sent; `version` changes with each, so the page knows when to count from. */
+  clock: { total: number; key: string | null; seconds: number; running: boolean; version: number } | null
+  /** The last dictation check. */
+  dictation: { text: string; slips: Slip[] } | null
 }
 
 export const empty: LessonState = {
@@ -117,6 +123,8 @@ export const empty: LessonState = {
   help: null,
   ended: null,
   late: false,
+  clock: null,
+  dictation: null,
 }
 
 /** A key that can be pressed (Enter, y, ?, :q...), as opposed to a pattern to type (A-D, 1 3, word). */
@@ -159,7 +167,8 @@ export function reduce(state: LessonState, event: Action): LessonState {
       if (state.covering) state = { ...state, covering: state.covering === 'heading' ? (raw.trim() ? 'body' : 'heading') : covered ? 'body' : null }
       const hidden = covered || (state.quiet && /^\s+\S/.test(raw))
       const card = !hidden && inCard(state.current, raw, event.spans)
-      const entry: Line = { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}), ...(card ? { card } : {}) }
+      const entry: Line = { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}), ...(card ? { card } : {}),
+        ...(event.part ? { part: event.part } : {}) }
       let entries = append(state, where(state, event.section), entry)
       if (state.current && !hidden) {
         state = { ...state, shown: [...state.shown, event.spans] }
@@ -200,6 +209,12 @@ export function reduce(state: LessonState, event: Action): LessonState {
     }
     case 'late':
       return { ...state, late: true }
+    case 'clock': {
+      const { type: _type, ...clock } = event
+      return { ...state, clock: { ...clock, version: (state.clock?.version ?? 0) + 1 } }
+    }
+    case 'dictation':
+      return { ...state, dictation: { text: event.text, slips: event.slips } }
     case 'loading':
       return { ...state, loading: event.job }
     case 'material':
@@ -246,7 +261,8 @@ export function reduce(state: LessonState, event: Action): LessonState {
     case 'help':
       return { ...state, help: event.lines }
     case 'ended':
-      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null, checking: false }
+      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null, checking: false,
+        clock: state.clock && { ...state.clock, running: false, version: state.clock.version + 1 } }
   }
 }
 

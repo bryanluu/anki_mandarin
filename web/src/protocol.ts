@@ -43,7 +43,7 @@ export interface QuestionData {
   pieces?: string[]
   lines?: { speaker: string; zh: string | null }[]
   en?: string
-  /** translate: the word the sentence has to use. */
+  /** translate, fix: the word the answer has to use, checked before it's marked ("" or absent: none). */
   word?: string
   sentence?: string
 }
@@ -91,19 +91,54 @@ export interface ResultData {
   why: string
   clean: boolean
   claimed_clean: boolean
+  /** The solution's measure word, when the answer had another one in its place (条 for 个), else "". */
+  measure?: string
 }
 
-/** What a prompt asks for when the answer can't be judged yet, as a translation without its word. */
+/** What a prompt is for, as values. */
 export interface PromptData {
-  retry: string
-  word: string
+  /** The answer can't be judged yet, as a translation without its word: why, and the word. */
+  retry?: string
+  word?: string
+  /** Before the Anki review: the plan (lesson_flow.run_lesson). */
+  anki?: AnkiPlan
+  /** During the Anki review: Enter is Done, p pauses; paused: Enter goes on. */
+  review?: { minutes: number; paused: boolean }
+  /** A y/N question to change the deck's daily limits: [now, then] of each. */
+  limits?: { new: [number, number]; reviews: [number, number]; copy: boolean }
+}
+
+export interface AnkiPlan {
+  /** Minutes the review gets, of the session's. */
+  minutes: number
+  session: number
+  reviews: number
+  new: number
+  /** Reviews that don't fit and wait for tomorrow. */
+  carried: number
+  synced: boolean
+  /** Seconds of the lesson so far that count. */
+  learned: number
+}
+
+/** A character that may be a dictation slip (dictation.slips): where it is in the text, and what to offer. */
+export interface Slip {
+  at: number
+  typed: string
+  /** [character, pinyin], the typed one and the right one among them. */
+  choices: [string, string][]
 }
 
 export type ServerEvent =
   | { type: 'started' }
   | { type: 'plan'; minutes: Record<string, number>; session: number }
   | { type: 'section'; key: string }
-  | { type: 'line'; section: string | null; spans: Span[] }
+  /** part: the lines of a question or of its verdict, which the page draws from their data. */
+  | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' }
+  /** The learn-time clock: seconds that count today and in section `key`; the page counts on while running. */
+  | { type: 'clock'; total: number; key: string | null; seconds: number; running: boolean }
+  /** Possible dictation slips in typed Chinese (an answer, against its solution; else the word list). */
+  | { type: 'dictation'; text: string; slips: Slip[] }
   | {
       type: 'prompt'
       id: number
@@ -158,6 +193,10 @@ export type ClientMessage =
   | { type: 'tutor'; question: string }
   | { type: 'lookup'; text: string }
   | { type: 'keep'; word: string; keep: boolean }
+  /** Check typed Chinese for dictation slips: an answer (against its solution) or other text. */
+  | { type: 'dictation'; text: string; answer: boolean }
+  /** A slip fixed on the page, for the log. */
+  | { type: 'slip'; typed: string; picked: string }
 
 export interface Status {
   running: string | null
