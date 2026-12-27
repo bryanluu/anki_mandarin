@@ -528,6 +528,7 @@ describe('App', () => {
     await play(...lesson, { type: 'section', key: 'reading' })
     expect(screen.queryByRole('region', { name: 'Question 1 of 2' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Warm-up done' })).toBeNull()
+  })
 
   it('shows the learn time of the session and the step\'s time of its plan', async () => {
     const { backend, play } = fake()
@@ -539,5 +540,4 @@ describe('App', () => {
     expect(document.querySelector('.learn-step')).toHaveTextContent('Reading 2:05 of 6 min')
     expect(screen.getByText('Paused')).toBeVisible()
   })
-
 })
