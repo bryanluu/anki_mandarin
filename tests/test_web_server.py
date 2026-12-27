@@ -139,6 +139,18 @@ def test_stop_and_a_lesson_elsewhere():
             lesson_guard.LOCK = saved
 
 
+def test_the_page_is_checked_again_and_its_assets_are_kept():
+    with tempfile.TemporaryDirectory() as d:
+        dist = Path(d) / "dist"
+        (dist / "assets").mkdir(parents=True)
+        (dist / "index.html").write_text("<!doctype html><title>t</title>", encoding="utf-8")
+        (dist / "assets" / "index-abc123.js").write_text("1", encoding="utf-8")
+        web = TestClient(srv.build_app(srv.Lessons(run=stand_in, check=lambda: True), logs=d, dist=dist, dev=True))
+        page, asset = web.get("/"), web.get("/assets/index-abc123.js")
+        assert page.status_code == 200 and page.headers["cache-control"] == "no-cache"
+        assert asset.status_code == 200 and "immutable" in asset.headers["cache-control"]
+
+
 def test_a_failed_check_says_so():
     with tempfile.TemporaryDirectory() as d:
         lessons = srv.Lessons(run=stand_in, check=lambda: False)

@@ -162,6 +162,19 @@ class Lessons:
         self.screen.ended(end)
 
 
+class Built(StaticFiles):
+    """The built page. Files under assets/ are named after their contents, so a browser may keep them; the
+    rest (index.html, the icon, the manifest) are checked again on each visit, so a phone shows the new
+    page right after `make web`, not one it kept."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200 or response.status_code == 304:
+            hashed = path.replace("\\", "/").startswith("assets/")
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return response
+
+
 def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None):
     lessons = lessons or Lessons()
     screen = lessons.screen
@@ -238,7 +251,7 @@ def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None):
               Route("/api/ignore", ignore, methods=["POST"]), Route("/api/lesson", lesson, methods=["POST"]),
               Route("/api/stop", stop, methods=["POST"]), WebSocketRoute("/ws", socket)]
     if Path(dist).is_dir():
-        routes.append(Mount("/", StaticFiles(directory=dist, html=True)))
+        routes.append(Mount("/", Built(directory=dist, html=True)))
     else:
         routes.append(Route("/", lambda request: HTMLResponse(NOT_BUILT)))
     middleware = [] if dev else [Middleware(TailnetOnly, allowed=allowed)]
