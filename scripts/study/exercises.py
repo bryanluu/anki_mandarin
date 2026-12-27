@@ -618,6 +618,13 @@ def needs_more(item, response):
     return None
 
 
+def drawn_line(line):
+    """A line of the question itself, indented: the web page draws the question from its data and leaves it out."""
+    line = indent(line)
+    return Prompt(line, line.short if isinstance(line, Prompt) else line, getattr(line, "actions", None) or [],
+                  getattr(line, "progress", None), {**(getattr(line, "data", None) or {}), "part": "question"})
+
+
 def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print, lookup=None):
     """Ask the items one by one and grade them, adding each result to `run` and saving the log
     after every item. Enter skips an item and ! flags a bad one. Returns True if every item was
@@ -633,7 +640,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                        data={"question": question_data(item, i, total),
                              "check": {"solution": expected_text(item) if item["kind"] in TYPED_KINDS else ""}}))
             for line in lines:
-                out(indent(line))
+                out(drawn_line(line))
             started = time.time()
             if lookup and item["kind"] == "mcq":
                 hint = Prompt(hint + ", or type a word you don't know", hint)
@@ -643,9 +650,9 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                 if not query and item["kind"] in HINT_KINDS:
                     pinyin, hinted = not pinyin, True
                     lines, hint = prompt_lines(item, pinyin)
-                    out("")
+                    out(drawn_line(""))
                     for line in lines:
-                        out(indent(line))
+                        out(drawn_line(line))
                     response = inp(answer_prompt(item, hint, pinyin, lookup))
                     continue
                 if not lookup:
