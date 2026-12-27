@@ -9,6 +9,9 @@ const drafts = new Map<string, string[]>()
 
 const CJK = /[\u3400-\u9fff]/
 const TYPED = ['fill', 'cloze', 'reply', 'translate', 'fix']
+/** Typed in a correction: the sentence is already right (exercises.NO_CHANGE). */
+const NO_CHANGE = new Set(['ok', 'okay', 'correct', 'fine', 'none', 'no', 'nothing', '-', '0', '对', '没错', '没问题', '没有错'])
+const squash = (s: string) => s.toLowerCase().replace(/[\s\p{P}]/gu, '')
 
 interface Props {
   exercise: QuestionData
@@ -75,7 +78,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
   const answerText = kind === 'rearrange' ? placed.join(' ') : kind === 'fill' || kind === 'cloze' ? values.map((v) => v.trim()).join(' ') : values[0].trim()
   const ready = kind === 'rearrange' ? placed.length === pieces.length
     : kind === 'fill' || kind === 'cloze' ? values.every((v) => v.trim())
-    : kind === 'fix' ? values[0].trim() !== '' && values[0] !== start : !!values[0].trim()
+    : !!values[0].trim()
 
   const send = (text: string) => {
     if (sent.current) return
@@ -114,9 +117,10 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
   const check = () => {
     if (!ready) {
       setProblem(kind === 'fill' || kind === 'cloze' ? (blanks > 1 ? `Fill all ${blanks} blanks first.` : 'Fill the blank first.')
-        : kind === 'rearrange' ? 'Use every piece.' : kind === 'fix' ? 'Edit the sentence, or choose It’s already right.' : 'Type your answer first.')
+        : kind === 'rearrange' ? 'Use every piece.' : 'Type your answer first.')
       return
     }
+    if (kind === 'fix' && (NO_CHANGE.has(squash(answerText)) || squash(answerText) === squash(start))) return send('ok')   // already right
     if (['reply', 'translate', 'fix'].includes(kind) && !CJK.test(answerText)) return setProblem('Answer in Chinese.')
     setProblem(null)
     if (TYPED.includes(kind) && onDictation) {
