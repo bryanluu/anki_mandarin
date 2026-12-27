@@ -483,7 +483,7 @@ describe('App', () => {
     const results = screen.getByRole('region', { name: 'Results' })
     expect(results).toHaveTextContent('1 of 2 right')
     expect(screen.queryByText(/🎯/)).toBeNull()
-    const row = within(results).getByRole('button', { name: 'Practice: 1 of 2 right, 1 answered' })
+    const row = within(results).getByRole('button', { name: /^Practice: 1 of 2 right, 1 answered/ })
     expect(row.querySelectorAll('.seg')).toHaveLength(3)
     await user.click(within(results).getByRole('button', { name: /Practice, question 2/ }))
     expect(screen.getByRole('region', { name: 'Question 2 of 3' })).toBeInTheDocument()
@@ -564,6 +564,25 @@ describe('App', () => {
     await user.type(screen.getByRole('textbox', { name: 'The missing line' }), '我去厨房。{Enter}')
     await play({ type: 'dictation', text: '我去厨房。', slips: [] })
     expect(sent.filter((m) => m.type === 'answer').map((m) => m.type === 'answer' && m.text)).toEqual(['ok', 'ok', '我去厨房。'])
+  })
+
+
+  it('keeps the limits when asked to, and gives each step its time in the results', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'anki' },
+      { ...question, id: 1, section: 'anki', text: 'x', choices: [], buttons: [], data: { limits: { new: [10, 14], reviews: [100, 100], copy: true } } } as ServerEvent)
+    expect(screen.getByRole('region', { name: 'Daily limits' })).toHaveTextContent('its own options preset')
+    await user.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(sent).toEqual([{ type: 'answer', id: 1, text: 'n' }])
+    await play({ type: 'answered', id: 1, text: 'n' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 1, warmup: false, bag: [], en: 'x' },
+      { type: 'result', section: 'practice', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '', reason: '', why: '', clean: false, claimed_clean: false },
+      { type: 'clock', total: 600, key: 'practice', seconds: 420, running: false }, { type: 'section', key: 'finish' })
+    await user.click(screen.getByRole('button', { name: 'Results' }))
+    expect(screen.getByRole('button', { name: 'Practice: 1 of 1 right, 1 answered, 7 min' })).toBeInTheDocument()
   })
 
 })

@@ -92,6 +92,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || (e.target as Element).closest?.('.lookup-ask, .lookup-card')) return
       clear()
+      window.clearTimeout(timer)   // a second finger: only the last press counts
       start = { x: e.clientX, y: e.clientY }
       if (e.pointerType === 'mouse') from = caretAt(e.clientX, e.clientY, el)
       else timer = window.setTimeout(() => begin(start.x, start.y), HOLD)
@@ -103,7 +104,11 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
     }
     const up = () => {
       window.clearTimeout(timer)
-      if (selecting && range) setPill(picked(range))
+      if (selecting && range) {
+        const found = picked(range)
+        if (!found) paint(null)   // nothing to look up: no highlight left behind
+        setPill(found)
+      }
       selecting = false
       from = null
     }

@@ -17,6 +17,9 @@ function marked(state: LessonState, key: string): Marked[] {
   return found
 }
 
+/** A step's time, as the section-end page says it. */
+const minutes = (seconds?: number) => (seconds === undefined ? '' : seconds < 60 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`)
+
 const counted = (list: Marked[]) => list.filter((m) => m.data.verdict !== 'flagged')
 const right = (list: Marked[]) => list.filter((m) => m.data.verdict === 'good' || m.data.verdict === 'slip').length
 
@@ -46,20 +49,21 @@ export function Results({ state, onOpen }: Props) {
       </header>
       <div className="results-table" role="list">
         <div className="results-row results-labels" aria-hidden="true">
-          <span>Step</span><span>Questions</span><span className="num">Right</span><span className="num">Answered</span><span />
+          <span>Step</span><span>Questions</span><span className="num">Right</span><span className="num">Answered</span><span className="num">Time</span><span />
         </div>
         {rows.map((r) => {
           const answered = r.list.filter((m) => !['skipped', 'flagged'].includes(m.data.verdict)).length
           return (
             <div role="listitem" key={r.key}>
               <button className="row-link results-row" onClick={() => onOpen(r.key)}
-                aria-label={`${r.title}: ${right(r.list)} of ${counted(r.list).length} right, ${answered} answered`}>
+                aria-label={`${r.title}: ${right(r.list)} of ${counted(r.list).length} right, ${answered} answered${state.times[r.key] !== undefined ? `, ${minutes(state.times[r.key])}` : ''}`}>
                 <span className="results-name">{r.title}</span>
                 <span className="results-bar" aria-hidden="true">
                   {r.list.map((m, i) => <i key={i} className={`seg ${m.data.verdict}`} />)}
                 </span>
                 <span className="num">{right(r.list)}/{counted(r.list).length}</span>
                 <span className="num">{answered}</span>
+                <span className="num">{minutes(state.times[r.key])}</span>
                 <Chevron />
               </button>
             </div>

@@ -62,7 +62,7 @@ def keys(actions):
 # The lines the page draws itself: the Anki step's plan (AnkiStep) and the results (Results). Anything else printed
 # there, such as a warning about the limits, the whole lesson's score or time that isn't counted, is shown as text.
 DRAWN = {
-    "plan": re.compile(r"\s*$|⏱️|\s+(Speed:|Due today:|Estimated time|\d+ reviews would not fit|Daily limits are already)"
+    "plan": re.compile(r"\s*$|⏱️|\s+(Speed:|Due today:|Estimated time|\d+ reviews would not fit)"
                        r"|⏰|Time to start|\s+⏲️|\s+About \d+ reviews|🔄 Synced"),
     "results": re.compile(r"\s*$|🔥 Warm-up:|🎯 Result:|\s+[✅❌🟡] .+: \d+/\d+$|\s+🚩 Flagged as bad items|⏱️ Time"
                           r"|\s+\S+ .+: \d+ min \((?!🚫)|\s+Total: "),
