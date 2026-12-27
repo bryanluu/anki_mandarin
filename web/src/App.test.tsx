@@ -313,7 +313,7 @@ describe('App', () => {
       { type: 'answered', id: 7, text: '因为他想去' })
     expect(screen.getByText('Checking your answer…')).toBeInTheDocument()
     await play({ type: 'section', key: 'grammar' }, { type: 'loading', job: { key: 'grammar', emoji: '📐', title: 'Grammar' } })
-    expect(screen.getByRole('status')).toHaveTextContent("Qwen is still writing GrammarIt opens by itself. This wait isn't counted.")
+    expect(screen.getByRole('status')).toHaveTextContent(/^Qwen is still writing Grammar1 of 3 written · 5 sIt opens by itself/)
     expect(tab(/Grammar/)).toBeEnabled()                                          // the lesson's own section
     await play({ type: 'loading', job: null },
       { type: 'material', done: 9, total: 9, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'ready', 3),
