@@ -102,11 +102,9 @@ def test_limit_order_and_waiting():
     assert wu.due_items(q, "2026-12-17") == ([], 0)
 
 
-def test_cloze_keeps_only_missed_blanks():
-    item = queue(log("2026-12-18", rec(CLOZE, missed=["练习"])))[0]["item"]
-    assert item["cloze"] == "他在厨房____（liànxí）。" and e.prompt_lines(item)[0] == ["他在厨房____。"]
-    assert e.grade(item, "练习")["correct"]
-    assert queue(log("2026-12-18", rec(CLOZE, missed=["厨房", "练习"])))[0]["item"]["cloze"] == CLOZE["cloze"]
+def test_reading_items_never_come_back():
+    """Comprehension and the retell cloze need the reading, which is forgotten by the next day."""
+    assert queue(log("2026-12-18", rec(CLOZE, missed=["练习"]), rec(MCQ))) == []
 
 
 def test_logs_are_read_up_to_the_date_and_a_broken_one_is_skipped():
@@ -144,16 +142,13 @@ def test_fresh_items_per_kind():
     for item, kind in ((TR, "translate"), (FILL, "fill"), (REPLY, "translate")):
         got = build(after_one_correct(item), "2026-12-22", lambda p: NEW)["items"][0]
         assert got["kind"] == kind and got["fresh"] and got["zh"] == "这些材料很重要。" and got["warmup"] == wu.item_id(item)
-    one = {"items": [{"word": "练习", "zh": "他每天都练习汉字。", "en": "x"}]}
-    got = build(after_one_correct(CLOZE, missed=["练习"]), "2026-12-22", lambda p: one)["items"][0]
-    assert got["kind"] == "fill" and got["pinyin"] == "liànxí"
-    fix = {"items": [{"word": "材料", "wrong": "他有三位材料。", "right": "他有三份材料。", "why": "w"}]}
+    fix = {"items": [{"word": "材料", "wrong": "他有三位材料。", "right": "他有三份材料。", "en": "He has three documents.", "why": "w"}]}
     got = build(after_one_correct(FIX), "2026-12-22", lambda p: fix)["items"][0]
     assert got["right"] == "他有三份材料。" and isinstance(got["clean"], bool)
 
 
 def test_kinds_without_one_word_stay_the_same():
-    for item, kw in ((REARRANGE, {}), (CLOZE, {"missed": ["厨房", "练习"]}), ({**REPLY, "words": []}, {})):
+    for item, kw in ((REARRANGE, {}), ({**REPLY, "words": []}, {})):
         got = build(after_one_correct(item, **kw), "2026-12-22", no_llm)
         assert got["items"][0]["kind"] == item["kind"] and not got["warnings"]
 
