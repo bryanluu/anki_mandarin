@@ -36,6 +36,7 @@ const question: ServerEvent = {
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     location.hash = ''
   })
 
@@ -503,6 +504,30 @@ describe('App', () => {
       title: 'Translate', n: 7, total: 8, warmup: false, bag: [], en: 'x' } as ServerEvent)
     await user.click(screen.getByRole('button', { name: 'Tutor' }))
     expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7')
+  })
+
+
+  it('comes back to the same page after a reload, not to the first warm-up question', async () => {
+    const result = { type: 'result', section: 'warmup', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '', reason: '',
+      why: '', clean: false, claimed_clean: false } as ServerEvent
+    const ask = (section: string, n: number) => ({ type: 'question', section, text: null, kind: 'translate', title: 'Translate',
+      n, total: 2, warmup: section === 'warmup', bag: [], en: `${section} ${n}` }) as ServerEvent
+    const lesson = [{ type: 'started' }, { type: 'section', key: 'intro' }, { type: 'line', section: 'intro', spans: [['', '📅 2026-12-27 · 4A-L05-T1']] },
+      { type: 'section', key: 'warmup' }, ask('warmup', 1), result, ask('warmup', 2), { ...result }] as ServerEvent[]
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    let { backend, play } = fake()
+    const first = render(<App backend={backend} />)
+    await play(...lesson, { type: 'section', key: 'reading' })
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /Go on/ }))
+    first.unmount();
+    ({ backend, play } = fake())
+    render(<App backend={backend} />)
+    await play(...lesson, { type: 'section', key: 'reading' })
+    expect(screen.queryByRole('region', { name: 'Question 1 of 2' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Warm-up done' })).toBeNull()
   })
 
 })

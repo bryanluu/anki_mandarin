@@ -38,6 +38,7 @@ export function AnkiStep({ question, time, onAnswer }: Props) {
     return (
       <section className="anki-card limits" aria-label="Daily limits">
         <p className="limits-q">Raise today’s limits? <span className="quiet">{changes.join(', ')}</span></p>
+        {data.limits.copy && <p className="quiet">Your deck gets its own options preset for this.</p>}
         <div className="actions">
           <button className="raise" onClick={() => onAnswer('y')}>Raise</button>
           <button onClick={() => onAnswer('n')}>Keep</button>

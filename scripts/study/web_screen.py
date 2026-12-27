@@ -59,6 +59,16 @@ def keys(actions):
     return buttons
 
 
+# The lines the page draws itself: the Anki step's plan (AnkiStep) and the results (Results). Anything else printed
+# there, such as a warning about the limits, the whole lesson's score or time that isn't counted, is shown as text.
+DRAWN = {
+    "plan": re.compile(r"\s*$|⏱️|\s+(Speed:|Due today:|Estimated time|\d+ reviews would not fit|Daily limits are already)"
+                       r"|⏰|Time to start|\s+⏲️|\s+About \d+ reviews|🔄 Synced"),
+    "results": re.compile(r"\s*$|🔥 Warm-up:|🎯 Result:|\s+[✅❌🟡] .+: \d+/\d+$|\s+🚩 Flagged as bad items|⏱️ Time"
+                          r"|\s+\S+ .+: \d+ min \((?!🚫)|\s+Total: "),
+}
+
+
 class WebScreen:
     def __init__(self, clock=time.time):
         self.clock = clock
@@ -132,14 +142,15 @@ class WebScreen:
             self.part = None   # the verdict's own lines are indented: anything else is the lesson going on
         self.lines.append(line)
         event = {"type": "line", "section": self.key, "spans": spans(line, self.emphasis if self.key == "grammar" else None)}
-        part = self.held or tag or self.part
+        part = (self.held if self.held and DRAWN[self.held].match(line) else None) or tag or self.part
         if part:
             event["part"] = part
         self.emit(event)
 
     @contextlib.contextmanager
     def drawn(self, part):
-        """Lines printed inside are tagged `part`: the page draws the same from data and leaves them out."""
+        """Lines printed inside that the page draws from data (DRAWN[part]) are tagged `part`, and left out
+        there; the rest (warnings, what changed, notes) still show."""
         self.held = part
         try:
             yield

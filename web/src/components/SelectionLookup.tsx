@@ -114,7 +114,8 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
     el.addEventListener('touchmove', hold, { passive: false })
-    el.addEventListener('contextmenu', (e) => { if (selecting) e.preventDefault() })
+    const menu = (e: Event) => { if (selecting) e.preventDefault() }
+    el.addEventListener('contextmenu', menu)
     window.addEventListener('resize', away)
     return () => {
       el.removeEventListener('pointerdown', down)
@@ -122,6 +123,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       el.removeEventListener('touchmove', hold)
+      el.removeEventListener('contextmenu', menu)
       window.removeEventListener('resize', away)
       window.clearTimeout(timer)
       paint(null)

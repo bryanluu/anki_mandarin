@@ -54,6 +54,16 @@ function WritingProgress({ job, version }: { job: Job | undefined; version: numb
 /** The line a question starts with: "✏️ 1/7 · Fill in the blank". */
 const TITLE = /^\s*\S+ \d+\/\d+ · /
 
+const PLACE = 'lesson-place'
+function readPlace(lesson: string): { turned: Record<string, number>; released: string[] } | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(PLACE) ?? 'null')
+    return saved?.lesson === lesson ? saved : null
+  } catch {
+    return null
+  }
+}
+
 export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, onLookup, onKeep, onDictation, onSlip }: Props) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
@@ -71,6 +81,19 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
   // from, and a question opened again from a section's end.
   const [turned, setTurned] = useState<Record<string, number>>({})
   const [released, setReleased] = useState<string[]>([])
+  // Kept for the tab by lesson (its first line names the day and texts), so a reload comes back to the same page.
+  const first = state.entries.intro?.find((e) => e.kind === 'line' && text(e).trim())
+  const lesson = first?.kind === 'line' ? text(first) : ''
+  const [placed, setPlaced] = useState('')
+  if (lesson && lesson !== placed) {
+    setPlaced(lesson)
+    const saved = readPlace(lesson)
+    setTurned(saved?.turned ?? {})
+    setReleased(saved?.released ?? [])
+  }
+  useEffect(() => {
+    if (lesson) sessionStorage.setItem(PLACE, JSON.stringify({ lesson, turned, released }))
+  }, [lesson, turned, released])
   const [look, setLook] = useState<{ section: string; page: number } | null>(null)
   // A measure word to make a card of (after a wrong one): looked up, then ticked if it's not in the deck.
   const [adding, setAdding] = useState<string | null>(null)

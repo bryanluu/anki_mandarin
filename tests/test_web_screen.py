@@ -298,10 +298,16 @@ def test_lines_drawn_from_data_are_tagged_and_the_rest_are_not():
     screen.listen(seen.append)
     screen.section("anki")
     with f.drawn(screen, "plan"):
-        screen.out("⏱️ The lesson took 20 min\nNOT INDENTED")
+        screen.out("⏱️ The lesson took 20 min\n  Speed: 8s per review\n  ⚠️ Anki only shows 10 new cards a day\n  Limits updated.")
+    with f.drawn(screen, "results"):
+        screen.out("🎯 Result: 1/2 correct\n   ❌ Comprehension: 0/1\n   🔁 To revisit: 手指\n🎯 Whole lesson, with the earlier part: 3/5 correct")
+        screen.out("   📖 Reading: 6 min (plan 6, +0)\n   🆕 New words: 2 min (🚫 not counted, plan 8)")
     screen.out("⚠️ Sync skipped")
     parts = [(e.get("part"), "".join(t for _, t in e["spans"])) for e in of(seen, "line")]
-    assert parts == [("plan", "⏱️ The lesson took 20 min"), ("plan", "NOT INDENTED"), (None, "⚠️ Sync skipped")]
+    hidden = [t for p, t in parts if p]
+    assert hidden == ["⏱️ The lesson took 20 min", "  Speed: 8s per review", "🎯 Result: 1/2 correct", "   ❌ Comprehension: 0/1",
+                      "   📖 Reading: 6 min (plan 6, +0)"], hidden
+    assert (None, "  ⚠️ Anki only shows 10 new cards a day") in parts and (None, "   🆕 New words: 2 min (🚫 not counted, plan 8)") in parts
     with f.drawn(object(), "plan"):   # another screen: nothing changes
         pass
 

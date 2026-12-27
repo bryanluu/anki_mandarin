@@ -23,15 +23,8 @@ type Page = (typeof PAGES)[number]['key']
 /** The page lives in the URL's #hash, so Back works and a reload stays put, without a router library. */
 const pageFromHash = (): Page => (PAGES.find((p) => `#${p.key}` === location.hash)?.key ?? 'home') as Page
 
-/** What the tutor is about: the question on the screen, if there is one. */
-function about(state: LessonState) {
-  const list = state.entries[state.section ?? ''] ?? []
-  for (let i = list.length - 1; i >= 0; i--) {
-    const e = list[i]
-    if (e.kind === 'start') return `About question ${e.exercise.n}`
-  }
-  return null
-}
+/** What the tutor is about: the question being asked, if there is one. */
+const about = (state: LessonState) => (state.current ? `About question ${state.current.n}` : null)
 
 export default function App({ backend }: { backend: Backend }) {
   const [state, dispatch] = useReducer(reduce, empty)
