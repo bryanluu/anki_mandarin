@@ -43,6 +43,13 @@ def test_choices_are_the_same_every_time():
     assert d.choices("款", "宽") == d.choices("款", "宽")
 
 
+
+def test_an_answer_that_matches_the_solution_has_no_slips():
+    for sentence in ["三天充一次电", "他说话的速度太快了", "这条路很宽", "天气很好"]:
+        assert d.slips(sentence, sentence) == [], sentence
+    assert [s["typed"] for s in d.slips("这条路很款", "这条路很宽")] == ["款"]
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
