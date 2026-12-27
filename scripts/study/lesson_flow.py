@@ -436,7 +436,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     place = Place(date) if place is None else place
     run = {**new_run(), "sections": [s.id for s in day.sections], "lesson_date": place.lesson_date, "passed": []}
     if tutor:  # it knows the lesson, and its questions and answers are saved with the run
-        tutor.day, run["tutor"] = day, tutor.record
+        tutor.day, tutor.run, run["tutor"] = day, run, tutor.record
     if restarted:
         run["restarted"] = True
     earlier = [r for r in place.records if r["how"] != "flagged"]

@@ -675,7 +675,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             for line in said[1:]:
                 out(line)
             run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
-                                 "response": response, "seconds": round(time.time() - started, 1),
+                                 "response": response, "seconds": round(time.time() - started, 1), "shown": [i, total],
                                  "item": item, **graded,
                                  **({"pinyin_hint": hinted} if item["kind"] in HINT_KINDS else {}),
                                  **({"warmup": item["warmup"]} if item.get("warmup") else {})})
