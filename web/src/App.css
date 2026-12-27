@@ -284,7 +284,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .settings input[type='number'] { width: 7rem; padding: 0.4rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .settings fieldset { border: 1px solid var(--line); border-radius: var(--radius); }
 
-/* tutor panel: at the side on a wide screen, a sheet from the bottom on a phone */
+/* tutor panel: at the side on a wide screen, a small window on a phone */
 .tutor { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); z-index: 10; background: var(--panel);
   border-left: 1px solid var(--line); display: grid; grid-template-rows: auto 1fr auto; }
 .tutor header, .sheet header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); }
@@ -298,7 +298,8 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 @media (max-width: 760px) {
   .app.with-tutor { padding-right: 0; }
   .app.with-tutor .stop-lesson { right: 1rem; }
-  .tutor { top: auto; height: 70dvh; width: 100vw; border-left: none; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / 0.2); }
+  /* A small window on the phone: the question stays in sight above it. */
+  .tutor { top: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; height: min(46dvh, 26rem); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); }
   .top { gap: 0.25rem; padding: 0.4rem 0.5rem; }
   .brand { display: none; }   /* room for all four pages on a phone */
   .top nav a { padding: 0.35rem 0.55rem; font-size: 0.95rem; }
@@ -438,3 +439,55 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .marked .note { margin: 0; color: var(--muted); }
 .measure button { min-height: 38px; }
 .measure-status { color: var(--muted); }
+/* A pair's other form (来不及 of 来得及/来不及): the same pick-out, in its own colour. */
+mark.pattern.negative { background: color-mix(in srgb, #b4532a 14%, transparent); color: #b4532a; }
+.tutor header { gap: 0.6rem; }
+.tutor-about { flex: 1; font-size: 0.85rem; color: var(--muted); }
+.tutor .close { font-size: 1.6rem; line-height: 1; color: var(--muted); }
+/* Lesson text uses the app's own selection (SelectionLookup): no iOS copy menu over the Look up button. */
+.lesson { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lesson input, .lesson textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+::highlight(pick) { background-color: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; }
+.lookup-head .copy { margin-left: auto; }
+@media (max-width: 760px) { .app.with-tutor main { padding-bottom: 52dvh; } }
+
+/* The Anki step: the plan, the limits question, the review's clock. */
+.anki-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem; margin-top: 0.8rem; display: grid; gap: 0.8rem;
+  animation: turn var(--calm) var(--ease); }
+.plan-head { margin: 0; font-size: 1.1rem; color: var(--muted); }
+.plan-head b { font-size: 1.8rem; color: var(--ink); }
+.plan-rows { margin: 0; display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.plan-rows div { flex: 1 1 7rem; padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--bg); }
+.plan-rows dt { font-size: 0.8rem; color: var(--muted); }
+.plan-rows dd { margin: 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.synced { margin: 0; color: var(--good); font-weight: 600; }
+.synced::before { content: '✓ '; }
+.limits-q { margin: 0; font-size: 1.05rem; }
+button.raise { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
+@media (hover: hover) { button.raise:not(:disabled):hover { background: color-mix(in srgb, var(--bad) 88%, var(--ink)); } }
+.anki-card.review { justify-items: center; padding: 1.6rem 1.2rem; }
+.actions.centre { justify-content: center; }
+.review-clock { position: relative; width: 120px; height: 120px; }
+.review-ring .ring-fill { stroke: var(--accent); }
+.review-clock.over .ring-fill { stroke: #d4a72c; }
+.review-clock.paused .ring-fill { stroke: color-mix(in srgb, var(--muted) 60%, transparent); }
+.review-time { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; }
+.review-time b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.review-time span { font-size: 0.8rem; color: var(--muted); }
+.review-clock.over .review-time b { color: #8a6500; }
+
+/* Results: a row per step, a bar with one segment per question. */
+.results { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; margin-bottom: 0.8rem; }
+.results-table { border-top: 1px solid var(--line); }
+.results-table > div { border-bottom: 1px solid var(--line); }
+.results-row { display: grid; grid-template-columns: minmax(6rem, 1fr) 2fr 3.5rem 4.5rem 16px; gap: 0.75rem; align-items: center; }
+.results-labels { padding: 0.4rem 0.6rem; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.results-labels .num, .results-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.results-bar { display: flex; gap: 3px; height: 12px; }
+.seg { flex: 1; border-radius: 3px; background: var(--line); }
+.seg.good { background: var(--good); }
+.seg.slip { background: #d4a72c; }
+.seg.bad { background: #e58fa0; }
+.seg.skipped { background: none; border: 1.5px dashed var(--muted); }
+.seg.flagged { background: none; border: 1.5px solid var(--slip); }
+.flagged h3 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--muted); }

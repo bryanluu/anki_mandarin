@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { bag, PAGED, pages, pauseLabel, text, type Entry, type LessonState, type Page } from '../lesson'
+import { bag, isAnki, PAGED, pages, pauseLabel, text, type Entry, type LessonState, type Page } from '../lesson'
 import { SECTIONS, type Job, type QuestionData, type ResultData } from '../protocol'
 import { VerdictIcon } from './VerdictIcon'
 import { Elapsed } from './Elapsed'
@@ -8,7 +8,9 @@ import { SelectionLookup } from './SelectionLookup'
 import type { Anchor } from './Popover'
 import { GrammarNote, WordCard } from './Notes'
 import { Line } from './Line'
+import { AnkiStep } from './AnkiStep'
 import { ExerciseCard } from './ExerciseCard'
+import { Results } from './Results'
 import { QuestionCard } from './QuestionCard'
 import { SectionEnd } from './SectionEnd'
 import { Stepper } from './Stepper'
@@ -150,8 +152,10 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
       ) : null,
     )
 
-  const exercise = asking && state.current && !pauseLabel(asking.text) && !asking.data?.review ? state.current : null
-  const card = asking && (exercise ? (
+  const exercise = asking && state.current && !pauseLabel(asking.text) && !isAnki(asking) ? state.current : null
+  const card = asking && (isAnki(asking) ? (
+    <AnkiStep key={asking.id} question={asking} time={state.clock} onAnswer={(t) => onAnswer(asking.id, t)} />
+  ) : exercise ? (
     <section key={asking.id} className="question" aria-label="Question">
       <ExerciseCard exercise={exercise} question={asking} draft={`${state.section}:${state.from}`} late={state.late}
         dictation={state.dictation} onAnswer={(t) => onAnswer(asking.id, t)} onDictation={onDictation} onSlip={onSlip} />
@@ -213,10 +217,23 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
       )
     else view = working
   } else {
+    // Blank lines alone don't make a transcript worth a box.
+    const drawn = draw(entries, (i) => i >= live)
+    const any = drawn.some((d, i) => d !== null && !(entries[i].kind === 'line' && !text(entries[i]).trim()))
     view = (
       <>
-        <article className="transcript" aria-live="polite" hidden={entries.length === 0}>
-          {draw(entries, (i) => i >= live)}
+        {shown === 'finish' && (
+          <Results state={state} onOpen={(key, n) => {
+            setReleased((r) => [...r, key])
+            setPicked(key)
+            if (n !== undefined && PAGED.includes(key)) {
+              setTurned((t) => ({ ...t, [key]: Math.max(t[key] ?? 0, pages(state.entries[key] ?? []).length) }))
+              setLook({ section: key, page: n })
+            }
+          }} />
+        )}
+        <article className="transcript" aria-live="polite" hidden={!any}>
+          {drawn}
           <div ref={end} />
         </article>
         {card}

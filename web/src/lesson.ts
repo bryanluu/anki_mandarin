@@ -12,8 +12,8 @@ export interface Line {
   hidden?: boolean
   /** Drawn in the question card while its exercise is asked (choices, pieces, a sentence with blanks). */
   card?: boolean
-  /** A line of a question or of its verdict: the page draws those from their data. */
-  part?: 'question' | 'result'
+  /** A line the page draws from data: a question or its verdict, the Anki plan, the results. */
+  part?: 'question' | 'result' | 'plan' | 'results'
 }
 
 /** How an exercise's answer was judged, with the exercise it was for. */
@@ -360,3 +360,6 @@ export function pages(entries: Entry[]): Page[] {
   }
   return out
 }
+
+/** Whether a question belongs to the Anki step (its plan, the limits, the review). */
+export const isAnki = (q: Question | null) => !!(q?.data?.anki || q?.data?.limits || q?.data?.review)

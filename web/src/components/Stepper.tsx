@@ -1,25 +1,9 @@
-import { useEffect, useState } from 'react'
 import type { LessonState } from '../lesson'
 import { SECTIONS } from '../protocol'
-
-/** m:ss */
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
-
-/** The clock's seconds, counting on from the last ones the lesson sent while it runs. The parent gives a new
- *  `key` with each, so the count starts again from them. */
-function useTicking(from: number, running: boolean) {
-  const [start] = useState(() => Date.now())
-  const [now, setNow] = useState(start)
-  useEffect(() => {
-    if (!running) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [running])
-  return from + (running ? Math.floor((now - start) / 1000) : 0)
-}
+import { clock, useTicking } from '../ticking'
 
 /** A ring that fills as `part` (0-1) goes up. */
-function Ring({ size, width, part, label, className }: { size: number; width: number; part: number; label: string; className: string }) {
+export function Ring({ size, width, part, label, className }: { size: number; width: number; part: number; label: string; className: string }) {
   const r = (size - width) / 2
   const c = 2 * Math.PI * r
   return (

@@ -1660,6 +1660,7 @@
 "甚至"
 ],
 "sounds": [],
+"negative": [],
 "meaning": "Even — introduces an extreme or surprising example that goes further than what you just said.",
 "structure": "clause 1，甚至 + clause/phrase 2 (the extreme item; often with 还 or 也)",
 "usage": [
@@ -1892,6 +1893,7 @@
 "于是"
 ],
 "sounds": [],
+"negative": [],
 "meaning": "于是 joins two clauses meaning \"so, and so then\": the second clause is the result or the next action after the first.",
 "structure": "Clause 1 (cause or earlier event)，于是 + (subject) + verb phrase 2",
 "usage": [
@@ -3465,13 +3467,17 @@
 "key": "finish"
 },
 {
+"type": "section",
+"key": "anki"
+},
+{
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": []
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
@@ -3481,7 +3487,7 @@
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
@@ -3491,7 +3497,7 @@
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
@@ -3501,7 +3507,7 @@
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "good",
@@ -3511,7 +3517,7 @@
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "good",
@@ -3521,28 +3527,31 @@
 },
 {
 "type": "line",
-"section": "finish",
-"spans": []
+"section": "anki",
+"spans": [],
+"part": "plan"
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
 "⏱️ The lesson took 0 min, so today's Anki review gets 40 min."
 ]
 ],
+"part": "plan",
 "drop": true
 },
 {
 "type": "line",
-"section": "finish",
-"spans": []
+"section": "anki",
+"spans": [],
+"part": "plan"
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
@@ -3552,11 +3561,12 @@
 "quiet",
 "(40 min budget)"
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
@@ -3566,36 +3576,39 @@
 "quiet",
 "(defaults, not enough review history yet)"
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
 "  Due today: 40 reviews, 0 learning, 2 new cards from this lesson"
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "",
 "  Estimated time with limits 20 new / 200 reviews a day: about 7 min"
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": []
 },
 {
 "type": "line",
-"section": "finish",
+"section": "anki",
 "spans": [
 [
 "slip",
@@ -3613,13 +3626,10 @@
 "drop": true
 },
 {
-"type": "section",
-"key": "anki"
-},
-{
 "type": "line",
 "section": "anki",
-"spans": []
+"spans": [],
+"part": "plan"
 },
 {
 "type": "line",
@@ -3629,7 +3639,8 @@
 "title",
 "⏰  Anki review"
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "line",
@@ -3639,7 +3650,8 @@
 "",
 "Time to start the day's Anki review!"
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "line",
@@ -3649,7 +3661,8 @@
 "",
 "   ⏲️ Set a timer for 40 minutes."
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "line",
@@ -3659,7 +3672,8 @@
 "",
 "   About 40 reviews + 2 new cards."
 ]
-]
+],
+"part": "plan"
 },
 {
 "type": "prompt",
@@ -3766,7 +3780,8 @@
 {
 "type": "line",
 "section": "finish",
-"spans": []
+"spans": [],
+"part": "results"
 },
 {
 "type": "line",
@@ -3777,6 +3792,7 @@
 "🎯 Result: 0/9 correct"
 ]
 ],
+"part": "results",
 "result": true
 },
 {
@@ -3788,6 +3804,7 @@
 "   ❌ Comprehension: 0/2"
 ]
 ],
+"part": "results",
 "result": true
 },
 {
@@ -3799,6 +3816,7 @@
 "   ❌ Fill in the blank: 0/1"
 ]
 ],
+"part": "results",
 "result": true
 },
 {
@@ -3810,6 +3828,7 @@
 "   ❌ Rearrange the sentence: 0/2"
 ]
 ],
+"part": "results",
 "result": true
 },
 {
@@ -3821,6 +3840,7 @@
 "   ❌ Translate into Chinese: 0/3"
 ]
 ],
+"part": "results",
 "result": true
 },
 {
@@ -3832,6 +3852,7 @@
 "   ❌ Correct the sentence: 0/1"
 ]
 ],
+"part": "results",
 "result": true
 },
 {
@@ -3843,12 +3864,14 @@
 "   🔁 To revisit: 个人 手指"
 ]
 ],
+"part": "results",
 "result": true
 },
 {
 "type": "line",
 "section": "finish",
-"spans": []
+"spans": [],
+"part": "results"
 },
 {
 "type": "line",
@@ -3859,6 +3882,7 @@
 "⏱️ Time"
 ]
 ],
+"part": "results",
 "drop": true
 },
 {
@@ -3874,6 +3898,7 @@
 "(plan 1, -1)"
 ]
 ],
+"part": "results",
 "drop": true
 },
 {
@@ -3889,6 +3914,7 @@
 "(plan 6, -6)"
 ]
 ],
+"part": "results",
 "drop": true
 },
 {
@@ -3904,6 +3930,7 @@
 "(plan 8, -8)"
 ]
 ],
+"part": "results",
 "drop": true
 },
 {
@@ -3919,6 +3946,7 @@
 "(plan 4, -4)"
 ]
 ],
+"part": "results",
 "drop": true
 },
 {
@@ -3934,6 +3962,7 @@
 "(plan 8, -8)"
 ]
 ],
+"part": "results",
 "drop": true
 },
 {
@@ -3949,6 +3978,7 @@
 "(plan 28, -28)"
 ]
 ],
+"part": "results",
 "drop": true
 },
 {
@@ -3964,6 +3994,7 @@
 "(plan 55)"
 ]
 ],
+"part": "results",
 "drop": true
 }
 ]

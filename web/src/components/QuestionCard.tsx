@@ -109,23 +109,6 @@ export function QuestionCard({ question, exercise, draft, late, onAnswer }: Prop
     input.current?.focus()
   }
 
-  const review = question.data?.review
-  if (review) {
-    // The Anki review: Done when it's finished; a pause stops its clock (the time isn't counted).
-    return (
-      <section className="question pause" aria-label="Anki review">
-        <div className="actions">
-          {!review.paused && <button ref={next} className="primary next" onClick={() => submit('')}>Done</button>}
-          <button ref={review.paused ? next : undefined} aria-pressed={review.paused}
-            onClick={() => submit(review.paused ? '' : 'p')}>{review.paused ? 'Continue' : 'Pause'}</button>
-          <span className="spacer" />
-          {stop && <button className="danger" onClick={() => submit(stop.send)}>Stop</button>}
-        </div>
-        {late && <p className="late" role="status">Another device answered that question first.</p>}
-      </section>
-    )
-  }
-
   if (pause) {
     return (
       <section className="question pause" aria-label="Question">
