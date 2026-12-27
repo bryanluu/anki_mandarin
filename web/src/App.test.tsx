@@ -260,7 +260,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Back to the end of Warm-up' }))
     await user.click(screen.getByRole('button', { name: 'Go on to Reading' }))
     expect(screen.getByText('王静：你好')).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Lesson steps' })).getByRole('img', { name: 'done' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Lesson steps' })).getByRole('img', { name: 'Done' })).toBeInTheDocument()
     expect(sent.filter((m) => m.type === 'answer')).toEqual([])
   })
 
@@ -430,4 +430,16 @@ describe('App', () => {
     expect(screen.queryByRole('img', { name: 'being written' })).toBeNull()
     expect(tab(/Practice/)).not.toHaveClass('unwritten')
   })
+
+  it('shows the learn time of the session and the step\'s time of its plan', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 }, { type: 'section', key: 'reading' },
+      { type: 'clock', total: 750, key: 'reading', seconds: 125, running: false })
+    expect(screen.getByRole('img', { name: '12:30 of 55 minutes' })).toBeInTheDocument()
+    expect(document.querySelector('.learn-step')).toHaveTextContent('Reading 2:05 of 6 min')
+    expect(screen.getByText('Paused')).toBeVisible()
+  })
+
 })
