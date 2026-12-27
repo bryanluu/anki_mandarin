@@ -49,7 +49,13 @@ const VERDICTS: [string, Verdict][] = [['✅', 'good'], ['🟡', 'slip'], ['❌'
 /** A new word's card, or a grammar point's note: drawn from its data, in place of its lines. */
 export type Note = { kind: 'word'; data: WordData } | { kind: 'grammar'; data: GrammarData }
 
-export type Entry = Line | Question | Result | Note
+/** Where an exercise begins: its page starts here. */
+export interface Start {
+  kind: 'start'
+  exercise: QuestionData
+}
+
+export type Entry = Line | Question | Result | Note | Start
 
 export interface TutorMessage {
   question: string
@@ -98,6 +104,8 @@ export interface LessonState {
   clock: { total: number; key: string | null; seconds: number; running: boolean; version: number } | null
   /** The last dictation check. */
   dictation: { text: string; slips: Slip[] } | null
+  /** Seconds that count in each section, as last sent. */
+  times: Record<string, number>
 }
 
 export const empty: LessonState = {
@@ -125,6 +133,7 @@ export const empty: LessonState = {
   late: false,
   clock: null,
   dictation: null,
+  times: {},
 }
 
 /** A key that can be pressed (Enter, y, ?, :q...), as opposed to a pattern to type (A-D, 1 3, word). */
@@ -211,7 +220,8 @@ export function reduce(state: LessonState, event: Action): LessonState {
       return { ...state, late: true }
     case 'clock': {
       const { type: _type, ...clock } = event
-      return { ...state, clock: { ...clock, version: (state.clock?.version ?? 0) + 1 } }
+      return { ...state, clock: { ...clock, version: (state.clock?.version ?? 0) + 1 },
+        times: event.key ? { ...state.times, [event.key]: event.seconds } : state.times }
     }
     case 'dictation':
       return { ...state, dictation: { text: event.text, slips: event.slips } }
@@ -240,7 +250,9 @@ export function reduce(state: LessonState, event: Action): LessonState {
     }
     case 'question': {
       const { type: _type, ...current } = event
-      return { ...state, current, quiet: false, shown: [], from: state.entries[where(state, event.section)]?.length ?? 0 }
+      const key = where(state, event.section)
+      return { ...state, current, quiet: false, shown: [], from: state.entries[key]?.length ?? 0,
+        entries: append(state, key, { kind: 'start', exercise: current }) }
     }
     case 'result': {
       // The exercise's prompts (and any asked again) are drawn by the result from here on.
@@ -321,4 +333,30 @@ export function afterKey(spans: Span[]): Span[] {
   return rest.length && /^\.\s*/.test(rest[0][1])
     ? [[rest[0][0], rest[0][1].replace(/^\.\s*/, '')] as Span, ...rest.slice(1)].filter(([, t]) => t)
     : rest
+}
+
+/** The sections that show one question per page, with a page at the end. (Reading keeps its questions under
+ *  the dialogue they are about.) */
+export const PAGED = ['warmup', 'practice']
+
+/** One exercise's page: where it starts, its lines and prompts, and its result once it's judged. */
+export interface Page {
+  exercise: QuestionData
+  entries: Entry[]
+  result: Result | null
+}
+
+/** A section's exercises as pages. A page takes everything from its start to the next one, except lines that
+ *  belong to no question or verdict (the lesson going on after it). */
+export function pages(entries: Entry[]): Page[] {
+  const out: Page[] = []
+  for (const e of entries) {
+    if (e.kind === 'start') out.push({ exercise: e.exercise, entries: [], result: null })
+    else if (out.length && (e.kind !== 'line' || e.part)) {
+      const page = out[out.length - 1]
+      page.entries.push(e)
+      if (e.kind === 'result') page.result = e
+    }
+  }
+  return out
 }

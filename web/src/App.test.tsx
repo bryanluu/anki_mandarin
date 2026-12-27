@@ -48,7 +48,7 @@ describe('App', () => {
     await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 }, { type: 'section', key: 'reading' },
       { type: 'line', section: 'reading', spans: [['who0', '王静：'], ['', '你去哪儿？']] })
     expect(screen.getByText('王静：')).toHaveClass('s-who0')
-    expect(screen.getByRole('button', { name: /reading/i })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: /reading/i })).toHaveAttribute('aria-current', 'step')
   })
 
   it('ends the Anki review with Done, and pauses it with Pause and Continue', async () => {
@@ -159,15 +159,58 @@ describe('App', () => {
       result({ verdict: 'good', how: 'exact', yours: '好。', answer: '好。' }),
       { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 3, total: 3, warmup: false, bag: [] },
       result({ verdict: 'skipped', how: 'skipped', yours: '', answer: '他每天练习。' }))
-    const [wrong, right, skipped] = screen.getAllByRole('group', { name: /Your answer/ })
+    const user = userEvent.setup()
+    // One question per page: the next comes with Next question.
+    const wrong = screen.getByRole('group', { name: /Your answer/ })
+    expect(screen.getAllByRole('group', { name: /Your answer/ })).toHaveLength(1)
     expect(wrong).toHaveAccessibleName('Your answer: wrong')
     expect(within(wrong).getByText('Corrected').nextSibling).toHaveTextContent('我就是不想说这件事了。')
     expect(within(wrong).getByText('Textbook').nextSibling).toHaveTextContent('我就是不想说这个了。')
     expect(within(wrong).getByText('关于那').tagName).toBe('MARK')                     // in yours, not in the correction
     expect(within(wrong).getByText(/can't follow/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    const right = screen.getByRole('group', { name: /Your answer/ })
     expect(within(right).queryByText('Answer')).toBeNull()                            // right as it stands: one row
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    const skipped = screen.getByRole('group', { name: /Your answer/ })
     expect(within(skipped).getByText('Skipped.')).toBeInTheDocument()
     expect(within(skipped).getByText('Answer').nextSibling).toHaveTextContent('他每天练习。')
+  })
+
+  it('turns one question page at a time and ends a section on a page you leave yourself', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const ask = (n: number): ServerEvent[] => [
+      { type: 'question', section: 'warmup', text: null, kind: 'translate', title: 'Translate into Chinese', n, total: 2, warmup: true, bag: [], word: n === 1 ? '速度' : '出行' },
+      { ...question, id: n, section: 'warmup', text: 'Chinese sentence', choices: [] } as ServerEvent]
+    const judged = (n: number, verdict: ResultData['verdict']): ServerEvent[] => [
+      { type: 'answered', id: n, text: '好' },
+      { type: 'result', section: 'warmup', verdict, how: 'judge', yours: '好', answer: '很好', better: '', reason: '', why: '', clean: false, claimed_clean: false }]
+    await play({ type: 'started' }, { type: 'plan', minutes: { warmup: 6, reading: 6 }, session: 55 }, { type: 'section', key: 'warmup' },
+      { type: 'clock', total: 90, key: 'warmup', seconds: 30, running: true }, ...ask(1))
+    expect(screen.getByRole('region', { name: 'Question 1 of 2' })).toBeInTheDocument()
+    expect(screen.getByText('Paused')).not.toBeVisible()
+    await play(...judged(1, 'bad'), ...ask(2))                        // the next one waits until you turn the page
+    expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Question 2 of 2' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    expect(screen.getByRole('region', { name: 'Question 2 of 2' })).toBeInTheDocument()
+    await play(...judged(2, 'slip'), { type: 'section', key: 'reading' }, { type: 'clock', total: 200, key: null, seconds: 0, running: false },
+      { type: 'line', section: 'reading', spans: [['', '王静：你好']] })
+    expect(screen.getByRole('img', { name: 'Nearly right' })).toBeInTheDocument()   // its verdict stays: the lesson moved on
+    expect(screen.getByText('Paused')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    const end = screen.getByRole('region', { name: 'Warm-up done' })
+    expect(end).toHaveTextContent('1 of 2 right')
+    await user.click(within(end).getByRole('button', { name: /Translate into Chinese 速度/ }))
+    expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back to the end of Warm-up' }))
+    await user.click(screen.getByRole('button', { name: 'Go on to Reading' }))
+    expect(screen.getByText('王静：你好')).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Lesson steps' })).getByRole('img', { name: 'done' })).toBeInTheDocument()
+    expect(sent.filter((m) => m.type === 'answer')).toEqual([])
   })
 
   it('answers multiple choice with its options, a rearrangement with tiles, a cloze in its blanks', async () => {
@@ -336,7 +379,7 @@ describe('App', () => {
       { type: 'answered', id: 7, text: '因为他想去' })
     expect(screen.getByText('Checking your answer…')).toBeInTheDocument()
     await play({ type: 'section', key: 'grammar' }, { type: 'loading', job: { key: 'grammar', emoji: '📐', title: 'Grammar' } })
-    expect(screen.getByRole('status')).toHaveTextContent(/^Qwen is still writing Grammar1 of 3 written · 5 sIt opens by itself/)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Qwen is still writing Grammar1 of 3 written · 5 s$/)
     expect(tab(/Grammar/)).toBeEnabled()                                          // the lesson's own section
     await play({ type: 'loading', job: null },
       { type: 'material', done: 9, total: 9, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'ready', 3),
