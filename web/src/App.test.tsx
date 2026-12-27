@@ -112,8 +112,10 @@ describe('App', () => {
     const box = screen.getByRole('textbox', { name: 'Your sentence' })
     await user.type(box, '这个路很款，所以汽车很快')
     await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(sent).toEqual([{ type: 'dictation', text: '这个路很款，所以汽车很快', answer: true }])
+    await play({ type: 'dictation', text: '这个路很款，所以汽车很快', slips: [] })
     expect(screen.getByRole('alert')).toHaveTextContent('Add 速度.')               // caught before anything is marked
-    expect(sent).toEqual([])
+    sent.length = 0
     await user.clear(box)
     await user.type(box, '这个路很款，所以汽车')
     await user.click(screen.getByRole('button', { name: '速度' }))                 // the bag adds to the sentence
@@ -126,6 +128,28 @@ describe('App', () => {
     expect(which).toHaveTextContent('Dictation may have misheard 款 kuǎn')
     await user.click(within(which).getByRole('button', { name: /宽/ }))
     expect(sent.slice(1)).toEqual([{ type: 'slip', typed: '款', picked: '宽' }, { type: 'answer', id: 11, text: '这个路很宽，所以汽车速度' }])
+  })
+
+  it('asks about each slip once, keeping what you typed if you say so, and sends the answer once', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate into Chinese', n: 1, total: 8,
+        warmup: false, bag: [], en: 'Slips twice.' },
+      { ...question, id: 21, section: 'practice', text: 'Chinese sentence', choices: [], buttons: [{ label: 'skip', send: '', key: 'Enter' }] } as ServerEvent)
+    await user.type(screen.getByRole('textbox', { name: 'Your sentence' }), '款宽{Enter}')
+    await play({ type: 'dictation', text: '款宽', slips: [{ at: 0, typed: '款', choices: [['款', 'kuǎn'], ['宽', 'kuān']] },
+      { at: 1, typed: '宽', choices: [['宽', 'kuān'], ['款', 'kuǎn']] }] })
+    let which = screen.getByRole('group', { name: 'Which did you mean?' })
+    await user.click(within(which).getByRole('button', { name: /款/ }))                // the one typed: no loop
+    which = screen.getByRole('group', { name: 'Which did you mean?' })
+    expect(which).toHaveTextContent('misheard 宽')
+    await user.click(screen.getByRole('button', { name: 'Keep it as typed' }))
+    await play({ type: 'dictation', text: '款宽', slips: [] })                       // a late reply sends nothing more
+    expect(sent.filter((m) => m.type === 'answer')).toEqual([{ type: 'answer', id: 21, text: '款宽' }])
+    expect(sent.filter((m) => m.type === 'slip')).toEqual([])
   })
 
   it('skips, flags, and sends a checked answer with no slips straight away', async () => {

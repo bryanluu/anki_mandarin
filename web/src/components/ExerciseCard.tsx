@@ -19,7 +19,7 @@ interface Props {
   /** Names the exercise, for its drafts. */
   draft?: string
   /** The last dictation check, to see whether it's the one this card asked for. */
-  dictation?: { text: string; slips: Slip[] } | null
+  dictation?: { text: string; slips: Slip[]; n: number } | null
   late?: boolean
   onAnswer?: (text: string) => void
   onDictation?: (text: string) => void
@@ -38,8 +38,10 @@ const ordered = (answer: string, pieces: string[]) =>
   /^\d+(\s+\d+)*$/.test(answer.trim()) ? answer.trim().split(/\s+/).map((n) => pieces[+n - 1] ?? '').join('') : answer
 
 /** An exercise from its data: answered in place while it's asked, marked in place once judged. */
-export function ExerciseCard({ exercise, question, result, draft = '', dictation, late, onAnswer, onDictation, onSlip, onAddWord, wordStatus }: Props) {
+export function ExerciseCard({ exercise, question, result, draft: place = '', dictation, late, onAnswer, onDictation, onSlip, onAddWord, wordStatus }: Props) {
   const asking = !!question && !result
+  // Drafts by place and content: another question can't start with this one's text.
+  const draft = place && [place, exercise.kind, exercise.en, exercise.q, exercise.sentence, (exercise.parts ?? []).join('_')].join('|')
   const kind = exercise.kind
   const parts = exercise.parts ?? []
   const blanks = Math.max(0, parts.length - 1)
@@ -52,7 +54,10 @@ export function ExerciseCard({ exercise, question, result, draft = '', dictation
   })
   const [placed, setPlaced] = useState<number[]>(() => (kind === 'rearrange' ? (drafts.get(draft) ?? []).map(Number).filter(Boolean) : []))
   const [problem, setProblem] = useState<string | null>(null)
-  const [waiting, setWaiting] = useState<string | null>(null)   // the answer whose dictation check is out
+  // The answer whose dictation check is out: its text as checked, the check it waits for (one after `after`), and
+  // the slips picked so far (place -> character).
+  const [waiting, setWaiting] = useState<{ text: string; after: number; fixes: Record<number, string> } | null>(null)
+  const sent = useRef(false)   // an answer goes once
   const [chosen, setChosen] = useState<string | null>(null)     // mcq: the letter tapped
   const inputs = useRef<(HTMLInputElement | HTMLTextAreaElement | null)[]>([])
   const focused = useRef(0)
@@ -60,6 +65,10 @@ export function ExerciseCard({ exercise, question, result, draft = '', dictation
   useEffect(() => {
     if (asking) inputs.current[0]?.focus()
   }, [asking])
+  // What's typed is kept as it's typed: a page that reconnects (the iPad waking) draws the card again from scratch.
+  useEffect(() => {
+    if (asking && draft && !sent.current) drafts.set(draft, kind === 'rearrange' ? placed.map(String) : values)
+  }, [asking, draft, kind, placed, values])
 
   const pinyinShown = !!question?.buttons.find((b) => b.send === '?' && /hide/i.test(b.label))
   const canPinyin = asking && !!question?.buttons.find((b) => b.send === '?') && (kind === 'fill' || kind === 'cloze')
@@ -69,25 +78,38 @@ export function ExerciseCard({ exercise, question, result, draft = '', dictation
     : kind === 'fix' ? values[0].trim() !== '' && values[0] !== start : !!values[0].trim()
 
   const send = (text: string) => {
+    if (sent.current) return
+    sent.current = true
     drafts.delete(draft)
     onAnswer?.(text)
   }
-  // The dictation check's reply: slips to choose from, or none, and then the answer goes.
-  const slips = waiting !== null && dictation?.text === waiting ? dictation.slips : null
-  const noSlips = slips !== null && slips.length === 0
-  const sendRef = useRef(send)
+  /** After the dictation check: the required word, then the answer goes. */
+  const finish = (text: string) => {
+    setWaiting(null)
+    if (exercise.word && !text.includes(exercise.word)) {
+      if (kind !== 'fill' && kind !== 'cloze' && kind !== 'rearrange') setValues([text])   // keep the fixes
+      return setProblem(`Add ${exercise.word}.`)
+    }
+    send(text)
+  }
+  const finishRef = useRef(finish)
   useEffect(() => {
-    sendRef.current = send
+    finishRef.current = finish
   })
-  const replied = slips !== null
+  // The check's reply; its slips are asked about one at a time, and with none left the answer goes.
+  const reply = waiting && dictation && dictation.n > waiting.after && dictation.text === waiting.text ? dictation.slips : null
+  const fixed = waiting ? [...waiting.text].map((c, i) => waiting.fixes[i] ?? c).join('') : ''
+  const slips = reply && waiting ? reply.filter((s) => !(s.at in waiting.fixes)) : null
+  const done = slips !== null && slips.length === 0
   useEffect(() => {
-    if (noSlips && waiting !== null) sendRef.current(waiting)
-  }, [noSlips, waiting])
+    if (done) finishRef.current(fixed)
+  }, [done, fixed])
+  const pending = waiting && !reply ? waiting.text : null
   useEffect(() => {
-    if (waiting === null || replied) return
-    const timer = setTimeout(() => sendRef.current(waiting), 4000)   // no reply: don't hold the answer up
+    if (pending === null) return
+    const timer = setTimeout(() => finishRef.current(pending), 4000)   // no reply: don't hold the answer up
     return () => clearTimeout(timer)
-  }, [waiting, replied])
+  }, [pending])
 
   const check = () => {
     if (!ready) {
@@ -96,24 +118,16 @@ export function ExerciseCard({ exercise, question, result, draft = '', dictation
       return
     }
     if (['reply', 'translate', 'fix'].includes(kind) && !CJK.test(answerText)) return setProblem('Answer in Chinese.')
-    if (exercise.word && !answerText.includes(exercise.word)) return setProblem(`Add ${exercise.word}.`)
     setProblem(null)
     if (TYPED.includes(kind) && onDictation) {
-      setWaiting(answerText)
+      setWaiting({ text: answerText, after: dictation?.n ?? 0, fixes: {} })
       onDictation(answerText)
-    } else send(answerText)
+    } else finish(answerText)
   }
   const pick = (slip: Slip, char: string) => {
-    if (waiting === null) return
-    const chars = [...waiting]
-    chars[slip.at] = char
-    const fixed = chars.join('')
+    if (!waiting) return
     if (char !== slip.typed) onSlip?.(slip.typed, char)
-    const rest = slips!.filter((s) => s.at !== slip.at)
-    if (rest.length) {                       // more to choose: the same check, with this one fixed
-      setWaiting(fixed)
-      onDictation?.(fixed)
-    } else send(fixed)
+    setWaiting({ ...waiting, fixes: { ...waiting.fixes, [slip.at]: char } })   // the last one sends the answer
   }
   const keep = (text: string) => {           // asked again (pinyin): keep what's typed
     drafts.set(draft, kind === 'rearrange' ? placed.map(String) : values)
@@ -250,7 +264,7 @@ export function ExerciseCard({ exercise, question, result, draft = '', dictation
           {exercise.bag.map((word) => <button key={word} className="chip" lang="zh" onClick={() => add(word)}>{word}</button>)}
         </div>
       )}
-      {(problem || question?.data?.retry) && asking && waiting === null && (
+      {(problem || question?.data?.retry) && asking && !waiting && (
         <p className="retry" role="alert">{problem ?? (question?.data?.word ? `Add ${question.data.word}.` : `${question?.data?.retry}.`)}</p>
       )}
       {slips && slips.length > 0 && (
@@ -263,8 +277,13 @@ export function ExerciseCard({ exercise, question, result, draft = '', dictation
           </div>
         </div>
       )}
-      {asking && waiting !== null && !slips?.length && <p className="working" role="status"><span className="spinner" aria-hidden="true" /> Checking…</p>}
-      {asking && waiting === null && (
+      {slips && slips.length > 0 && (
+        <div className="actions">
+          <button onClick={() => finish(fixed)}>Keep it as typed</button>
+        </div>
+      )}
+      {asking && waiting && !slips && <p className="working" role="status"><span className="spinner" aria-hidden="true" /> Checking…</p>}
+      {asking && !waiting && (
         <div className="actions">
           {kind !== 'mcq' && <button className="primary" onClick={check}>Check</button>}
           {kind === 'fix' && <button onClick={() => send('ok')}>It’s already right</button>}

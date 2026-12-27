@@ -103,7 +103,7 @@ export interface LessonState {
   /** The learn-time clock as last sent; `version` changes with each, so the page knows when to count from. */
   clock: { total: number; key: string | null; seconds: number; running: boolean; version: number } | null
   /** The last dictation check. */
-  dictation: { text: string; slips: Slip[] } | null
+  dictation: { text: string; slips: Slip[]; n: number } | null
   /** Seconds that count in each section, as last sent. */
   times: Record<string, number>
 }
@@ -224,7 +224,7 @@ export function reduce(state: LessonState, event: Action): LessonState {
         times: event.key ? { ...state.times, [event.key]: event.seconds } : state.times }
     }
     case 'dictation':
-      return { ...state, dictation: { text: event.text, slips: event.slips } }
+      return { ...state, dictation: { text: event.text, slips: event.slips, n: (state.dictation?.n ?? 0) + 1 } }
     case 'loading':
       return { ...state, loading: event.job }
     case 'material':

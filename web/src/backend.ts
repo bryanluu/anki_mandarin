@@ -32,6 +32,7 @@ const post = (path: string, body: unknown = {}) =>
 
 export function live(): Backend {
   let socket: WebSocket | null = null
+  const waiting: string[] = []
   return {
     demo: false,
     connect(onEvent, onOpen, onClose) {
@@ -43,6 +44,7 @@ export function live(): Backend {
         socket.onopen = () => {
           wait = 500
           onOpen()
+          for (const m of waiting.splice(0)) socket?.send(m)   // sent while the socket was down (an iPad asleep)
         }
         socket.onmessage = (message) => onEvent(JSON.parse(message.data))
         socket.onclose = () => {
@@ -57,7 +59,8 @@ export function live(): Backend {
       }
     },
     send(message) {
-      socket?.send(JSON.stringify(message))
+      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+      else waiting.push(JSON.stringify(message))
     },
     status: () => fetch('/api/state').then((r) => r.json()),
     history: () => fetch('/api/history').then((r) => r.json()),
