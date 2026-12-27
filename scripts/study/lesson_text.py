@@ -87,7 +87,7 @@ Reply with ONLY a JSON object shaped like this:
 Rules:
 - dialogue: 5 or 6 turns between two people (use the names from the setting, or A and B), each turn at most 35 characters, simple HSK 3-4 vocabulary apart from the target words.
 - Every target word appears in the dialogue, and the grammar point is used correctly, like the textbook examples.
-- mcqs: exactly 2 questions in simple Chinese about what happens in the dialogue. Each has 4 short Chinese options (at most 20 characters), exactly one correct, and "answer" is its letter A, B, C or D."""
+- mcqs: exactly 2 questions in simple Chinese about the dialogue, of two different kinds from this list: why someone does or says something; what follows from what was said (an inference, not a quote); what happens first or next; a detail from the second half of the dialogue; who said or wants something. The answer must not be a phrase copied from the first two turns. Each has 4 short Chinese options (at most 20 characters), exactly one correct, all four plausible, and "answer" is its letter A, B, C or D."""
     if feedback:
         prompt += "\n\nYour previous attempt had these problems, fix them:\n- " + "\n- ".join(feedback)
     return prompt
@@ -133,7 +133,20 @@ def validate_dialogue(data, section, targets):
             if not ok:
                 hard.append("each mcq needs a Chinese question, 4 different short options and an answer letter A-D")
                 break
+        else:
+            opening = "".join(str(t.get("zh", "")) for t in (turns or [])[:2] if isinstance(t, dict))
+            if all(too_easy(m, opening) for m in mcqs):
+                soft.append(TOO_EASY)
     return hard, soft, missing
+
+
+TOO_EASY = "both questions are answered word for word by the first two turns: ask about later turns, reasons or inferences"
+
+
+def too_easy(mcq, opening):
+    """The correct option is copied straight from the opening turns."""
+    answer = str(mcq["options"]["ABCD".index(str(mcq["answer"]).strip().upper())]).strip("。？！，. ")
+    return len(answer) >= 2 and answer in opening
 
 
 def normalize_dialogue(data, seed):
@@ -162,11 +175,11 @@ def generate_dialogue(section, targets, llm=generate_json, attempts=3, seed=""):
             hard, soft, feedback = [str(e)], [], None
             continue
         hard, soft, missing = validate_dialogue(data, section, targets)
-        if not hard and not soft:
-            return normalize_dialogue(data, seed), []
+        if not hard and not [s for s in soft if s != TOO_EASY] and (not soft or attempt == attempts - 1):
+            return normalize_dialogue(data, seed), []  # easy questions are worth another try, not a warning
         feedback = hard + soft
         if attempt == attempts - 1 and not hard and len(missing) <= len(targets) // 4:
-            return normalize_dialogue(data, seed), soft
+            return normalize_dialogue(data, seed), [s for s in soft if s != TOO_EASY]
     raise LessonTextError("; ".join(hard + soft))
 
 

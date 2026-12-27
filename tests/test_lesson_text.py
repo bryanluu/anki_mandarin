@@ -101,6 +101,18 @@ def test_too_many_missing_words_fails():
         raise AssertionError("should fail")
 
 
+def test_questions_answered_by_the_opening_are_asked_again_but_never_a_warning():
+    easy = json.loads(json.dumps(GOOD))
+    easy["mcqs"][1] = {"q": "A问了什么？", "options": ["会做饭", "电影", "游泳", "跑步"], "answer": "A"}
+    sec = section([w("材料")], GR)
+    llm = fake(easy, GOOD)
+    res, warnings = t.generate_dialogue(sec, sec.words, llm, attempts=3)
+    assert res["mcqs"][1]["answer_text"] == "练习" and warnings == [] and t.TOO_EASY in llm.prompts[1]
+    res, warnings = t.generate_dialogue(sec, sec.words, fake(easy, easy), attempts=2)
+    assert res["mcqs"][1]["answer_text"] == "会做饭" and warnings == []
+    assert "later turns" not in t.dialogue_prompt(sec, sec.words) and "who said" in t.dialogue_prompt(sec, sec.words)
+
+
 def test_bad_mcq_is_hard_failure():
     bad = json.loads(json.dumps(GOOD))
     bad["mcqs"][0]["options"] = ["材料", "材料", "游泳", "跑步"]
