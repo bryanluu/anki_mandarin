@@ -328,7 +328,7 @@ describe('App', () => {
     await user.click(within(card).getByRole('button', { name: /想/ }))
     expect(sent).toContainEqual({ type: 'lookup', text: '想' })
     await play({ type: 'lookup', text: '材料', result: { ...word, word: '材料', status: 'deck', deck: 'review', keep: null } })
-    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('set to review today')
+    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('In your deck. Due today.')
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 

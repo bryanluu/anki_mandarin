@@ -16,7 +16,7 @@ export function SettingsPage({ settings, onChange }: Props) {
         Session length
         <input type="number" min={20} max={120} step={5} value={settings.sessionMinutes}
           onChange={(e) => set('sessionMinutes', Number(e.target.value) || 55)} />
-        <span className="quiet">minutes; the Anki review gets what the lesson leaves</span>
+        <span className="quiet">min; Anki gets the rest</span>
       </label>
       <label>
         New words at most
