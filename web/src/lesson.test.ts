@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterKey, bag, empty, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
+import { afterKey, bag, empty, pages, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
 
 const run = (...events: Action[]) => events.reduce(reduce, empty)
 const prompt = (id: number, extra = {}): Action => ({
@@ -186,3 +186,23 @@ describe('helpers', () => {
     expect(reduce(s, { type: 'started' }).lookup).toBeNull()
   })
 })
+
+describe('pages', () => {
+  it('gives each question a page with its own lines and verdict, and leaves out the lesson going on between them', () => {
+    const ask = (n: number): Action => ({ type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate',
+      n, total: 2, warmup: false, bag: [], en: `q${n}` })
+    const line = (text: string, part?: 'question' | 'result'): Action => ({ type: 'line', section: 'practice', spans: [['', text]], part })
+    const result: Action = { type: 'result', section: 'practice', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '',
+      reason: '', why: '', clean: false, claimed_clean: false }
+    const state = run({ type: 'started' }, { type: 'section', key: 'practice' }, line('✏️ Practice'),
+      ask(1), line('   q1', 'question'), result, line('   ✅ Correct', 'result'), line('🚫 not counted'), ask(2), line('   q2', 'question'))
+    const found = pages(state.entries.practice)
+    expect(found.map((p) => p.exercise.n)).toEqual([1, 2])
+    expect(found[0].result?.data.verdict).toBe('good')
+    expect(found[1].result).toBeNull()
+    const lines = (n: number) => found[n].entries.flatMap((e) => (e.kind === 'line' ? [e.spans.map(([, t]) => t).join('')] : []))
+    expect(lines(0)).toEqual(['   q1', '   ✅ Correct'])                        // not the untagged line after it
+    expect(lines(1)).toEqual(['   q2'])
+  })
+})
+
