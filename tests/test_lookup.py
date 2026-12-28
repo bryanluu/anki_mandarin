@@ -212,7 +212,7 @@ def test_the_page_looks_up_quietly_and_gets_the_result_as_values():
     assert new["status"] == "new" and new["meaning"] == "pron: another; other" and new["example"]["zh"] == "另一个人来了。"
     assert new["keep"] is False
     assert look.ask("我想当教师。") == {"kind": "phrase", "text": "我想当教师。", "translation": "I want to be a teacher.",
-                                     "words": [{"word": "想", "pinyin": "xiǎng", "gloss": "want"}]}
+                                     "words": [{"word": "想", "pinyin": "xiǎng", "gloss": "want", "today": False}]}
     assert look.ask("hello")["kind"] == "none"
     assert out == []                                                      # nothing printed in the lesson
     assert [x["word"] for x in look.run["lookups"]][:2] == ["材料", "另"]   # but logged as usual
@@ -288,6 +288,13 @@ def test_whole_lesson_adds_looked_up_words_with_the_days_cards():
     assert result["lookups"][0]["word"] == "将来" and result["lookups"][0]["status"] == "added"
     assert sum(r["kind"] == "mcq" for r in result["items"]) == 2   # the lookup was not an answer
 
+
+def test_a_phrase_says_which_of_its_words_are_new_today():
+    phrase = {"is_word": False, "translation": "teachers often come", "words": [
+        {"word": "教师", "pinyin": "jiào shī", "gloss": "teacher"}, {"word": "常", "pinyin": "cháng", "gloss": "often"}]}
+    look, _, _ = make(replies=[phrase])
+    got = look.ask("教师们常来。")
+    assert [w["today"] for w in got["words"]] == [True, False]
 
 if __name__ == "__main__":
     names = [n for n in dir() if n.startswith("test_")]

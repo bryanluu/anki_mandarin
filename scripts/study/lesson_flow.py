@@ -3,6 +3,7 @@
 Everything is generated before this runs. Here each section is shown, you press Enter to move on,
 and the time each one took is recorded, so the Anki review at the end can fit the time that is left.
 """
+import contextlib
 import sys
 import threading
 import time
@@ -11,11 +12,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from utils.pos_labels import LABELS  # noqa: E402
 from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
-from exercises import ask_items, finish_run, log_run, new_run, text_items, with_bags  # noqa: E402
+from exercises import ask_items, finish_run, log_run, new_run, summarize, text_items, with_bags  # noqa: E402
 from grammar_notes import fragments  # noqa: E402
+from lesson_text import grammar_forms, grammar_markers  # noqa: E402
 from lookup import Lookup, lookup_query  # noqa: E402
 from anki_inject import norm  # noqa: E402
-from prompts import ASLEEP, GONE, STOP, YES_NO, Prompt  # noqa: E402
+from prompts import ASLEEP, GONE, STOP, YES_NO, Prompt, with_data  # noqa: E402
 from resume import Place  # noqa: E402
 
 RULE = "━" * 34
@@ -56,6 +58,7 @@ class Pacer:
         self.ignored = []    # sections whose time you said not to count (:ignore); kept in the log, not counted
         self.tick = 1.0      # how often the sleep timer looks
         self.lookup = None  # a Lookup: "?word" (or bare Chinese) at a pause looks it up
+        self.earlier = 0.0   # seconds studied earlier the same day (a lesson continued)
 
     def show(self, key):
         """Tell the full-screen app, if there is one, which section the next lines belong to."""
@@ -63,15 +66,48 @@ class Pacer:
             self.screen.section(key)
 
     def start(self, key):
-        self.stop()
+        self.stop(tell=False)
         self.show(key)
         self._open = (key, self.clock())
+        self.tell()
 
-    def stop(self):
+    def stop(self, tell=True):
         if self._open:
             key, began = self._open
             self.seconds[key] = self.seconds.get(key, 0) + (self.clock() - began)
             self._open = None
+            if tell:
+                self.tell()
+
+    def untimed(self, write):
+        """`write` (a call to Qwen), with the clock stopped while it runs: waiting for Qwen to mark an answer or
+        write a question is not study time. The section goes on being timed afterwards."""
+        def call(*args, **kwargs):
+            running = self._open[0] if self._open else None
+            self.stop()
+            try:
+                return write(*args, **kwargs)
+            finally:
+                if running:
+                    self._open = (running, self.clock())   # not start(): the screen stays on its section
+                    self.tell()
+        return call
+
+    def learned(self, key=None):
+        """Seconds that count, so far: of one section, or of the whole day (with any earlier part)."""
+        keys = [key] if key else list({*self.seconds, *([self._open[0]] if self._open else [])})
+        total = sum(self.counted(k) for k in keys if k in self.seconds)
+        if self._open and self._open[0] in keys and self._open[0] not in self.ignored:
+            total += self.clock() - self._open[1]
+        return total + (0 if key else self.earlier)
+
+    def tell(self):
+        """Tell a screen with a clock (the web page) the learn time, and whether it is running: it isn't while
+        Qwen writes, during a break, or between sections."""
+        if hasattr(self.screen, "learn_time"):
+            key = self._open[0] if self._open else None
+            self.screen.learn_time(round(self.learned()), key, round(self.learned(key)) if key else 0,
+                              bool(key) and key not in self.ignored)
 
     def wait(self, prompt="Press Enter to continue", section=None, pinyin=None):
         """Wait for Enter. A word typed here is looked up (with or without ?), then it waits again.
@@ -112,6 +148,7 @@ class Pacer:
                     return answer
                 key = self._open[0] if self._open else None
                 self.ignore(key)
+                self.tell()
                 self.out(f"\n   🚫 {TITLES.get(key, 'This part')}'s time won't count." if key else "\n   🚫 Nothing is being timed just now.")
 
         def asked(prompt=""):
@@ -156,6 +193,7 @@ class Pacer:
         away = idle["seconds"] if answer == ASLEEP else self.clock() - began
         self.away[key] = self.away.get(key, 0) + away
         self.asleep = True
+        self.tell()
         self.out(f"\n💤 Time's up: {STOP_AFTER / 60:.0f} minutes with no answer, so the lesson stopped. Your place is saved,"
                  " and the wait isn't counted as study time." if answer == ASLEEP else
                  "\n⏹ Lesson stopped. Your place is saved, and the time on this question isn't counted as study time.")
@@ -255,6 +293,8 @@ def reading(text_result, items, ask, pacer, out, place=None, look_back=False):
             pacer.start("reading")
             started = True
         header(out, "📖", f"Reading {n}/{len(texts)}", it["section"] + (" · done earlier" if done else ""))
+        from tui import know_speakers  # noqa: PLC0415 (here, so plain mode needs no full-screen app)
+        know_speakers([t["speaker"] for t in it["dialogue"]])
         out((it.get("scene") + "\n") if it.get("scene") else "")
         for t in it["dialogue"]:
             out(f"   {t['speaker']}：{t['zh']}")
@@ -284,6 +324,13 @@ def word_data(card, n, total):
             "note": card.get("note") or "", "context": list(card.get("context") or [])}
 
 
+def negative_forms(grammar):
+    """The words of a pair's other form (来不及 of 来得及/来不及), coloured apart from the first form's."""
+    first = {alt for alts in grammar_markers(grammar, 0) for alt in alts}
+    return sorted({alt for n in range(1, len(grammar_forms(grammar))) for alts in grammar_markers(grammar, n)
+                   for alt in alts} - first)
+
+
 def grammar_data(section, note, sounds):
     """A grammar point and its English note as plain values, for the web page to draw. `sounds` is
     [(fragment, pinyin)]: the pattern's words in order, the pinyin None where unknown."""
@@ -292,6 +339,7 @@ def grammar_data(section, note, sounds):
     translations = note.get("translations", [])
     return {"name": g.get("name") or "", "pattern": pattern if pattern and pattern not in ("None", g.get("name")) else "",
             "text": section.id, "fragments": [w for w, _ in sounds], "sounds": [[w, p] for w, p in sounds if p],
+            "negative": negative_forms(g),
             "meaning": note.get("meaning", ""), "structure": note.get("structure", ""), "usage": list(note.get("usage", [])),
             "examples": [{"zh": e, "en": translations[i] if i < len(translations) else ""} for i, e in enumerate(g.get("examples", []))],
             "other_uses": note.get("other_uses", "")}
@@ -399,13 +447,23 @@ START_REVIEW = Prompt("\n   ⏎ Press Enter to start the review (p: pause first;
                       "Press Enter to start the review", [("Enter", "start the review"), ("p", "pause first")])
 PAUSED = Prompt("\n   ⏸️ Paused, and not timed. ⏎ Press Enter to start the review ", "Paused. Press Enter to start the review",
                 [("Enter", "start the review")])
+REVIEWING = Prompt("\n   ⏎ Press Enter when you have finished the review (p: pause; b: finished after a break; its time won't count) ",
+                   "Press Enter when you have finished the review",
+                   [("Enter", "review finished"), ("p", "pause"), ("b", "finished after a break")])
+REVIEW_PAUSED = Prompt("\n   ⏸️ Paused, and not timed. ⏎ Press Enter to go on with the review ", "Paused. Press Enter to go on",
+                       [("Enter", "go on")])
 
 
-def pause_before_review(inp, out, clock):
+def drawn(screen, part):
+    """Lines the web page draws from data (`part`: "plan", "results"); other screens print them as ever."""
+    return screen.drawn(part) if hasattr(screen, "drawn") else contextlib.nullcontext()
+
+
+def pause_before_review(inp, out, clock, plan=None):
     """Ask before the Anki review starts; p pauses first. Returns the seconds paused (0 without a pause).
-    The review's clock starts after this, so the pause counts nowhere."""
+    The review's clock starts after this, so the pause counts nowhere. `plan` goes to the web page."""
     try:
-        if inp(START_REVIEW).strip().lower() != "p":
+        if inp(with_data(START_REVIEW, {"anki": plan}) if plan else START_REVIEW).strip().lower() != "p":
             return 0
         began = clock()
         out("\n☕ Take your time. The review starts when you're back.")
@@ -434,9 +492,12 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     pacer = Pacer(inp, out, clock, pause, screen)
     inp = pacer.inp = pacer.timed(inp)  # breaks are not study time
     place = Place(date) if place is None else place
+    pacer.earlier = place.minutes * 60
     run = {**new_run(), "sections": [s.id for s in day.sections], "lesson_date": place.lesson_date, "passed": []}
     if tutor:  # it knows the lesson, and its questions and answers are saved with the run
-        tutor.day, run["tutor"] = day, tutor.record
+        tutor.day, tutor.run, run["tutor"] = day, run, tutor.record
+    if getattr(screen, "slips", None) is not None:  # dictation slips fixed on the web page, logged as they come
+        run["slips"] = screen.slips
     if restarted:
         run["restarted"] = True
     earlier = [r for r in place.records if r["how"] != "flagged"]
@@ -498,7 +559,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
 
     def ask(batch):
         batch = with_bags(batch, lesson_words, [w["word"] for w in day.new_words + day.known_words])
-        return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
+        return ask_items(batch, run, log_path, date, pacer.untimed(llm), inp, out, lookup)
 
     steps = {"reading": [f"reading:{s.id}" for s in day.sections], "words": [f"words:{w['word']}" for w in day.new_words],
              "grammar": ["grammar"]}
@@ -537,10 +598,16 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
         out("\n⏹️ Lesson stopped.")
     pacer.stop()
     pacer.show("finish")
-    finish_run(run, log_path, date, finished, out)
-    if earlier:
-        whole = earlier + [i for i in run["items"] if i["how"] != "flagged" and not i.get("warmup")]
-        out(f"🎯 Whole lesson, with the earlier part: {sum(i['correct'] for i in whole)}/{len(whole)} correct")
+    results_last = getattr(screen, "results_last", False)  # the web page: the Anki review, then the results
+
+    def results():
+        summarize(run, out)
+        if earlier:
+            whole = earlier + [i for i in run["items"] if i["how"] != "flagged" and not i.get("warmup")]
+            out(f"🎯 Whole lesson, with the earlier part: {sum(i['correct'] for i in whole)}/{len(whole)} correct")
+    finish_run(run, log_path, date, finished, out, summary=False)
+    if not results_last:
+        results()
 
     unwritten = "words" in material and not material.jobs["words"].finished.is_set()
     if "words" in material and not unwritten:
@@ -565,42 +632,59 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     lookups_done = False
     if add:
         minutes = anki_minutes_left(pacer, session_minutes - place.minutes, anki_minutes)
+        if results_last:  # the web page: adding the cards and the plan are the Anki step
+            pacer.show("anki")
         ok, n_new, older = add_cards(day, cards, date, anki, deck_words() if callable(deck_words) else deck_words,
                                     mark_done, out)
         if ok:
             n_new += lookup.add_cards(deck_words)
             lookups_done = True
-            out(f"\n⏱️ The lesson took {pacer.lesson_minutes() + place.minutes:.0f} min, so today's Anki review gets {minutes} min.")
-            info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out, max_reviews=max_reviews)
+            with drawn(screen, "plan"):
+                out(f"\n⏱️ The lesson took {pacer.lesson_minutes() + place.minutes:.0f} min, so today's Anki review gets {minutes} min.")
+                info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out, max_reviews=max_reviews)
             if sync:
-                sync_anki(anki, out)
+                with drawn(screen, "plan"):  # the page says "Synced" on its plan
+                    sync_anki(anki, out)
             else:
                 out("\n⚠️ Sync skipped (--no-sync). Sync before you review on your phone.")
             pacer.show("anki")
-            header(out, "⏰", "Anki review")
-            out("Time to start the day's Anki review!")
-            out(f"   ⏲️ Set a timer for {minutes} minutes.")
-            out(f"   About {info['reviews']} reviews + {n_new} new cards"
-                + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
-            paused = pause_before_review(inp, out, pacer.clock)
-            if paused:
-                run["paused_seconds"] = round(paused, 1)
+            with drawn(screen, "plan"):
+                header(out, "⏰", "Anki review")
+                out("Time to start the day's Anki review!")
+                out(f"   ⏲️ Set a timer for {minutes} minutes.")
+                out(f"   About {info['reviews']} reviews + {n_new} new cards"
+                    + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
+            plan_data = {"minutes": minutes, "session": session_minutes, "reviews": info["reviews"], "new": n_new,
+                         "carried": info["carried"], "synced": bool(sync), "learned": round(pacer.learned())}
+            paused = pause_before_review(inp, out, pacer.clock, plan_data)
             pacer.start("anki")
             try:
-                done = inp(Prompt("\n   ⏎ Press Enter when you have finished the review (b: finished after a break; its time won't count) ",
-                                  "Press Enter when you have finished the review",
-                                  [("Enter", "review finished"), ("b", "finished after a break")]))
+                while True:
+                    done = inp(with_data(REVIEWING, {"review": {"minutes": minutes, "paused": False}}))
+                    if done.strip().lower() != "p":
+                        break
+                    pacer.stop()  # a pause in the review isn't timed
+                    began = pacer.clock()
+                    inp(with_data(REVIEW_PAUSED, {"review": {"minutes": minutes, "paused": True}}))
+                    paused += pacer.clock() - began
+                    pacer.start("anki")
             except (EOFError, KeyboardInterrupt):
                 done = ""
+            if paused:
+                run["paused_seconds"] = round(paused, 1)
             pacer.stop()
             if done.strip().lower() == "b":
                 pacer.ignore("anki")
             run["anki_minutes_planned"] = minutes
     pacer.show("finish")
+    if results_last:
+        with drawn(screen, "results"):
+            results()
     if not lookups_done:
         lookup.add_cards(deck_words)
     lookup.summary(out)
-    timing_table(pacer, plan, out)
+    with drawn(screen, "results"):
+        timing_table(pacer, plan, out)
     run["timing"] = {"seconds": {k: round(v, 1) for k, v in pacer.seconds.items()}, "plan_minutes": plan,
                      "session_minutes": session_minutes, "away_seconds": {k: round(v, 1) for k, v in pacer.away.items()},
                      "ignored": list(pacer.ignored)}

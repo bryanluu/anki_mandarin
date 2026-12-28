@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterKey, bag, empty, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
+import { afterKey, bag, empty, pages, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
 
 const run = (...events: Action[]) => events.reduce(reduce, empty)
 const prompt = (id: number, extra = {}): Action => ({
@@ -27,6 +27,18 @@ describe('reduce', () => {
     state = reduce(state, { type: 'answered', id: 1, text: 'B' })
     expect(state.asking).toBeNull()
     expect(state.entries.reading[0]).toMatchObject({ kind: 'question', answer: 'B' })
+  })
+
+  it('keeps the learn-time clock, the last dictation check and the part a line belongs to', () => {
+    let state = run({ type: 'clock', total: 600, key: 'reading', seconds: 30, running: true })
+    expect(state.clock).toEqual({ total: 600, key: 'reading', seconds: 30, running: true, version: 1 })
+    state = reduce(state, { type: 'clock', total: 630, key: null, seconds: 0, running: false })
+    expect(state.clock).toMatchObject({ running: false, version: 2 })
+    state = reduce(state, { type: 'dictation', text: '这个路很款', slips: [{ at: 4, typed: '款', choices: [['宽', 'kuān']] }] })
+    expect(state.dictation?.slips[0].typed).toBe('款')
+    state = reduce(state, { type: 'line', section: 'practice', spans: [['', '   ❌ Answer']], part: 'result' })
+    expect(state.entries.practice[0]).toMatchObject({ kind: 'line', part: 'result' })
+    expect(reduce({ ...state, clock: { ...state.clock!, running: true } }, { type: 'ended', text: '', slept: false }).clock?.running).toBe(false)
   })
 
   it('replaces "thinking" with the tutor\'s answer', () => {
@@ -174,3 +186,23 @@ describe('helpers', () => {
     expect(reduce(s, { type: 'started' }).lookup).toBeNull()
   })
 })
+
+describe('pages', () => {
+  it('gives each question a page with its own lines and verdict, and leaves out the lesson going on between them', () => {
+    const ask = (n: number): Action => ({ type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate',
+      n, total: 2, warmup: false, bag: [], en: `q${n}` })
+    const line = (text: string, part?: 'question' | 'result'): Action => ({ type: 'line', section: 'practice', spans: [['', text]], part })
+    const result: Action = { type: 'result', section: 'practice', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '',
+      reason: '', why: '', clean: false, claimed_clean: false }
+    const state = run({ type: 'started' }, { type: 'section', key: 'practice' }, line('✏️ Practice'),
+      ask(1), line('   q1', 'question'), result, line('   ✅ Correct', 'result'), line('🚫 not counted'), ask(2), line('   q2', 'question'))
+    const found = pages(state.entries.practice)
+    expect(found.map((p) => p.exercise.n)).toEqual([1, 2])
+    expect(found[0].result?.data.verdict).toBe('good')
+    expect(found[1].result).toBeNull()
+    const lines = (n: number) => found[n].entries.flatMap((e) => (e.kind === 'line' ? [e.spans.map(([, t]) => t).join('')] : []))
+    expect(lines(0)).toEqual(['   q1', '   ✅ Correct'])                        // not the untagged line after it
+    expect(lines(1)).toEqual(['   q2'])
+  })
+})
+

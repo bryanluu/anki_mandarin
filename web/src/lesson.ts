@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, GrammarData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Span, WordData } from './protocol'
+import type { Button, GrammarData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Slip, Span, WordData } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -12,6 +12,8 @@ export interface Line {
   hidden?: boolean
   /** Drawn in the question card while its exercise is asked (choices, pieces, a sentence with blanks). */
   card?: boolean
+  /** A line the page draws from data: a question or its verdict, the Anki plan, the results. */
+  part?: 'question' | 'result' | 'plan' | 'results'
 }
 
 /** How an exercise's answer was judged, with the exercise it was for. */
@@ -47,7 +49,13 @@ const VERDICTS: [string, Verdict][] = [['✅', 'good'], ['🟡', 'slip'], ['❌'
 /** A new word's card, or a grammar point's note: drawn from its data, in place of its lines. */
 export type Note = { kind: 'word'; data: WordData } | { kind: 'grammar'; data: GrammarData }
 
-export type Entry = Line | Question | Result | Note
+/** Where an exercise begins: its page starts here. */
+export interface Start {
+  kind: 'start'
+  exercise: QuestionData
+}
+
+export type Entry = Line | Question | Result | Note | Start
 
 export interface TutorMessage {
   question: string
@@ -92,6 +100,12 @@ export interface LessonState {
   ended: { text: string; slept: boolean } | null
   /** An answer this tab sent too late (another tab answered first). */
   late: boolean
+  /** The learn-time clock as last sent; `version` changes with each, so the page knows when to count from. */
+  clock: { total: number; key: string | null; seconds: number; running: boolean; version: number } | null
+  /** The last dictation check. */
+  dictation: { text: string; slips: Slip[]; n: number } | null
+  /** Seconds that count in each section, as last sent. */
+  times: Record<string, number>
 }
 
 export const empty: LessonState = {
@@ -117,6 +131,9 @@ export const empty: LessonState = {
   help: null,
   ended: null,
   late: false,
+  clock: null,
+  dictation: null,
+  times: {},
 }
 
 /** A key that can be pressed (Enter, y, ?, :q...), as opposed to a pattern to type (A-D, 1 3, word). */
@@ -159,7 +176,8 @@ export function reduce(state: LessonState, event: Action): LessonState {
       if (state.covering) state = { ...state, covering: state.covering === 'heading' ? (raw.trim() ? 'body' : 'heading') : covered ? 'body' : null }
       const hidden = covered || (state.quiet && /^\s+\S/.test(raw))
       const card = !hidden && inCard(state.current, raw, event.spans)
-      const entry: Line = { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}), ...(card ? { card } : {}) }
+      const entry: Line = { kind: 'line', spans: event.spans, ...(hidden ? { hidden } : {}), ...(card ? { card } : {}),
+        ...(event.part ? { part: event.part } : {}) }
       let entries = append(state, where(state, event.section), entry)
       if (state.current && !hidden) {
         state = { ...state, shown: [...state.shown, event.spans] }
@@ -200,6 +218,13 @@ export function reduce(state: LessonState, event: Action): LessonState {
     }
     case 'late':
       return { ...state, late: true }
+    case 'clock': {
+      const { type: _type, ...clock } = event
+      return { ...state, clock: { ...clock, version: (state.clock?.version ?? 0) + 1 },
+        times: event.key ? { ...state.times, [event.key]: event.seconds } : state.times }
+    }
+    case 'dictation':
+      return { ...state, dictation: { text: event.text, slips: event.slips, n: (state.dictation?.n ?? 0) + 1 } }
     case 'loading':
       return { ...state, loading: event.job }
     case 'material':
@@ -225,7 +250,9 @@ export function reduce(state: LessonState, event: Action): LessonState {
     }
     case 'question': {
       const { type: _type, ...current } = event
-      return { ...state, current, quiet: false, shown: [], from: state.entries[where(state, event.section)]?.length ?? 0 }
+      const key = where(state, event.section)
+      return { ...state, current, quiet: false, shown: [], from: state.entries[key]?.length ?? 0,
+        entries: append(state, key, { kind: 'start', exercise: current }) }
     }
     case 'result': {
       // The exercise's prompts (and any asked again) are drawn by the result from here on.
@@ -246,7 +273,8 @@ export function reduce(state: LessonState, event: Action): LessonState {
     case 'help':
       return { ...state, help: event.lines }
     case 'ended':
-      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null, checking: false }
+      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null, checking: false,
+        clock: state.clock && { ...state.clock, running: false, version: state.clock.version + 1 } }
   }
 }
 
@@ -306,3 +334,32 @@ export function afterKey(spans: Span[]): Span[] {
     ? [[rest[0][0], rest[0][1].replace(/^\.\s*/, '')] as Span, ...rest.slice(1)].filter(([, t]) => t)
     : rest
 }
+
+/** The sections that show one question per page, with a page at the end. (Reading keeps its questions under
+ *  the dialogue they are about.) */
+export const PAGED = ['warmup', 'practice']
+
+/** One exercise's page: where it starts, its lines and prompts, and its result once it's judged. */
+export interface Page {
+  exercise: QuestionData
+  entries: Entry[]
+  result: Result | null
+}
+
+/** A section's exercises as pages. A page takes everything from its start to the next one, except lines that
+ *  belong to no question or verdict (the lesson going on after it). */
+export function pages(entries: Entry[]): Page[] {
+  const out: Page[] = []
+  for (const e of entries) {
+    if (e.kind === 'start') out.push({ exercise: e.exercise, entries: [], result: null })
+    else if (out.length && (e.kind !== 'line' || e.part)) {
+      const page = out[out.length - 1]
+      page.entries.push(e)
+      if (e.kind === 'result') page.result = e
+    }
+  }
+  return out
+}
+
+/** Whether a question belongs to the Anki step (its plan, the limits, the review). */
+export const isAnki = (q: Question | null) => !!(q?.data?.anki || q?.data?.limits || q?.data?.review)

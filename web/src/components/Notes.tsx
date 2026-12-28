@@ -2,9 +2,9 @@ import { useState } from 'react'
 import type { GrammarData, WordData } from '../protocol'
 
 /** A Chinese example whose English shows only when tapped: read it first, then check. */
-function Example({ zh, en, marks = [] }: { zh: string; en: string; marks?: string[] }) {
+function Example({ zh, en, marks = [], negative }: { zh: string; en: string; marks?: string[]; negative?: string[] }) {
   const [open, setOpen] = useState(false)
-  const body = <span lang="zh" className="example-zh">{marked(zh, marks)}</span>
+  const body = <span lang="zh" className="example-zh">{marked(zh, marks, negative)}</span>
   if (!en) return <li className="example">{body}</li>
   return (
     <li className="example">
@@ -16,24 +16,31 @@ function Example({ zh, en, marks = [] }: { zh: string; en: string; marks?: strin
   )
 }
 
-/** The text with each of `marks` (a grammar pattern's words) picked out. */
-function marked(text: string, marks: string[]) {
+/** The text with each of `marks` (a grammar pattern's words) picked out; a pair's other form (`negative`) in its own colour. */
+/** A pattern's slot (the textbook's ×, as in 各×各的) as a gap to fill, not a multiplication sign. */
+function slots(text: string) {
+  const parts = text.split('×')
+  return parts.length === 1 ? text
+    : parts.flatMap((part, i) => (i ? [<span key={i} className="slot" aria-label="a word">…</span>, part] : [part]))
+}
+
+function marked(text: string, marks: string[], negative: string[] = []) {
   const words = marks.filter(Boolean).sort((a, b) => b.length - a.length)
-  if (!words.length) return text
+  if (!words.length) return slots(text)
   const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return text.split(new RegExp(`(${words.map(escape).join('|')})`)).map((part, i) =>
-    i % 2 ? <mark key={i} className="pattern">{part}</mark> : part,
+    i % 2 ? <mark key={i} className={negative.includes(part) ? 'pattern negative' : 'pattern'}>{part}</mark> : slots(part),
   )
 }
 
-function Examples({ items, marks }: { items: { zh: string; en: string }[]; marks?: string[] }) {
+function Examples({ items, marks, negative }: { items: { zh: string; en: string }[]; marks?: string[]; negative?: string[] }) {
   if (!items.length) return null
   const any = items.some((x) => x.en)
   return (
     <section className="note-part">
       <h4>Examples{any && <span className="aside"> · tap one for its English</span>}</h4>
       <ol className="examples">
-        {items.map((x, i) => <Example key={i} zh={x.zh} en={x.en} marks={marks} />)}
+        {items.map((x, i) => <Example key={i} zh={x.zh} en={x.en} marks={marks} negative={negative} />)}
       </ol>
     </section>
   )
@@ -69,7 +76,7 @@ export function GrammarNote({ data }: { data: GrammarData }) {
   return (
     <article className="note-card grammar-note" aria-label={`Grammar: ${data.name}`}>
       <p className="note-kicker">Grammar · {data.text}</p>
-      <h3 className="grammar-name" lang="zh">{marked(data.name, data.fragments)}</h3>
+      <h3 className="grammar-name" lang="zh">{marked(data.name, data.fragments, data.negative)}</h3>
       {data.pattern && <p className="grammar-pattern" lang="zh">{data.pattern}</p>}
       {data.sounds.length > 0 && (
         <p className="grammar-sounds">
@@ -82,10 +89,10 @@ export function GrammarNote({ data }: { data: GrammarData }) {
       {data.structure && (
         <section className="note-part">
           <h4>Structure</h4>
-          <p className="structure" lang="zh">{marked(data.structure, data.fragments)}</p>
+          <p className="structure" lang="zh">{marked(data.structure, data.fragments, data.negative)}</p>
         </section>
       )}
-      <Examples items={data.examples} marks={data.fragments} />
+      <Examples items={data.examples} marks={data.fragments} negative={data.negative} />
       {data.usage.length > 0 && (
         <section className="note-part">
           <h4>Tips</h4>

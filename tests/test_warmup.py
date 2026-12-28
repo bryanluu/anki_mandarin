@@ -102,11 +102,9 @@ def test_limit_order_and_waiting():
     assert wu.due_items(q, "2026-12-17") == ([], 0)
 
 
-def test_cloze_keeps_only_missed_blanks():
-    item = queue(log("2026-12-18", rec(CLOZE, missed=["练习"])))[0]["item"]
-    assert item["cloze"] == "他在厨房____（liànxí）。" and e.prompt_lines(item)[0] == ["他在厨房____。"]
-    assert e.grade(item, "练习")["correct"]
-    assert queue(log("2026-12-18", rec(CLOZE, missed=["厨房", "练习"])))[0]["item"]["cloze"] == CLOZE["cloze"]
+def test_reading_items_never_come_back():
+    """Comprehension and the retell cloze need the reading, which is forgotten by the next day."""
+    assert queue(log("2026-12-18", rec(CLOZE, missed=["练习"]), rec(MCQ))) == []
 
 
 def test_logs_are_read_up_to_the_date_and_a_broken_one_is_skipped():
@@ -144,16 +142,13 @@ def test_fresh_items_per_kind():
     for item, kind in ((TR, "translate"), (FILL, "fill"), (REPLY, "translate")):
         got = build(after_one_correct(item), "2026-12-22", lambda p: NEW)["items"][0]
         assert got["kind"] == kind and got["fresh"] and got["zh"] == "这些材料很重要。" and got["warmup"] == wu.item_id(item)
-    one = {"items": [{"word": "练习", "zh": "他每天都练习汉字。", "en": "x"}]}
-    got = build(after_one_correct(CLOZE, missed=["练习"]), "2026-12-22", lambda p: one)["items"][0]
-    assert got["kind"] == "fill" and got["pinyin"] == "liànxí"
-    fix = {"items": [{"word": "材料", "wrong": "他有三位材料。", "right": "他有三份材料。", "why": "w"}]}
+    fix = {"items": [{"word": "材料", "wrong": "他有三位材料。", "right": "他有三份材料。", "en": "He has three documents.", "why": "w"}]}
     got = build(after_one_correct(FIX), "2026-12-22", lambda p: fix)["items"][0]
     assert got["right"] == "他有三份材料。" and isinstance(got["clean"], bool)
 
 
 def test_kinds_without_one_word_stay_the_same():
-    for item, kw in ((REARRANGE, {}), (CLOZE, {"missed": ["厨房", "练习"]}), ({**REPLY, "words": []}, {})):
+    for item, kw in ((REARRANGE, {}), ({**REPLY, "words": []}, {})):
         got = build(after_one_correct(item, **kw), "2026-12-22", no_llm)
         assert got["items"][0]["kind"] == item["kind"] and not got["warnings"]
 
@@ -224,6 +219,21 @@ def test_nothing_due_shows_nothing():
             result, out, *_ = tf.run(d, [""] * 60, warmup=warm)
         assert "Warm-up" not in out and result["timing"]["plan_minutes"]["anki"] == 28
 
+
+def test_an_old_correction_without_its_meaning_gets_one_once():
+    asked = []
+    def llm(prompt):
+        asked.append(prompt)
+        return {"en": "I need a document."}
+    with tempfile.TemporaryDirectory() as d:
+        cache = Path(d) / "c.json"
+        got = build([log("2026-12-18", rec(FIX))], "2026-12-19", llm, cache=cache)["items"][0]
+        assert got["en"] == "I need a document." and FIX["right"] in asked[0]
+        again = build([log("2026-12-18", rec(FIX))], "2026-12-19", no_llm, cache=cache)["items"][0]
+        assert again["en"] == "I need a document." and len(asked) == 1        # kept with the day's warm-up
+    with_meaning = {**FIX, "en": "I need a document."}
+    assert build([log("2026-12-18", rec(with_meaning))], "2026-12-19", no_llm)["items"][0]["en"] == "I need a document."
+    assert build([log("2026-12-18", rec(FIX))], "2026-12-19", broken_llm)["items"][0]["en"] == ""   # still asked
 
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -36,6 +36,7 @@ const question: ServerEvent = {
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     location.hash = ''
   })
 
@@ -48,7 +49,30 @@ describe('App', () => {
     await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 }, { type: 'section', key: 'reading' },
       { type: 'line', section: 'reading', spans: [['who0', '王静：'], ['', '你去哪儿？']] })
     expect(screen.getByText('王静：')).toHaveClass('s-who0')
-    expect(screen.getByRole('button', { name: /reading/i })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: /reading/i })).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('ends the Anki review with Done, and pauses it with Pause and Continue', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const review = (id: number, paused: boolean): ServerEvent => ({
+      type: 'prompt', id, section: 'anki', text: paused ? 'Paused. Press Enter to go on' : 'Press Enter when you have finished the review',
+      actions: paused ? [['Enter', 'go on']] : [['Enter', 'review finished'], ['p', 'pause'], ['b', 'finished after a break']],
+      buttons: [], choices: [], data: { review: { minutes: 25, paused } },
+    })
+    await play({ type: 'started' }, { type: 'section', key: 'anki' }, review(1, false))
+    const card = screen.getByRole('region', { name: 'Anki review' })
+    expect(within(card).queryByRole('textbox')).toBeNull()
+    await user.click(within(card).getByRole('button', { name: 'Pause' }))
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 1, text: 'p' })
+    await play({ type: 'answered', id: 1, text: 'p' }, review(2, true))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 2, text: '' })
+    await play({ type: 'answered', id: 2, text: '' }, review(3, false))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 3, text: '' })
   })
 
   it('answers by tapping a choice, by typing, or with a key button', async () => {
@@ -73,36 +97,99 @@ describe('App', () => {
     expect(screen.getByText('▶ B')).toBeInTheDocument()
   })
 
-  it('has a bag of chips, a clear button, Check and Skip, and asks again for a missing word', async () => {
+  it('checks the word before marking, then a dictation slip, then sends the answer', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()
     location.hash = '#lesson'
     render(<App backend={backend} />)
-    const translate = { ...question, id: 11, text: 'Chinese sentence, using 出行', choices: [],
+    const translate = { ...question, id: 11, section: 'practice', text: 'Chinese sentence, using 速度', choices: [],
       buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: 'bad item', send: '!', key: '!' }, { label: '⏹ stop', send: ':q', key: ':q' }],
-      actions: [['Enter', 'skip'], ['?word', 'look up'], ['!', 'bad item'], [':q', 'stop']] } as ServerEvent
+      actions: [['Enter', 'skip'], ['!', 'bad item'], [':q', 'stop']] } as ServerEvent
     await play({ type: 'started' }, { type: 'section', key: 'practice' },
       { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate into Chinese', n: 1, total: 8,
-        warmup: false, bag: ['出行', '速度'], en: 'Taking the subway…', word: '出行' },
-      { type: 'line', section: 'practice', spans: [['', '   🎒 出行 · 速度']] }, translate)
-    expect(screen.queryByText(/🎒/)).toBeNull()                                    // the bag is only in the card
-    const card = screen.getByRole('region', { name: 'Question' })
-    const box = within(card).getByRole('textbox', { name: 'Your answer' })
-    expect(within(card).getByRole('button', { name: 'Check' })).toBeDisabled()
-    await user.type(box, '坐地铁')
-    await user.click(within(card).getByRole('button', { name: '出行' }))
-    expect(box).toHaveValue('坐地铁出行')
-    await user.click(within(card).getByRole('button', { name: 'Clear your answer' }))
-    expect(box).toHaveValue('')
-    expect(box).toHaveFocus()
-    expect(within(card).queryByText('look up')).toBeNull()                          // no key hints
-    expect(within(card).queryByText(':q')).toBeNull()
-    await user.click(within(card).getByRole('button', { name: 'Skip' }))
-    await play({ ...translate, id: 12, data: { retry: "Your sentence doesn't use 出行 yet: add it", word: '出行' } } as ServerEvent)
-    expect(screen.getByRole('alert')).toHaveTextContent("doesn't use 出行 yet")
-    expect(screen.getByRole('heading', { name: 'Chinese sentence, using 出行' })).toBeInTheDocument()
+        warmup: false, bag: ['速度', '出行'], en: 'This road is wide, so cars go fast.', word: '速度' },
+      { type: 'line', section: 'practice', part: 'question', spans: [['', '   🎒 速度 · 出行']] }, translate)
+    expect(screen.queryByText(/🎒/)).toBeNull()                                    // drawn from data, not printed lines
+    const box = screen.getByRole('textbox', { name: 'Your sentence' })
+    await user.type(box, '这个路很款，所以汽车很快')
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(sent).toEqual([{ type: 'dictation', text: '这个路很款，所以汽车很快', answer: true }])
+    await play({ type: 'dictation', text: '这个路很款，所以汽车很快', slips: [] })
+    expect(screen.getByRole('alert')).toHaveTextContent('Add 速度.')               // caught before anything is marked
+    sent.length = 0
+    await user.clear(box)
+    await user.type(box, '这个路很款，所以汽车')
+    await user.click(screen.getByRole('button', { name: '速度' }))                 // the bag adds to the sentence
+    expect(box).toHaveValue('这个路很款，所以汽车速度')
+    await user.click(screen.getByRole('button', { name: '出行' }))                 // after the word just added, where the cursor is
+    expect(box).toHaveValue('这个路很款，所以汽车速度出行')
+    ;(box as HTMLTextAreaElement).setSelectionRange(2, 2)                          // the cursor moved back into the sentence
+    fireEvent.select(box)
+    await user.click(screen.getByRole('button', { name: '速度' }))
+    expect(box).toHaveValue('这个速度路很款，所以汽车速度出行')                      // in at the cursor, not at the end
+    await user.clear(box)
+    await user.type(box, '这个路很款，所以汽车速度')
+    await user.click(screen.getByRole('button', { name: 'Check' }))
+    expect(sent).toEqual([{ type: 'dictation', text: '这个路很款，所以汽车速度', answer: true }])
+    await play({ type: 'dictation', text: '这个路很款，所以汽车速度',
+      slips: [{ at: 4, typed: '款', choices: [['关', 'guān'], ['款', 'kuǎn'], ['宽', 'kuān']] }] })
+    const which = screen.getByRole('group', { name: 'Which did you mean?' })
+    expect(which).toHaveTextContent('Dictation may have misheard 款 kuǎn')
+    await user.click(within(which).getByRole('button', { name: /宽/ }))
+    expect(sent.slice(1)).toEqual([{ type: 'slip', typed: '款', picked: '宽' }, { type: 'answer', id: 11, text: '这个路很宽，所以汽车速度' }])
+  })
+
+  it('asks about each slip once, keeping what you typed if you say so, and sends the answer once', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate into Chinese', n: 1, total: 8,
+        warmup: false, bag: [], en: 'Slips twice.' },
+      { ...question, id: 21, section: 'practice', text: 'Chinese sentence', choices: [], buttons: [{ label: 'skip', send: '', key: 'Enter' }] } as ServerEvent)
+    await user.type(screen.getByRole('textbox', { name: 'Your sentence' }), '款宽{Enter}')
+    await play({ type: 'dictation', text: '款宽', slips: [{ at: 0, typed: '款', choices: [['款', 'kuǎn'], ['宽', 'kuān']] },
+      { at: 1, typed: '宽', choices: [['宽', 'kuān'], ['款', 'kuǎn']] }] })
+    let which = screen.getByRole('group', { name: 'Which did you mean?' })
+    await user.click(within(which).getByRole('button', { name: /款/ }))                // the one typed: no loop
+    which = screen.getByRole('group', { name: 'Which did you mean?' })
+    expect(which).toHaveTextContent('misheard 宽')
+    await user.click(screen.getByRole('button', { name: 'Keep it as typed' }))
+    await play({ type: 'dictation', text: '款宽', slips: [] })                       // a late reply sends nothing more
+    expect(sent.filter((m) => m.type === 'answer')).toEqual([{ type: 'answer', id: 21, text: '款宽' }])
+    expect(sent.filter((m) => m.type === 'slip')).toEqual([])
+  })
+
+  it('skips, flags, and sends a checked answer with no slips straight away', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const ask = (id: number) => ({ ...question, id, section: 'practice', text: 'The corrected sentence', choices: [],
+      buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: 'bad item', send: '!', key: '!' }, { label: '⏹ stop', send: ':q', key: ':q' }] }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'fix', title: 'Correct the sentence', n: 1, total: 8, warmup: false, bag: [],
+        sentence: '我在厨房做饭每天。', en: 'I cook in the kitchen every day.', word: '厨房' }, ask(1))
+    const line = screen.getByRole('textbox', { name: 'The sentence: edit it to fix it' })
+    expect(line).toHaveValue('我在厨房做饭每天。')
+    expect(screen.getByText('I cook in the kitchen every day.')).toBeInTheDocument()
+    expect(screen.getByTitle('Back to the original')).not.toBeVisible()             // until edited, its space kept
+    await user.clear(line)
+    await user.type(line, '我每天在厨房做饭。')
+    await user.click(screen.getByRole('button', { name: 'Back to the original sentence' }))
+    expect(line).toHaveValue('我在厨房做饭每天。')
+    await user.clear(line)
+    await user.type(line, '我每天在厨房做饭。{Enter}')
+    await play({ type: 'dictation', text: '我每天在厨房做饭。', slips: [] })
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 1, text: '我每天在厨房做饭。' })
+    await play({ type: 'answered', id: 1, text: '我每天在厨房做饭。' }, { type: 'result', section: 'practice', verdict: 'good', how: 'exact',
+      yours: '我每天在厨房做饭。', answer: '我每天在厨房做饭。', better: '', reason: '', why: '', clean: false, claimed_clean: false })
+    expect(screen.getByRole('img', { name: 'Right' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    await play({ type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 2, total: 8, warmup: false, bag: [], en: 'x' }, ask(2))
     await user.click(screen.getByRole('button', { name: 'Bad item' }))
-    expect(sent).toEqual([{ type: 'answer', id: 11, text: '' }, { type: 'answer', id: 12, text: '!' }])
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 2, text: '!' })
   })
 
   it('shows a pause as one Next button, and leaves it out of the transcript', async () => {
@@ -122,29 +209,69 @@ describe('App', () => {
     expect(screen.queryByText(/Press Enter/)).toBeNull()
   })
 
-  it('shows your answer and the answer on rows, the differences marked, Qwen\'s correction first', async () => {
+  it('marks an answer with its icon, then Answer, Solution and Why rows, the differences marked', async () => {
     const { backend, play } = fake()
+    const user = userEvent.setup()
     location.hash = '#lesson'
     render(<App backend={backend} />)
     const result = (r: Partial<ResultData>) => ({ type: 'result', section: 'practice', how: 'judge', better: '', reason: '',
       why: '', clean: false, claimed_clean: false, ...r }) as ServerEvent
+    const ask = (n: number, kind = 'translate', extra = {}) =>
+      ({ type: 'question', section: 'practice', text: null, kind, title: 'Translate', n, total: 3, warmup: false, bag: [], en: 'x', ...extra }) as ServerEvent
     await play({ type: 'started' }, { type: 'section', key: 'practice' },
-      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 3, warmup: false, bag: [] },
-      result({ verdict: 'bad', yours: '我就是不想说关于那件事。', answer: '我就是不想说这个了。', better: '我就是不想说这件事了。',
+      ask(1), result({ verdict: 'bad', yours: '我就是不想说关于那件事。', answer: '我就是不想说这个了。', better: '我就是不想说这件事了。',
         reason: '关于 can\'t follow 说 like this.' }),
-      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 2, total: 3, warmup: false, bag: [] },
-      result({ verdict: 'good', how: 'exact', yours: '好。', answer: '好。' }),
-      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 3, total: 3, warmup: false, bag: [] },
-      result({ verdict: 'skipped', how: 'skipped', yours: '', answer: '他每天练习。' }))
-    const [wrong, right, skipped] = screen.getAllByRole('group', { name: /Your answer/ })
-    expect(wrong).toHaveAccessibleName('Your answer: wrong')
-    expect(within(wrong).getByText('Corrected').nextSibling).toHaveTextContent('我就是不想说这件事了。')
-    expect(within(wrong).getByText('Textbook').nextSibling).toHaveTextContent('我就是不想说这个了。')
-    expect(within(wrong).getByText('关于那').tagName).toBe('MARK')                     // in yours, not in the correction
-    expect(within(wrong).getByText(/can't follow/)).toBeInTheDocument()
-    expect(within(right).queryByText('Answer')).toBeNull()                            // right as it stands: one row
-    expect(within(skipped).getByText('Skipped.')).toBeInTheDocument()
-    expect(within(skipped).getByText('Answer').nextSibling).toHaveTextContent('他每天练习。')
+      ask(2), result({ verdict: 'slip', yours: '这个路很宽。', answer: '这条路很宽。', reason: 'Roads take 条.', measure: '条' }),
+      ask(3, 'fill', { parts: ['他不太', '这里的气候。'], pinyin: ['shìyìng'] }), result({ verdict: 'bad', how: 'exact', yours: '适合', answer: '适应' }))
+    expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
+    const answer = screen.getByText('Answer').nextSibling as HTMLElement
+    expect(within(answer).getByText('关于那').tagName).toBe('MARK')                  // in yours, not in the solution
+    expect(screen.getByText('Solution').nextSibling).toHaveTextContent('我就是不想说这件事了。')
+    expect(screen.getByText(/can't follow/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    expect(screen.getByRole('img', { name: 'Nearly right' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add 条 as a word' }))
+    expect(screen.getByText('Looking up 条…')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    expect(screen.getByText('适合')).toHaveClass('bad')                                 // marked where it stands
+    expect(screen.getByText('适应')).toHaveClass('blank-right')                          // the right word above it
+    expect(screen.getByText('适应').tagName).toBe('RT')                                  // as ruby, so yours keeps to the line
+  })
+
+  it('turns one question page at a time and ends a section on a page you leave yourself', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const ask = (n: number): ServerEvent[] => [
+      { type: 'question', section: 'warmup', text: null, kind: 'translate', title: 'Translate into Chinese', n, total: 2, warmup: true, bag: [], word: n === 1 ? '速度' : '出行' },
+      { ...question, id: n, section: 'warmup', text: 'Chinese sentence', choices: [] } as ServerEvent]
+    const judged = (n: number, verdict: ResultData['verdict']): ServerEvent[] => [
+      { type: 'answered', id: n, text: '好' },
+      { type: 'result', section: 'warmup', verdict, how: 'judge', yours: '好', answer: '很好', better: '', reason: '', why: '', clean: false, claimed_clean: false }]
+    await play({ type: 'started' }, { type: 'plan', minutes: { warmup: 6, reading: 6 }, session: 55 }, { type: 'section', key: 'warmup' },
+      { type: 'clock', total: 90, key: 'warmup', seconds: 30, running: true }, ...ask(1))
+    expect(screen.getByRole('region', { name: 'Question 1 of 2' })).toBeInTheDocument()
+    expect(screen.getByText('Paused')).not.toBeVisible()
+    await play(...judged(1, 'bad'), ...ask(2))                        // the next one waits until you turn the page
+    expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Question 2 of 2' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    expect(screen.getByRole('region', { name: 'Question 2 of 2' })).toBeInTheDocument()
+    await play(...judged(2, 'slip'), { type: 'section', key: 'reading' }, { type: 'clock', total: 200, key: null, seconds: 0, running: false },
+      { type: 'line', section: 'reading', spans: [['', '王静：你好']] })
+    expect(screen.getByRole('img', { name: 'Nearly right' })).toBeInTheDocument()   // its verdict stays: the lesson moved on
+    expect(screen.getByText('Paused')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    const end = screen.getByRole('region', { name: 'Warm-up done' })
+    expect(end).toHaveTextContent('1 of 2 right')
+    await user.click(within(end).getByRole('button', { name: /Translate into Chinese 速度/ }))
+    expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back to the end of Warm-up' }))
+    await user.click(screen.getByRole('button', { name: 'Go on to Reading' }))
+    expect(screen.getByText('王静：你好')).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Lesson steps' })).getByRole('img', { name: 'Done' })).toBeInTheDocument()
+    expect(sent.filter((m) => m.type === 'answer')).toEqual([])
   })
 
   it('answers multiple choice with its options, a rearrangement with tiles, a cloze in its blanks', async () => {
@@ -152,43 +279,35 @@ describe('App', () => {
     const user = userEvent.setup()
     location.hash = '#lesson'
     render(<App backend={backend} />)
-    const line = (spans: [string, string][]): ServerEvent => ({ type: 'line', section: 'practice', spans })
-    const ask = (id: number, choices: string[]) => ({ ...question, id, section: 'practice', text: 'Answer', choices,
-      buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: 'show pinyin', send: '?', key: '?' }, { label: '⏹ stop', send: ':q', key: ':q' }] }) as ServerEvent
-    const exercise = (kind: string, bag: string[] = []) =>
-      ({ type: 'question', section: 'practice', text: null, kind, title: kind, n: 1, total: 3, warmup: false, bag }) as ServerEvent
-    await play({ type: 'started' }, { type: 'section', key: 'practice' }, exercise('mcq'),
-      line([['', '王静为什么去北京？']]), line([['', '   '], ['key', 'A'], ['', '. 去看朋友']]),
-      line([['', '   '], ['key', 'B'], ['', '. 去上'], ['name', '北京'], ['', '大学']]), ask(1, ['A', 'B']))
-    let card = screen.getByRole('region', { name: 'Question' })
-    expect(within(card).getByText('北京')).toHaveClass('s-name')                    // the option keeps its colours
-    expect(screen.queryByText('. 去看朋友')).toBeNull()                              // shown in the card, not above it
-    expect(screen.getAllByRole('button', { name: /Stop/ })).toHaveLength(1)          // the card's Stop, not two
-    await user.click(within(card).getByRole('button', { name: /去看朋友/ }))
+    const ask = (id: number, choices: string[], pinyin = 'show pinyin') => ({ ...question, id, section: 'reading', text: 'Answer', choices,
+      buttons: [{ label: 'skip', send: '', key: 'Enter' }, { label: pinyin, send: '?', key: '?' }, { label: '⏹ stop', send: ':q', key: ':q' }] }) as ServerEvent
+    const exercise = (kind: string, extra = {}) =>
+      ({ type: 'question', section: 'reading', text: null, kind, title: kind, n: 1, total: 3, warmup: false, bag: [], ...extra }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'reading' },
+      exercise('mcq', { q: '王静为什么去北京？', options: ['去看朋友', '去上大学'] }),
+      { type: 'line', section: 'reading', part: 'question', spans: [['', '   A. 去看朋友']] }, ask(1, ['A', 'B']))
+    expect(screen.getAllByText(/去看朋友/)).toHaveLength(1)                          // the option, not the printed line
+    await user.click(screen.getByRole('button', { name: /去看朋友/ }))
 
-    await play({ type: 'answered', id: 1, text: 'A' }, exercise('rearrange'),
-      line([['', '   '], ['key', '1'], ['', '. 适应了']]), line([['', '   '], ['key', '2'], ['', '. 我']]), ask(2, ['1', '2']))
-    card = screen.getByRole('region', { name: 'Question' })
-    expect(within(card).getByRole('button', { name: 'Check' })).toBeDisabled()
-    await user.click(within(card).getByRole('button', { name: '2: 我' }))
-    await user.click(within(card).getByRole('button', { name: '1: 适应了' }))
-    expect(within(within(card).getByRole('group', { name: /Your sentence/ })).getAllByRole('button').map((b) => b.textContent)).toEqual(['我', '适应了'])
-    await user.click(within(card).getByRole('button', { name: 'Check' }))
+    await play({ type: 'answered', id: 1, text: 'A' }, exercise('rearrange', { pieces: ['适应了', '我'], en: 'I got used to it.' }), ask(2, ['1', '2']))
+    await user.click(screen.getByRole('button', { name: '2: 我' }))
+    await user.click(screen.getByRole('button', { name: '1: 适应了' }))
+    expect(within(screen.getByRole('group', { name: /Your sentence/ })).getAllByRole('button').map((b) => b.textContent)).toEqual(['我', '适应了'])
+    await user.click(screen.getByRole('button', { name: 'Check' }))
 
-    await play({ type: 'answered', id: 2, text: '2 1' }, exercise('cloze', ['适应', '气候']),
-      line([['', '   他不太'], ['blank', '____'], ['', '这里的'], ['blank', '____'], ['', '。']]), ask(3, []))
-    card = screen.getByRole('region', { name: 'Question' })
-    expect(within(card).getByRole('textbox', { name: 'Blank 1' })).toHaveFocus()
-    await user.click(within(card).getByRole('button', { name: '适应' }))             // the bag fills the blank in use
-    expect(within(card).getByRole('textbox', { name: 'Blank 2' })).toHaveFocus()      // and moves on
-    await user.click(within(card).getByRole('button', { name: 'Show pinyin' }))
-    await play({ type: 'answered', id: 3, text: '?' },
-      line([['', '   他不太'], ['blank', '____'], ['quiet', '('], ['pinyin', 'shìyìng'], ['quiet', ')'], ['', '这里的'], ['blank', '____'], ['', '。']]), ask(4, []))
-    card = screen.getByRole('region', { name: 'Question' })
-    expect(within(card).getByRole('textbox', { name: 'Blank 1' })).toHaveValue('适应') // kept through the pinyin
-    expect(within(card).getByText('shìyìng')).toHaveClass('s-pinyin')
-    await user.type(within(card).getByRole('textbox', { name: 'Blank 2' }), '气候{Enter}')
-    expect(sent).toEqual([{ type: 'answer', id: 1, text: 'A' }, { type: 'answer', id: 2, text: '2 1' },
+    await play({ type: 'answered', id: 2, text: '2 1' }, exercise('cloze', { bag: ['适应', '气候'], parts: ['他不太', '这里的', '。'], pinyin: ['shìyìng', 'qìhòu'] }),
+      ask(3, []))
+    expect(screen.getByRole('textbox', { name: 'Blank 1' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: '适应' }))                   // the bag fills the blank in use
+    expect(screen.getByRole('textbox', { name: 'Blank 2' })).toHaveFocus()            // and moves on
+    expect(screen.queryByText('shìyìng')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show pinyin' }))
+    await play({ type: 'answered', id: 3, text: '?' }, ask(4, [], 'hide pinyin'))
+    expect(screen.getByRole('textbox', { name: 'Blank 1' })).toHaveValue('适应')      // kept through the pinyin
+    expect(screen.getByText('shìyìng').tagName).toBe('RT')                            // above the blank
+    await user.type(screen.getByRole('textbox', { name: 'Blank 2' }), '气候{Enter}')
+    await play({ type: 'dictation', text: '适应 气候', slips: [] })
+    expect(sent.filter((m) => m.type === 'answer')).toEqual([{ type: 'answer', id: 1, text: 'A' }, { type: 'answer', id: 2, text: '2 1' },
       { type: 'answer', id: 3, text: '?' }, { type: 'answer', id: 4, text: '适应 气候' }])
   })
 
@@ -243,7 +362,7 @@ describe('App', () => {
     await user.click(within(card).getByRole('button', { name: /想/ }))
     expect(sent).toContainEqual({ type: 'lookup', text: '想' })
     await play({ type: 'lookup', text: '材料', result: { ...word, word: '材料', status: 'deck', deck: 'review', keep: null } })
-    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('set to review today')
+    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('In your deck. Due today.')
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
@@ -313,7 +432,7 @@ describe('App', () => {
       { type: 'answered', id: 7, text: '因为他想去' })
     expect(screen.getByText('Checking your answer…')).toBeInTheDocument()
     await play({ type: 'section', key: 'grammar' }, { type: 'loading', job: { key: 'grammar', emoji: '📐', title: 'Grammar' } })
-    expect(screen.getByRole('status')).toHaveTextContent(/^Qwen is still writing Grammar1 of 3 written · 5 sIt opens by itself/)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Qwen is still writing Grammar1 of 3 written · 5 s$/)
     expect(tab(/Grammar/)).toBeEnabled()                                          // the lesson's own section
     await play({ type: 'loading', job: null },
       { type: 'material', done: 9, total: 9, jobs: [job('reading', 'Reading', 'ready', 3), job('grammar', 'Grammar', 'ready', 3),
@@ -321,4 +440,194 @@ describe('App', () => {
     expect(screen.queryByRole('img', { name: 'being written' })).toBeNull()
     expect(tab(/Practice/)).not.toHaveClass('unwritten')
   })
+
+  it('plans the Anki review, asks about the limits, then times it, before the results', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const ask = (id: number, data: object) => ({ ...question, id, section: 'anki', text: 'x', choices: [], data,
+      buttons: [{ label: 'continue', send: '', key: 'Enter' }] }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'anki' },
+      { type: 'line', section: 'anki', part: 'plan', spans: [['', '⏱️ The lesson took 26 min']] },
+      ask(1, { limits: { new: [10, 14], reviews: [100, 100], copy: false } }))
+    expect(screen.queryByText(/The lesson took/)).toBeNull()                       // drawn from data
+    expect(screen.getByRole('region', { name: 'Daily limits' })).toHaveTextContent('new cards 10 → 14')
+    await user.click(screen.getByRole('button', { name: 'Raise' }))
+    await play({ type: 'answered', id: 1, text: 'y' },
+      ask(2, { anki: { minutes: 29, session: 55, reviews: 40, new: 2, carried: 3, synced: true, learned: 26 * 60 } }))
+    const plan = screen.getByRole('region', { name: 'Anki review plan' })
+    expect(plan).toHaveTextContent('29 min left of your 55')
+    expect(plan).toHaveTextContent('For tomorrow3')
+    expect(plan).toHaveTextContent('Synced: ready on your phone')
+    await user.click(within(plan).getByRole('button', { name: 'Start' }))
+    await play({ type: 'answered', id: 2, text: '' }, { type: 'clock', total: 1560, key: 'anki', seconds: 0, running: true },
+      ask(3, { review: { minutes: 29, paused: false } }))
+    expect(screen.getByRole('img', { name: '29:00 left of 29 minutes' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /break/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    await play({ type: 'answered', id: 3, text: 'p' }, ask(4, { review: { minutes: 29, paused: true } }))
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await play({ type: 'answered', id: 4, text: '' }, { type: 'clock', total: 1560 + 1800, key: 'anki', seconds: 1800, running: true },
+      ask(5, { review: { minutes: 29, paused: false } }))
+    expect(screen.getByRole('img', { name: '1:00 over the 29 minutes' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(sent.map((m) => m.type === 'answer' && m.text)).toEqual(['y', '', 'p', '', ''])
+  })
+
+  it('shows the results as a row per step that opens it, a bar segment per question, and the flagged ones', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const result = (verdict: ResultData['verdict']) => ({ type: 'result', section: 'practice', how: 'exact', yours: '', answer: '对',
+      better: '', reason: '', why: '', clean: false, claimed_clean: false, verdict }) as ServerEvent
+    const ask = (n: number) => ({ type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate into Chinese',
+      n, total: 3, warmup: false, bag: [], en: 'x' }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, ask(1), result('good'), ask(2), result('flagged'),
+      ask(3), result('skipped'), { type: 'section', key: 'finish' },
+      { type: 'line', section: 'finish', part: 'results', spans: [['', '🎯 Result: 1/2 correct']] })
+    await user.click(screen.getByRole('button', { name: 'Results' }))
+    const results = screen.getByRole('region', { name: 'Results' })
+    expect(results).toHaveTextContent('1 of 2 right')
+    expect(screen.queryByText(/🎯/)).toBeNull()
+    const row = within(results).getByRole('button', { name: /^Practice: 1 of 2 right, 1 answered/ })
+    expect(row.querySelectorAll('.seg')).toHaveLength(3)
+    await user.click(within(results).getByRole('button', { name: /Practice, question 2/ }))
+    expect(screen.getByRole('region', { name: 'Question 2 of 3' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Flagged as a bad item' })).toBeInTheDocument()
+  })
+
+  it('colours a pair\'s other form apart, and the tutor says which question it is about', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'grammar' },
+      { type: 'grammar', section: 'grammar', name: '来得及/来不及', pattern: '', text: '4A-L05-T1', fragments: ['来得及', '来不及'],
+        negative: ['来不及'], sounds: [], meaning: '', structure: '', usage: [], examples: [], other_uses: '' } as ServerEvent)
+    expect(screen.getByText('来不及')).toHaveClass('pattern', 'negative')
+    expect(screen.getByText('来得及')).not.toHaveClass('negative')
+    await play({ type: 'section', key: 'practice' }, { type: 'question', section: 'practice', text: null, kind: 'translate',
+      title: 'Translate', n: 7, total: 8, warmup: false, bag: [], en: 'x' } as ServerEvent)
+    await user.click(screen.getByRole('button', { name: 'Tutor' }))
+    expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7')
+  })
+
+
+  it('comes back to the same page after a reload, not to the first warm-up question', async () => {
+    const result = { type: 'result', section: 'warmup', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '', reason: '',
+      why: '', clean: false, claimed_clean: false } as ServerEvent
+    const ask = (section: string, n: number) => ({ type: 'question', section, text: null, kind: 'translate', title: 'Translate',
+      n, total: 2, warmup: section === 'warmup', bag: [], en: `${section} ${n}` }) as ServerEvent
+    const lesson = [{ type: 'started' }, { type: 'section', key: 'intro' }, { type: 'line', section: 'intro', spans: [['', '📅 2026-12-27 · 4A-L05-T1']] },
+      { type: 'section', key: 'warmup' }, ask('warmup', 1), result, ask('warmup', 2), { ...result }] as ServerEvent[]
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    let { backend, play } = fake()
+    const first = render(<App backend={backend} />)
+    await play(...lesson, { type: 'section', key: 'reading' })
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /Go on/ }))
+    first.unmount();
+    ({ backend, play } = fake())
+    render(<App backend={backend} />)
+    await play(...lesson, { type: 'section', key: 'reading' })
+    expect(screen.queryByRole('region', { name: 'Question 1 of 2' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Warm-up done' })).toBeNull()
+  })
+
+  it('shows the learn time of the session and the step\'s time of its plan', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 }, { type: 'section', key: 'reading' },
+      { type: 'clock', total: 750, key: 'reading', seconds: 125, running: false })
+    expect(screen.getByRole('img', { name: '12:30 of 55 minutes' })).toBeInTheDocument()
+    expect(document.querySelector('.learn-step')).toHaveTextContent('Reading 2:05 of 6 min')
+    expect(screen.getByText('Paused')).toBeVisible()
+  })
+
+
+
+  it('takes ok, or the sentence left as it was, as "already right", and answers a reply in its missing line', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const ask = (id: number) => ({ ...question, id, section: 'practice', text: 'Answer', choices: [],
+      buttons: [{ label: 'skip', send: '', key: 'Enter' }] }) as ServerEvent
+    const fix = { type: 'question', section: 'practice', text: null, kind: 'fix', title: 'Correct the sentence', n: 1, total: 3,
+      warmup: false, bag: [], sentence: '我每天在厨房做饭。', en: 'I cook in the kitchen every day.', word: '厨房' } as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, fix, ask(1))
+    await user.click(screen.getByRole('button', { name: 'Check' }))                  // left as it was
+    await play({ type: 'answered', id: 1, text: 'ok' }, { ...fix, n: 2 } as ServerEvent, ask(2))
+    const line = screen.getByRole('textbox', { name: 'The sentence: edit it to fix it' })
+    await user.clear(line)
+    await user.type(line, 'ok{Enter}')
+    await play({ type: 'answered', id: 2, text: 'ok' },
+      { type: 'question', section: 'practice', text: null, kind: 'reply', title: 'Reply', n: 3, total: 3, warmup: false, bag: [],
+        lines: [{ speaker: 'A', zh: '你去哪儿？' }, { speaker: 'B', zh: null }], en: "I'm going to the kitchen." } as ServerEvent, ask(3))
+    await user.type(screen.getByRole('textbox', { name: 'The missing line' }), '我去厨房。{Enter}')
+    await play({ type: 'dictation', text: '我去厨房。', slips: [] })
+    expect(sent.filter((m) => m.type === 'answer').map((m) => m.type === 'answer' && m.text)).toEqual(['ok', 'ok', '我去厨房。'])
+  })
+
+
+  it('keeps the limits when asked to, and gives each step its time in the results', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'anki' },
+      { ...question, id: 1, section: 'anki', text: 'x', choices: [], buttons: [], data: { limits: { new: [10, 14], reviews: [100, 100], copy: true } } } as ServerEvent)
+    expect(screen.getByRole('region', { name: 'Daily limits' })).toHaveTextContent('its own options preset')
+    await user.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(sent).toEqual([{ type: 'answer', id: 1, text: 'n' }])
+    await play({ type: 'answered', id: 1, text: 'n' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 1, warmup: false, bag: [], en: 'x' },
+      { type: 'result', section: 'practice', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '', reason: '', why: '', clean: false, claimed_clean: false },
+      { type: 'clock', total: 600, key: 'practice', seconds: 420, running: false }, { type: 'section', key: 'finish' })
+    await user.click(screen.getByRole('button', { name: 'Results' }))
+    expect(screen.getByRole('button', { name: 'Practice: 1 of 1 right, 1 answered, 7 min' })).toBeInTheDocument()
+  })
+
+
+  it('colours the names in a question as the reading does, and writes a pattern\'s slot as a gap', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' },
+      { type: 'question', section: 'reading', text: null, kind: 'mcq', title: 'mcq', n: 1, total: 1, warmup: false, bag: [],
+        q: '安妮点了什么？', options: ['李文的米饭', '牛肉面'], names: { 安妮: 'who2', 李文: 'name' } } as ServerEvent,
+      { ...question, id: 1, section: 'reading', choices: ['A', 'B'] } as ServerEvent)
+    expect(screen.getByText('安妮')).toHaveClass('s-who2')
+    expect(screen.getByText('李文')).toHaveClass('s-name')
+    expect(screen.getByRole('button', { name: /李文的米饭/ })).toHaveTextContent('李文的米饭')
+    await play({ type: 'section', key: 'grammar' },
+      { type: 'grammar', section: 'grammar', name: '各×各的', pattern: '', text: '4A-L05-T3', fragments: ['各', '各的'],
+        sounds: [['各', 'gè']], meaning: 'Each their own.', structure: '', usage: [], examples: [], other_uses: '' } as ServerEvent)
+    const title = within(screen.getByRole('article', { name: 'Grammar: 各×各的' })).getByRole('heading')
+    expect(title).toHaveTextContent('各…各的')
+    expect(title).not.toHaveTextContent('×')
+  })
+
+  it('closes a look-up on another page, and says which words of a phrase are new today', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const mcq = (n: number) => ({ type: 'question', section: 'reading', text: null, kind: 'mcq', title: 'mcq', n, total: 2,
+      warmup: false, bag: [], q: `问题${n}`, options: ['甲', '乙'] }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'reading' }, mcq(1),
+      { type: 'lookup', text: '常来聚餐', result: { kind: 'phrase', text: '常来聚餐', translation: 'often come to eat together',
+        words: [{ word: '常', pinyin: 'cháng', gloss: 'often' }, { word: '聚餐', pinyin: 'jù cān', gloss: 'dine together', today: true }] } })
+    const card = screen.getByRole('dialog', { name: 'Look-up: 常来聚餐' })
+    expect(within(card).getByRole('button', { name: /聚餐/ })).toHaveTextContent("Today's new word")
+    expect(within(card).getByRole('button', { name: /常/ })).not.toHaveTextContent("Today's new word")
+    await play(mcq(2))
+    expect(screen.queryByRole('dialog')).toBeNull()                                 // it was about the question before
+  })
+
 })

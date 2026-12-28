@@ -160,6 +160,20 @@ def test_a_failed_check_says_so():
         assert lessons.screen.events[-1]["text"].startswith("⚠️ The lesson can't start")
 
 
+def test_dictation_checks_and_fixed_slips_over_the_websocket():
+    with tempfile.TemporaryDirectory() as d:
+        app, lessons = client(d)
+        with app.websocket_connect("/ws", headers=ME) as tab:
+            tab.send_json({"type": "dictation", "text": "他门是学生", "answer": False})
+            event = tab.receive_json()
+            assert event["type"] == "dictation" and event["text"] == "他门是学生"
+            assert [s["typed"] for s in event["slips"]] == ["门"]               # against the word list
+            tab.send_json({"type": "slip", "typed": "门", "picked": "们"})
+            tab.send_json({"type": "dictation", "text": "好", "answer": False})  # in order: the slip is in by now
+            tab.receive_json()
+        assert lessons.screen.slips[-1]["typed"] == "门" and lessons.screen.slips[-1]["picked"] == "们"
+
+
 def test_the_state_says_which_branch_and_commit_are_live():
     import subprocess
     with tempfile.TemporaryDirectory() as d:

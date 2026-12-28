@@ -25,6 +25,11 @@ class Prompt(str):
         return self
 
 
+def with_data(prompt, data):
+    """The same prompt carrying `data` (for the web page)."""
+    return Prompt(str(prompt), prompt.short, prompt.actions, prompt.progress, data)
+
+
 def indent(line, by="   "):
     """The line indented, keeping its short form, actions and data."""
     if isinstance(line, Prompt):

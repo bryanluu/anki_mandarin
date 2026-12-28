@@ -280,7 +280,8 @@ def apply_limits(anki, new_limit, review_limit, ask=input, out=print):
     sharers = [d for d in anki("deckNames") if d != DECK and anki("getDeckConfig", deck=d)["id"] == cfg["id"]]
     note = f" The preset '{cfg['name']}' is shared with {len(sharers)} other deck(s), so {DECK} gets its own copy." if sharers else ""
     question = f"Set daily limits for {DECK}: new {cur[0]} -> {new_limit}, reviews {cur[1]} -> {review_limit}?{note}"
-    answer = ask(Prompt(f"\n{question} [y/N] ", question, YES_NO))
+    limits = {"new": [cur[0], new_limit], "reviews": [cur[1], review_limit], "copy": bool(sharers)}
+    answer = ask(Prompt(f"\n{question} [y/N] ", question, YES_NO, data={"limits": limits}))
     if answer.strip().lower() not in ("y", "yes"):
         out("  Limits left as they were.")
         return False
@@ -335,8 +336,14 @@ def add_cards(day, cards, date, anki, deck_words, mark_done, out=print):
         return False, len(result["added"]), older
     out(f"  ✅ Verified {len(result['added'])} added, {len(result['skipped'])} skipped.")
     mark_done([s.id for s in day.sections])
-    out("  ✅ Day marked done: " + ", ".join(s.id for s in day.sections))
+    out("  ✅ " + day_done_line([s.id for s in day.sections]))
     return True, len(result["added"]), older
+
+
+def day_done_line(ids):
+    """One lesson day can hold two texts: say so, so it doesn't read as two lessons."""
+    texts = f"texts {ids[0]} and {ids[1]}" if len(ids) == 2 else ("text " if len(ids) == 1 else "texts ") + ", ".join(ids)
+    return f"Lesson day done: {texts}"
 
 
 def review_limit_warning(due, review_limit, n_new):

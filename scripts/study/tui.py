@@ -146,6 +146,16 @@ def wrap(line, width):
     return tuple(pad + line[start:end] for pad, start, end in cuts(line, width))
 
 
+def know_speakers(speakers):
+    """Give a text's speakers their colours before any of its lines is drawn, so a name in the scene above the
+    dialogue (在餐厅里，安妮…) already has the colour it gets when they speak."""
+    new = [f"{s}：" for s in speakers if f"{s}：" not in SPEAKERS]
+    for who in new:
+        SPEAKERS.setdefault(who, len(SPEAKERS))
+    if new:
+        _paint.cache_clear()   # lines drawn before now kept the old colours
+
+
 def paint(line):
     """One style per character: the line's own colour, with the parts that matter picked out."""
     return _paint(line, names.pattern())  # the pattern changes when you look up a new name

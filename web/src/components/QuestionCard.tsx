@@ -139,7 +139,7 @@ export function QuestionCard({ question, exercise, draft, late, onAnswer }: Prop
       {heading && <h2 className="question-text">{heading}</h2>}
       {question.data?.retry && (
         <p className="retry" role="alert">
-          {question.data.retry}. Nothing is counted until you do.
+          {question.data.retry}.
         </p>
       )}
       {options && (

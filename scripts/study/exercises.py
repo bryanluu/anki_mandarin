@@ -24,7 +24,7 @@ from prompts import STOP, Prompt, indent  # noqa: E402
 CJK = re.compile(r"[\u4e00-\u9fff]")
 STRIP = re.compile(r"[\s\u3000-\u303f!-/:-@\[-`{-~]")
 COUNTS = {"fill": 1, "rearrange": 2, "reply": 0, "translate": 3, "fix": 1}
-PROMPT_VERSION = 3  # bump when prompts change, so cached exercises are rebuilt
+PROMPT_VERSION = 4  # bump when prompts change, so cached exercises are rebuilt
 ORDER = ["mcq", "cloze", "fill", "rearrange", "reply", "translate", "fix"]
 TITLES = {"mcq": "Comprehension", "cloze": "Retell cloze", "fill": "Fill in the blank",
           "rearrange": "Rearrange the sentence", "reply": "Complete the dialogue",
@@ -78,8 +78,8 @@ def fix_prompt(words, count, feedback=None):
 Write {count} pairs of a Chinese sentence with one realistic learner mistake and its correction, each using one of these words:
 {_words_lines(words)}
 
-Reply with ONLY a JSON object: {{"items": [{{"wrong": "...", "right": "...", "why": "...", "word": "..."}}]}}
-Rules: the mistake is a single wrong word order, a wrong or missing word, or a wrong measure word. "right" is a natural sentence of at most 25 characters that contains the word exactly as written, and "wrong" differs from it only by that one mistake. "why" is one short English sentence explaining the fix. Both sentences must be things a native speaker could say in daily life, so avoid fixed expressions and interjections.{_tail(feedback)}"""
+Reply with ONLY a JSON object: {{"items": [{{"wrong": "...", "right": "...", "en": "...", "why": "...", "word": "..."}}]}}
+Rules: "en" is the English meaning of "right", so the learner knows which way to correct it. The mistake is a single wrong word order, a wrong or missing word, or a wrong measure word. "right" is a natural sentence of at most 25 characters that contains the word exactly as written, and "wrong" differs from it only by that one mistake. "why" is one short English sentence explaining the fix. Both sentences must be things a native speaker could say in daily life, so avoid fixed expressions and interjections.{_tail(feedback)}"""
 
 
 def check_fill(raw, names):
@@ -118,16 +118,16 @@ def check_translate(raw, names):
 
 
 def check_fix(raw, names):
-    wrong, right, why, word = (str(raw.get(k, "")).strip() for k in ("wrong", "right", "why", "word"))
+    wrong, right, why, word, en = (str(raw.get(k, "")).strip() for k in ("wrong", "right", "why", "word", "en"))
     if word not in names or word not in right:
         return None, "word must be one of the given words and appear in 'right'"
-    if not CJK.search(wrong) or not CJK.search(right) or len(right) > 30 or not why:
-        return None, "wrong and right must be Chinese sentences and why must be present"
+    if not CJK.search(wrong) or not CJK.search(right) or len(right) > 30 or not why or not en:
+        return None, "wrong and right must be Chinese sentences, and why and en must be present"
     if squash(wrong) == squash(right):
         return None, "'wrong' must differ from 'right'"
     if difflib.SequenceMatcher(None, squash(wrong), squash(right)).ratio() < 0.6:
         return None, "'wrong' must differ from 'right' by only one small mistake"
-    return {"kind": "fix", "word": word, "wrong": wrong, "right": right, "why": why}, None
+    return {"kind": "fix", "word": word, "wrong": wrong, "right": right, "en": en, "why": why}, None
 
 
 GENERATORS = {"fill": (fill_prompt, check_fill), "rearrange": (rearrange_prompt, check_rearrange),
@@ -360,7 +360,8 @@ def prompt_lines(item, pinyin=False):
         bag = bag_line(item)
         return [item["en"], *bag], f"Chinese sentence, using {item['word']}" if item.get("word") else "Chinese sentence"
     shown = item["right"] if item.get("clean") else item["wrong"]
-    return [shown, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
+    meaning = [f"({item['en']})"] if item.get("en") else []
+    return [shown, *meaning, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
                           "(it may have one mistake)")], \
         Prompt("The corrected sentence, or ok if nothing needs fixing", "The corrected sentence")
 
@@ -430,9 +431,9 @@ Learner's answer: {answer}
 {f"The answer must use the word {required}." if required else ""}
 Steps: 1) Translate the learner's answer into English as literally as you can ("reading"). 2) Compare that meaning with the task. 3) Choose a verdict:
 - "correct": natural Chinese with the same meaning as the reference. A different wording is fine.
-- "acceptable": the meaning is right and every required word is used correctly, but there is a small slip a native speaker would fix, such as a missing 了 or 的, a slightly wrong measure word, or a redundant particle.
+- "acceptable": the meaning is right and every required word is used correctly, but there is a small slip a native speaker would fix, such as a missing 了 or 的, a wrong measure word (个 instead of 条, 本 or 张), or a redundant particle.
 - "wrong": the meaning is different, a required word is missing or misused, there is a wrong or made-up word, the word order breaks Chinese grammar, or the sentence pattern is ungrammatical. Examples of "wrong": a time word placed after the verb (他练习每天), 是 placed before an adjective (厨房是大), 吗 on a statement, 他 instead of 她.
-Do not mark an answer wrong just because it differs from the reference or lacks 了, 的 or a measure word.
+Do not mark an answer wrong just because it differs from the reference, lacks 了 or 的, or uses the wrong measure word: a wrong measure word is always "acceptable" when everything else is right.
 "reason" is one short English sentence (you may quote Chinese words, never explain in Chinese). "better" is a natural corrected Chinese sentence when the verdict is acceptable or wrong, otherwise "".
 Reply with ONLY a JSON object: {{"reading": "...", "verdict": "correct", "reason": "...", "better": ""}}"""
 
@@ -513,6 +514,7 @@ def grade(item, response, llm=None):
 
 # -------------------------------------------------------------------- session
 
+TYPED_KINDS = ("cloze", "fill", "reply", "translate", "fix")  # answers typed in Chinese: dictation can slip
 EMOJI = {"mcq": "🧠", "cloze": "🧩", "fill": "✏️", "rearrange": "🔀", "reply": "💬", "translate": "🌐", "fix": "🔧"}
 
 
@@ -553,8 +555,32 @@ def question_data(item, n, total):
     elif k == "translate":
         data.update(en=item["en"], word=item.get("word", ""))
     else:
-        data.update(sentence=item["right"] if item.get("clean") else item["wrong"])
+        shown = item["right"] if item.get("clean") else item["wrong"]
+        data.update(sentence=shown, en=item.get("en", ""), word=required_word(item) or "")
     return data
+
+
+def required_word(item):
+    """The word an answer must use, checked before it is marked. A correction must keep the word it practises,
+    when the sentence shown has it (when the mistake is that word missing, saying so would give it away)."""
+    if item["kind"] == "translate":
+        return item.get("word")
+    if item["kind"] == "fix":
+        shown = item["right"] if item.get("clean") else item["wrong"]
+        return item.get("word") if item.get("word") and item["word"] in shown else None
+    return None
+
+
+MEASURE_WORDS = set("个条本张只件位双把台辆家间座棵朵块片杯瓶碗份节篇首封层段场次遍趟顿口头匹支根颗套部架所盒袋包斤")
+
+
+def measure_slip(yours, solution):
+    """The measure word of the solution that the answer has another one in place of (条 for 个), or ""."""
+    matcher = difflib.SequenceMatcher(None, yours, solution, autojunk=False)
+    for op, a1, a2, b1, b2 in matcher.get_opcodes():
+        if op == "replace" and a2 - a1 == b2 - b1 == 1 and solution[b1] in MEASURE_WORDS and yours[a1] in MEASURE_WORDS:
+            return solution[b1]
+    return ""
 
 
 def result_data(item, response, graded):
@@ -571,7 +597,8 @@ def result_data(item, response, graded):
     return {"verdict": verdict, "how": how, "yours": yours, "answer": answer,
             "better": "" if squash(better) == squash(answer) else better, "reason": judge.get("reason") or "",
             "why": item.get("why", "") if item["kind"] == "fix" and not item.get("clean") else "",
-            "clean": bool(item.get("clean")), "claimed_clean": bool(graded.get("claimed_clean"))}
+            "clean": bool(item.get("clean")), "claimed_clean": bool(graded.get("claimed_clean")),
+            "measure": measure_slip(yours, better or answer) if verdict in ("slip", "bad") else ""}
 
 
 def needs_more(item, response):
@@ -579,14 +606,23 @@ def needs_more(item, response):
     out the word being practised, is asked again rather than marked wrong: it's a slip of reading, not of
     Chinese."""
     said = response.strip()
-    if item["kind"] not in ("translate", "reply") or not said or said in (":q", "!") or said.startswith(("?", ":")):
+    if item["kind"] not in ("translate", "reply", "fix") or not said or said in (":q", "!") or said.startswith(("?", ":")):
+        return None
+    if item["kind"] == "fix" and claims_no_mistake(said):
         return None
     if not CJK.search(said):
         return "Answer in Chinese"
-    word = item.get("word") if item["kind"] == "translate" else None
+    word = required_word(item)
     if word and word not in said:
         return f"Your sentence doesn't use {word} yet: add it"
     return None
+
+
+def drawn_line(line, part="question", by="   "):
+    """A line the web page draws from data (a question's, or its verdict's), so it leaves it out: tagged `part`."""
+    line = indent(line, by)
+    return Prompt(line, line.short if isinstance(line, Prompt) else line, getattr(line, "actions", None) or [],
+                  getattr(line, "progress", None), {**(getattr(line, "data", None) or {}), "part": part})
 
 
 def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=print, lookup=None):
@@ -601,9 +637,10 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
         for i, item in enumerate(items, 1):
             lines, hint = prompt_lines(item)
             out(Prompt(f"\n{EMOJI[item['kind']]} {i}/{total} · {TITLES[item['kind']]}", progress=(i, total),
-                       data={"question": question_data(item, i, total)}))
+                       data={"question": question_data(item, i, total),
+                             "check": {"solution": expected_text(item) if item["kind"] in TYPED_KINDS else ""}}))
             for line in lines:
-                out(indent(line))
+                out(drawn_line(line))
             started = time.time()
             if lookup and item["kind"] == "mcq":
                 hint = Prompt(hint + ", or type a word you don't know", hint)
@@ -613,9 +650,9 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                 if not query and item["kind"] in HINT_KINDS:
                     pinyin, hinted = not pinyin, True
                     lines, hint = prompt_lines(item, pinyin)
-                    out("")
+                    out(drawn_line(""))
                     for line in lines:
-                        out(indent(line))
+                        out(drawn_line(line))
                     response = inp(answer_prompt(item, hint, pinyin, lookup))
                     continue
                 if not lookup:
@@ -672,9 +709,9 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                     said.append(f"   💡 {item['why']}")
             out(Prompt(said[0], data={"result": result_data(item, response, graded)}))
             for line in said[1:]:
-                out(line)
+                out(drawn_line(line, "result", by=""))
             run["items"].append({"n": len(run["items"]) + 1, "kind": item["kind"], "section": item.get("section"),
-                                 "response": response, "seconds": round(time.time() - started, 1),
+                                 "response": response, "seconds": round(time.time() - started, 1), "shown": [i, total],
                                  "item": item, **graded,
                                  **({"pinyin_hint": hinted} if item["kind"] in HINT_KINDS else {}),
                                  **({"warmup": item["warmup"]} if item.get("warmup") else {})})
@@ -684,10 +721,11 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
     return True
 
 
-def finish_run(run, log_path, date, finished, out=print):
+def finish_run(run, log_path, date, finished, out=print, summary=True):
     run["finished"] = finished
     log_run(log_path, date, run)
-    summarize(run, out)
+    if summary:
+        summarize(run, out)
 
 
 def run_session(result, log_path, date, llm=generate_json, inp=input, out=print):
