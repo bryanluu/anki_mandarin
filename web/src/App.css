@@ -318,3 +318,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .lookup-ask button { display: block; min-height: 40px; padding: 0.35rem 0.85rem; background: none; border: none;
   color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .lookup-ask button span { font-weight: 700; }
+
+/* What's live: quiet, and never wider than the screen. */
+.footer__live { font-family: ui-monospace, monospace; font-size: 0.75rem; opacity: 0.7; overflow-wrap: anywhere; }
+.footer__live a { color: inherit; }

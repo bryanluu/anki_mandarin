@@ -160,6 +160,26 @@ def test_a_failed_check_says_so():
         assert lessons.screen.events[-1]["text"].startswith("⚠️ The lesson can't start")
 
 
+def test_the_state_says_which_branch_and_commit_are_live():
+    import subprocess
+    with tempfile.TemporaryDirectory() as d:
+        repo = Path(d) / "repo"
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)  # noqa: E731
+        repo.mkdir()
+        git("init", "-q", "-b", "feature/AM-1_x")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+        got = srv.live_version(repo)
+        assert got["branch"] == "feature/AM-1_x" and len(got["commit"]) >= 7 and len(got["sha"]) == 40
+        assert got["sha"].startswith(got["commit"])
+        assert srv.live_version(Path(d) / "not-a-repo") is None
+        before, srv.services = srv.services, lambda: {"anki": True, "ollama": True}
+        try:
+            app, _ = client(d, dev=True, version={"branch": "main", "commit": "abc1234", "sha": "abc1234" + "0" * 33})
+            assert app.get("/api/state").json()["version"]["branch"] == "main"
+        finally:
+            srv.services = before
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]
     for name, fn in tests:
