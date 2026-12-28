@@ -274,7 +274,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
         <p className="retry" role="alert">{problem ?? (question?.data?.word ? `Add ${question.data.word}.` : `${question?.data?.retry}.`)}</p>
       )}
       {slips && slips.length > 0 && (
-        <div className="slip-check" role="group" aria-label="Which did you mean?">
+        <div className="slip" role="group" aria-label="Which did you mean?">
           <p>Dictation may have misheard <b lang="zh">{slips[0].typed}</b> {slips[0].choices.find(([c]) => c === slips[0].typed)?.[1]}. Which did you mean?</p>
           <div className="slip-choices">
             {slips[0].choices.map(([c, py]) => (

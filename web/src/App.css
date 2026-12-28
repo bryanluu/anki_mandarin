@@ -405,9 +405,9 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .option.chosen .letter { background: var(--accent); color: var(--panel); }
 .option:disabled { opacity: 0.7; }
 /* Dictation: which sound was meant. */
-.slip-check { padding: 0.7rem 0.9rem; border-radius: 12px; background: color-mix(in srgb, var(--slip) 10%, var(--panel));
+.slip { padding: 0.7rem 0.9rem; border-radius: 12px; background: color-mix(in srgb, var(--slip) 10%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--slip) 35%, transparent); animation: turn var(--calm) var(--ease); }
-.slip-check p { margin: 0 0 0.5rem; }
+.slip p { margin: 0 0 0.5rem; }
 .slip-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .slip-choice span { font-size: 1.3rem; }
 .slip-choice small { color: var(--muted); }
