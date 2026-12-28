@@ -290,6 +290,31 @@ def test_a_pause_before_the_review_counts_nowhere():
     assert f.pause_before_review(lambda p="": "p", [].append, lambda: next(clock)) == 900
 
 
+def test_a_pause_in_the_review_is_not_timed_and_the_page_gets_the_plan():
+    prompts, presses = [], iter(["p", "", ""])
+
+    def inp(prompt=""):
+        prompts.append(prompt)
+        return next(presses) if "finished the review" in str(prompt) or "go on" in str(prompt) else ""
+    with tempfile.TemporaryDirectory() as d:
+        result, out, *_ = run(d, [], inp=inp)
+    start = next(p for p in prompts if "start the review (p" in str(p))
+    assert set(start.data["anki"]) == {"minutes", "session", "reviews", "new", "carried", "synced", "learned"}
+    review = [p.data["review"] for p in prompts if getattr(p, "data", None) and "review" in p.data]
+    assert [r["paused"] for r in review] == [False, True, False] and result["paused_seconds"] > 0
+    assert "anki" not in result["timing"]["ignored"]
+
+
+def test_on_the_web_the_results_come_after_the_review():
+    import web_screen  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as d:
+        _, out, *_ = run(d, [], screen=web_screen.WebScreen())
+    assert out.index("Time to start the day's Anki review") < out.index("🎯 Result")
+    with tempfile.TemporaryDirectory() as d:
+        _, out, *_ = run(d, [])
+    assert out.index("🎯 Result") < out.index("Time to start the day's Anki review")
+
+
 def test_anki_minutes_override_and_clamps():
     p = f.Pacer(clock=Clock(step=60))
     p.start("reading")

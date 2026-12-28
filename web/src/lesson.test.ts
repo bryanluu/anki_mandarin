@@ -29,6 +29,18 @@ describe('reduce', () => {
     expect(state.entries.reading[0]).toMatchObject({ kind: 'question', answer: 'B' })
   })
 
+  it('keeps the learn-time clock, the last dictation check and the part a line belongs to', () => {
+    let state = run({ type: 'clock', total: 600, key: 'reading', seconds: 30, running: true })
+    expect(state.clock).toEqual({ total: 600, key: 'reading', seconds: 30, running: true, version: 1 })
+    state = reduce(state, { type: 'clock', total: 630, key: null, seconds: 0, running: false })
+    expect(state.clock).toMatchObject({ running: false, version: 2 })
+    state = reduce(state, { type: 'dictation', text: '这个路很款', slips: [{ at: 4, typed: '款', choices: [['宽', 'kuān']] }] })
+    expect(state.dictation?.slips[0].typed).toBe('款')
+    state = reduce(state, { type: 'line', section: 'practice', spans: [['', '   ❌ Answer']], part: 'result' })
+    expect(state.entries.practice[0]).toMatchObject({ kind: 'line', part: 'result' })
+    expect(reduce({ ...state, clock: { ...state.clock!, running: true } }, { type: 'ended', text: '', slept: false }).clock?.running).toBe(false)
+  })
+
   it('replaces "thinking" with the tutor\'s answer', () => {
     const state = run({ type: 'tutor', question: '和?', answer: null }, { type: 'tutor', question: '和?', answer: 'and' })
     expect(state.tutor).toEqual([{ question: '和?', answer: 'and' }])

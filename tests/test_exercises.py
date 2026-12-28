@@ -266,6 +266,24 @@ def test_a_translation_without_its_word_or_in_no_chinese_is_asked_again():
     assert e.needs_more({**item, "kind": "reply"}, "我需要东西。") is None and e.needs_more({**item, "kind": "fix"}, "ok") is None
 
 
+def test_a_correction_must_keep_its_word_when_the_sentence_shows_it():
+    fix = {"kind": "fix", "word": "厨房", "wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "en": "e", "why": "w"}
+    assert e.required_word(fix) == "厨房" and e.needs_more(fix, "我每天做饭。") == "Your sentence doesn't use 厨房 yet: add it"
+    assert e.needs_more(fix, "我每天在厨房做饭。") is None and e.needs_more(fix, "对") is None
+    hidden = {**fix, "wrong": "我每天在做饭。"}           # the mistake is the missing word: don't give it away
+    assert e.required_word(hidden) is None and e.needs_more(hidden, "我每天做饭。") is None
+    assert e.question_data(fix, 1, 1)["word"] == "厨房" and e.question_data(hidden, 1, 1)["word"] == ""
+
+
+def test_a_wrong_measure_word_is_named_in_the_result():
+    assert e.measure_slip("这个路很宽。", "这条路很宽。") == "条" and e.measure_slip("这路很宽。", "这条路很宽。") == ""
+    assert e.measure_slip("我买了两本书。", "我买了两本书。") == "" and e.measure_slip("他很大。", "他很高。") == ""
+    item = {"kind": "translate", "word": "宽", "zh": "这条路很宽。", "en": "e"}
+    graded = {"correct": True, "verdict": "acceptable", "how": "judge", "expected": "这条路很宽。",
+              "judge": {"reason": "条 for roads", "better": ""}}
+    assert e.result_data(item, "这个路很宽。", graded)["measure"] == "条"
+
+
 def test_questions_and_results_carry_their_data():
     items = [{"kind": "rearrange", "chunks": ["我", "在", "家"], "shuffled": ["在", "家", "我"], "zh": "我在家", "en": "I am home"},
              {"kind": "fill", "word": "材料", "zh": "我要材料。", "en": "I need it", "pinyin": "cáiliào", "bag": ["材料", "厨房"]},

@@ -246,6 +246,54 @@ def test_selected_text_is_looked_up_with_the_lessons_lookup_and_ticks_go_to_ever
     assert screen.lookup is None
 
 
+def test_question_and_result_lines_are_marked_and_the_solution_is_never_sent():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.section("practice")
+    data = {"question": {"kind": "fix", "n": 1, "total": 1}, "check": {"solution": "这条路很宽。"}}
+    screen.out(Prompt("🔧 1/1 · Correct the sentence", data=data))
+    screen.out(Prompt("   这个路很款。", data={"part": "question"}))       # exercises.drawn_line
+    screen.out("   🚫 Practice's time won't count.")                     # not the question's: shown
+    assert "这条路很宽" not in str(seen) and screen.solution == "这条路很宽。"
+    screen.out(Prompt("   ❌ Answer: 这条路很宽。", data={"result": {"verdict": "bad"}}))
+    screen.out(Prompt("      More natural: 这条路很宽。", data={"part": "result"}))   # exercises.drawn_line
+    screen.out("")
+    screen.out("🎯 Result: 0/1 correct")
+    parts = [(e.get("part"), "".join(t for _, t in e["spans"])) for e in of(seen, "line")]
+    assert parts[:4] == [("question", "🔧 1/1 · Correct the sentence"), ("question", "   这个路很款。"),
+                         (None, "   🚫 Practice's time won't count."), ("result", "   ❌ Answer: 这条路很宽。")]
+    assert parts[4] == ("result", "      More natural: 这条路很宽。")
+    assert parts[-1] == (None, "🎯 Result: 0/1 correct") and screen.solution == ""
+
+
+def test_dictation_slips_against_the_solution_or_the_word_list_and_fixes_are_kept():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.out(Prompt("🌐 1/1", data={"question": {"kind": "translate"}, "check": {"solution": "这条路很宽。"}}))
+    screen.check_dictation("这个路很款。", against_solution=True)
+    assert [s["typed"] for s in of(seen, "dictation")[-1]["slips"]] == ["款"]
+    screen.check_dictation("我想去鞋校学习")
+    assert of(seen, "dictation")[-1]["text"] == "我想去鞋校学习" and of(seen, "dictation")[-1]["slips"][0]["typed"] == "鞋"
+    screen.slip("款", "宽")
+    assert screen.slips == [{"typed": "款", "picked": "宽", "section": None}]
+
+
+def test_the_learn_time_clock():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    now = [100.0]
+    pacer = f.Pacer(clock=lambda: now[0], screen=screen)
+    pacer.earlier = 600
+    pacer.start("reading")
+    now[0] += 30
+    pacer.stop()                      # waiting for Qwen
+    pacer.start("reading")
+    now[0] += 15
+    pacer.start("words")
+    clocks = [(e["total"], e["key"], e["seconds"], e["running"]) for e in of(seen, "clock")]
+    assert clocks == [(600, "reading", 0, True), (630, None, 0, False), (630, "reading", 30, True), (645, "words", 0, True)]
+
+
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in tests:
