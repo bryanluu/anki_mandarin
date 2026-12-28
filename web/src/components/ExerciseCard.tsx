@@ -153,11 +153,11 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
       focused.current = after < 0 ? i : after
       inputs.current[focused.current]?.focus()
     } else {
-      // at the cursor, or over the selected text; the end if the box was never touched
-      const text = values[0], end = text.length
-      const [from, to] = (caret.current ?? [end, end]).map((n) => Math.min(n, end))
+      // in at the cursor, or over the selected text; a box never touched has no cursor yet, so then at the end
+      const text = values[0], length = text.length
+      const [from, to] = (caret.current ?? [length, length]).map((n) => Math.min(n, length))
       set(0, text.slice(0, from) + word + text.slice(to))
-      const after = from + word.length
+      const after = from + word.length   // the cursor goes just after the word, wherever that is
       caret.current = [after, after]
       const box = inputs.current[0]
       box?.focus()
