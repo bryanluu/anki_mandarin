@@ -57,7 +57,7 @@ export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
             <p className="lookup-example"><span lang="zh">{r.example.zh}</span><br /><span className="muted">{r.example.en}</span></p>
           )}
           {r.status === 'deck' && <p className="lookup-status">📚 In your deck. {IN_DECK[r.deck ?? 'unknown']}</p>}
-          {r.status === 'today' && <p className="lookup-status">🆕 One of today's new words: you'll learn it in a moment, so no card is needed.</p>}
+          {r.status === 'today' && <p className="lookup-status">🆕 One of today's new words.</p>}
           {r.status === 'new' && (
             <label className="lookup-keep">
               <input type="checkbox" checked={kept[r.word] ?? r.keep ?? false} onChange={(e) => onKeep(r.word, e.target.checked)} />
@@ -76,7 +76,7 @@ export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
                 <li key={w.word}>
                   <button type="button" onClick={() => onLookup(w.word)}>
                     <span lang="zh">{w.word}</span> <span className="word-pinyin">{w.pinyin}</span> <span className="muted">{w.gloss}</span>
-                    {w.today && <span className="lookup-today">🆕 Today's new word: you'll learn it in a moment</span>}
+                    {w.today && <span className="lookup-today">🆕 Today's new word</span>}
                   </button>
                 </li>
               ))}
