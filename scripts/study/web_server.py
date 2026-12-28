@@ -21,6 +21,7 @@ Each open tab has a WebSocket: the screen's events go out on it, and answers com
 import argparse
 import asyncio
 import json
+import subprocess
 import sys
 import threading
 import traceback
@@ -40,6 +41,18 @@ from telegram_chat import plain
 from web_screen import WebScreen
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def live_version(repo=ROOT):
+    """The branch and short commit this server runs, read once at start, so the page can say what is live
+    (e.g. while Bryan tests a feature branch). None outside a git checkout."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=5,
+                              check=True).stdout.strip()
+    try:
+        return {"branch": git("rev-parse", "--abbrev-ref", "HEAD"), "commit": git("rev-parse", "--short", "HEAD")}
+    except (OSError, subprocess.SubprocessError):
+        return None
 LOGS = ROOT / "data" / "study_logs"
 DIST = ROOT / "web" / "dist"            # the built React app (npm run build in web/)
 CONFIG = Path.home() / ".config" / "anki_mandarin" / "web.json"
@@ -175,14 +188,16 @@ class Built(StaticFiles):
         return response
 
 
-def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None):
+def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None, version=None):
     lessons = lessons or Lessons()
+    version = version if version is not None else live_version()
     screen = lessons.screen
 
     async def state(request):
         status = await asyncio.to_thread(services)       # blocking HTTP calls: off the event loop
         here = lessons.running()
-        return JSONResponse({"running": "the browser" if here else lesson_guard.running(), "here": here, **status})
+        return JSONResponse({"running": "the browser" if here else lesson_guard.running(), "here": here, **status,
+                             "version": version})
 
     async def get_history(request):
         return JSONResponse(await asyncio.to_thread(history, logs))

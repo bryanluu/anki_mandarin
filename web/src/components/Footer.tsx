@@ -5,7 +5,8 @@ export const SOURCE = 'https://github.com/bryanluu/anki_mandarin'
 // read during render doesn't (the linter's "purity" rule).
 const YEAR = new Date().getFullYear()
 
-export function Footer() {
+/** `live`: the branch and commit the server runs, so you can tell what you're testing. The demo has none. */
+export function Footer({ live }: { live?: { branch: string; commit: string } | null }) {
   return (
     <footer className="footer">
       <a className="footer__link" href={SOURCE} target="_blank" rel="noopener noreferrer">
@@ -15,6 +16,7 @@ export function Footer() {
         <span className="visually-hidden">(opens in a new tab)</span>
       </a>
       <span>© {YEAR} Bryan Luu</span>
+      {live && <span className="footer__live" title="The branch and commit the server runs">{live.branch} · {live.commit}</span>}
     </footer>
   )
 }

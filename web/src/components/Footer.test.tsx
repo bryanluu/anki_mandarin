@@ -15,4 +15,11 @@ describe('Footer', () => {
     render(<Footer />)
     expect(screen.getByText(`© ${new Date().getFullYear()} Bryan Luu`)).toBeInTheDocument()
   })
+
+  it('says which branch and commit the server runs, and nothing when it does not know', () => {
+    const { rerender } = render(<Footer live={{ branch: 'feature/AM-177_web-lesson', commit: 'df57757' }} />)
+    expect(screen.getByText('feature/AM-177_web-lesson · df57757')).toBeInTheDocument()
+    rerender(<Footer live={null} />)
+    expect(screen.queryByText(/·/)).toBeNull()
+  })
 })

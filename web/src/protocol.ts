@@ -164,6 +164,8 @@ export interface Status {
   here: boolean
   anki: boolean
   ollama: boolean
+  /** The branch and short commit the server runs (null outside a git checkout). */
+  version?: { branch: string; commit: string } | null
 }
 
 export interface Part {
