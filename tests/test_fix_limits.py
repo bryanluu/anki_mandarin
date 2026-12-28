@@ -13,10 +13,14 @@ FIX = {"kind": "fix", "word": "适应", "wrong": "我花了两个月才适应到
        "why": "适应 takes its object directly, without 到."}
 
 
-def ask(item, answer):
+def no_judge(prompt):
+    raise AssertionError("Qwen must not be asked")
+
+
+def ask(item, answer, llm=no_judge):
     run, out = e.new_run(), []
     with tempfile.TemporaryDirectory() as d:
-        e.ask_items([item], run, Path(d) / "l.json", "d", None, lambda p="": answer, out.append)
+        e.ask_items([item], run, Path(d) / "l.json", "d", llm, lambda p="": answer, out.append)
     return run["items"][0], "\n".join(out)
 
 
@@ -42,11 +46,27 @@ def test_ok_on_a_clean_sentence_is_correct_and_enter_skips():
         assert got["correct"] and got["claimed_clean"] and "nothing needed fixing" in text, answer
 
 
-def test_retyping_a_clean_sentence_is_accepted_but_changing_it_is_not():
+def test_retyping_a_clean_sentence_is_right_without_qwen():
     got, _ = ask(dict(FIX, clean=True), FIX["right"])
-    assert got["correct"]
-    got, text = ask(dict(FIX, clean=True), "我花了两个月才适应到这里的生活。")
-    assert not got["correct"] and "already correct" in text
+    assert got["correct"] and got["how"] == "exact"
+
+
+def test_changing_a_clean_sentence_is_judged_on_its_meaning():
+    prompts = []
+    def judge(verdict, reason):
+        def llm(prompt):
+            prompts.append(prompt)
+            return {"reading": "x", "verdict": verdict, "reason": reason, "better": ""}
+        return llm
+    better = "我花了两个月才适应了这里的生活。"       # changed, still right (Bryan's 更好 for 比较好, 2026-12-28)
+    got, text = ask(dict(FIX, clean=True), better, judge("correct", "Same meaning, natural."))
+    assert got["correct"] and got["how"] == "judge" and "It was already correct" in text and "Same meaning" in text
+    assert "already correct, with nothing to fix" in prompts[0] and FIX["right"] in prompts[0]   # the judge is told
+    got, text = ask(dict(FIX, clean=True), better, judge("acceptable", "A redundant 了."))
+    assert got["correct"] and "🟡" in text
+    got, text = ask(dict(FIX, clean=True), FIX["wrong"], judge("wrong", "适应 takes no 到."))
+    assert not got["correct"] and "already correct" in text and "适应 takes no 到" in text and got["missed"] == ["适应"]
+    assert e.result_data(dict(FIX, clean=True), FIX["wrong"], got)["verdict"] == "bad"
 
 
 def test_ok_on_a_sentence_with_a_mistake_is_wrong_and_explained():

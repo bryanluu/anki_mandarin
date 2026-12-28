@@ -421,7 +421,9 @@ def judge_prompt(item, answer):
             "reply": "Write the missing line of this dialogue (its meaning in English: " + str(item.get("en")) + "):\n"
                      + "\n".join(f"{t['speaker']}：{'____' if i == item['blank'] else t['zh']}" for i, t in enumerate(item.get("lines", []))),
             "translate": f"Translate into Chinese: {item.get('en')}",
-            "fix": f"Correct the mistake in this sentence: {item.get('wrong')}"}[k]
+            "fix": (f"This sentence was already correct, with nothing to fix: {item.get('right')} The learner rewrote it "
+                    "anyway. Grade the rewrite: is it still natural Chinese with the same meaning?") if item.get("clean")
+                   else f"Correct the mistake in this sentence: {item.get('wrong')}"}[k]
     required = item.get("word")
     return f"""You grade a Mandarin learner's answer to an HSK 4 exercise. Be fair, like a friendly teacher.
 Task: {task}
@@ -469,10 +471,8 @@ def grade(item, response, llm=None):
     if k == "fix" and claims_no_mistake(response):
         result.update(claimed_clean=True, correct=bool(item.get("clean")), missed=[] if item.get("clean") else [item["word"]])
         return result
-    if k == "fix" and item.get("clean"):  # it was already right, so only the sentence itself is accepted
-        result.update(correct=squash(response) == squash(item["right"]), missed=[item["word"]])
-        result["correct"] and result.update(missed=[])
-        return result
+    if k == "fix" and item.get("clean") and squash(response) == squash(item["right"]):
+        return result | {"correct": True}   # left as it was: right, no Qwen needed
     if k == "mcq":
         result["correct"] = response.upper()[:1] == item["answer"]
         return result
@@ -643,10 +643,18 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
             else:
                 graded = grade(item, response, llm)
                 if item["kind"] == "fix" and (item.get("clean") or graded.get("claimed_clean")):
-                    if graded["correct"]:
+                    if graded["correct"] and graded["how"] == "judge":   # changed, but still right
+                        said.append(f"   {'🟡' if graded.get('verdict') == 'acceptable' else '✅'} Accepted: "
+                                    f"{graded['judge'].get('reason', '')}")
+                        said.append(f"      It was already correct: {item['right']}")
+                    elif graded["correct"]:
                         said.append("   ✅ Correct, nothing needed fixing" + (": the sentence was already right" if not graded.get("claimed_clean") else ""))
                     elif item.get("clean"):
                         said.append(f"   ❌ That sentence was already correct, nothing to fix: {item['right']}")
+                        if graded["how"] == "judge" and (graded["judge"] or {}).get("reason"):
+                            said.append(f"   🧐 Your change: {graded['judge']['reason']}")
+                        if graded["how"] == "judge_failed":
+                            said.append("   ⚠️ Qwen could not judge this one, counted as wrong (see the log).")
                     else:
                         said.append(f"   ❌ There was a mistake. Answer: {item['right']}")
                         said.append(f"   💡 {item['why']}")

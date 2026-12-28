@@ -26,6 +26,11 @@ def translate(en, zh, word):
     return {"kind": "translate", "en": en, "zh": zh, "word": word}
 
 
+def clean_fix(right, word):
+    """A correction question whose sentence was already right (the learner rewrote it anyway)."""
+    return {"kind": "fix", "word": word, "right": right, "wrong": right, "clean": True, "why": ""}
+
+
 def reply(lines, blank, en):
     return {"kind": "reply", "lines": lines, "blank": blank, "zh": lines[blank]["zh"], "en": en}
 
@@ -48,6 +53,10 @@ CASES = [
      "太好了！要是需要帮忙告诉我给你加油。", ("wrong", "acceptable")),  # from a real run: garbled
     (reply(DIALOGUE_2, 2, "That's great! Tell me if you need help, I'll cheer for you."),
      "太好了！需要帮忙的话就告诉我，我给你加油。", R),
+    # Already-correct sentences the learner changed anyway (AM-167): from real runs, 2026-12-26 and 2026-12-28
+    (clean_fix("我个人觉得这个办法比较好。", "个人"), "我个人觉得这个办法更好。", R),
+    (clean_fix("我今天吃了一顿早餐，很饱。", "顿"), "我今天吃了一顿早餐，我很饱了。", R),
+    (clean_fix("我个人觉得这个办法比较好。", "个人"), "我觉得个人这个办法比较好。", ("wrong",)),   # 个人 moved: breaks it
 ]
 
 
