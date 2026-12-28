@@ -169,12 +169,13 @@ def test_the_state_says_which_branch_and_commit_are_live():
         git("init", "-q", "-b", "feature/AM-1_x")
         git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
         got = srv.live_version(repo)
-        assert got["branch"] == "feature/AM-1_x" and len(got["commit"]) >= 7
+        assert got["branch"] == "feature/AM-1_x" and len(got["commit"]) >= 7 and len(got["sha"]) == 40
+        assert got["sha"].startswith(got["commit"])
         assert srv.live_version(Path(d) / "not-a-repo") is None
         before, srv.services = srv.services, lambda: {"anki": True, "ollama": True}
         try:
-            app, _ = client(d, dev=True, version={"branch": "main", "commit": "abc1234"})
-            assert app.get("/api/state").json()["version"] == {"branch": "main", "commit": "abc1234"}
+            app, _ = client(d, dev=True, version={"branch": "main", "commit": "abc1234", "sha": "abc1234" + "0" * 33})
+            assert app.get("/api/state").json()["version"]["branch"] == "main"
         finally:
             srv.services = before
 

@@ -321,3 +321,4 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 
 /* What's live: quiet, and never wider than the screen. */
 .footer__live { font-family: ui-monospace, monospace; font-size: 0.75rem; opacity: 0.7; overflow-wrap: anywhere; }
+.footer__live a { color: inherit; }

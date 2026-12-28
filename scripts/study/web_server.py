@@ -50,7 +50,8 @@ def live_version(repo=ROOT):
         return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=5,
                               check=True).stdout.strip()
     try:
-        return {"branch": git("rev-parse", "--abbrev-ref", "HEAD"), "commit": git("rev-parse", "--short", "HEAD")}
+        return {"branch": git("rev-parse", "--abbrev-ref", "HEAD"), "commit": git("rev-parse", "--short", "HEAD"),
+                "sha": git("rev-parse", "HEAD")}   # the full hash, for the page's link to the commit
     except (OSError, subprocess.SubprocessError):
         return None
 LOGS = ROOT / "data" / "study_logs"

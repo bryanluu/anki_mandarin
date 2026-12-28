@@ -159,13 +159,21 @@ export type ClientMessage =
   | { type: 'lookup'; text: string }
   | { type: 'keep'; word: string; keep: boolean }
 
+/** What the server runs: its branch, and its commit as a short and a full hash. */
+export interface Live {
+  branch: string
+  commit: string
+  sha: string
+}
+
 export interface Status {
   running: string | null
   here: boolean
   anki: boolean
   ollama: boolean
   /** The branch and short commit the server runs (null outside a git checkout). */
-  version?: { branch: string; commit: string } | null
+  version?: Live | null
+
 }
 
 export interface Part {
