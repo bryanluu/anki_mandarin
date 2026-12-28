@@ -242,7 +242,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
               {l.zh !== null ? <Spans spans={named(l.zh, exercise.names)} /> : (asking
                 ? <input ref={(el) => { inputs.current[0] = el }} className="line-input" value={values[0]} aria-label="The missing line"
                     autoComplete="off" onChange={(e) => set(0, e.target.value)}
-          onSelect={(e) => { const { selectionStart: a, selectionEnd: b } = e.currentTarget; caret.current = [a ?? 0, b ?? a ?? 0] }} onKeyDown={(e) => e.key === 'Enter' && check()} />
+                    onSelect={(e) => { const { selectionStart: a, selectionEnd: b } = e.currentTarget; caret.current = [a ?? 0, b ?? a ?? 0] }} onKeyDown={(e) => e.key === 'Enter' && check()} />
                 : <span className="missing-line">{exercise.en}</span>)}
             </p>
           ))}
