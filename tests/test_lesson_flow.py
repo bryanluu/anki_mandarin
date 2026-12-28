@@ -290,6 +290,31 @@ def test_a_pause_before_the_review_counts_nowhere():
     assert f.pause_before_review(lambda p="": "p", [].append, lambda: next(clock)) == 900
 
 
+def test_a_pause_in_the_review_is_not_timed_and_the_page_gets_the_plan():
+    prompts, presses = [], iter(["p", "", ""])
+
+    def inp(prompt=""):
+        prompts.append(prompt)
+        return next(presses) if "finished the review" in str(prompt) or "go on" in str(prompt) else ""
+    with tempfile.TemporaryDirectory() as d:
+        result, out, *_ = run(d, [], inp=inp)
+    start = next(p for p in prompts if "start the review (p" in str(p))
+    assert set(start.data["anki"]) == {"minutes", "session", "reviews", "new", "carried", "synced", "learned"}
+    review = [p.data["review"] for p in prompts if getattr(p, "data", None) and "review" in p.data]
+    assert [r["paused"] for r in review] == [False, True, False] and result["paused_seconds"] > 0
+    assert "anki" not in result["timing"]["ignored"]
+
+
+def test_on_the_web_the_results_come_after_the_review():
+    import web_screen  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as d:
+        _, out, *_ = run(d, [], screen=web_screen.WebScreen())
+    assert out.index("Time to start the day's Anki review") < out.index("🎯 Result")
+    with tempfile.TemporaryDirectory() as d:
+        _, out, *_ = run(d, [])
+    assert out.index("🎯 Result") < out.index("Time to start the day's Anki review")
+
+
 def test_anki_minutes_override_and_clamps():
     p = f.Pacer(clock=Clock(step=60))
     p.start("reading")
@@ -355,6 +380,39 @@ def test_reading_survives_a_missing_scene():
     f.reading({"items": [item]}, [], lambda items: True, Stub(), shown.append)
     assert any("你好" in s for s in shown)
 
+
+
+def test_a_pairs_other_form_is_sent_to_colour_apart():
+    assert f.negative_forms({"name": "来得及/来不及", "pattern": "来得及 / 来不及"}) == ["来不及"]
+    assert f.negative_forms({"name": "不是……而是……", "pattern": "不是……，而是……"}) == []
+
+
+def test_the_tutor_sees_the_run_it_is_in():
+    class Tutor:
+        day = run = None
+        record = []
+    tutor = Tutor()
+    with tempfile.TemporaryDirectory() as d:
+        result, *_ = run(d, [""] * 60, tutor=tutor)
+    assert tutor.run is result and result["tutor"] is tutor.record
+
+def test_waiting_for_qwen_at_a_question_is_not_study_time():
+    now = [100.0]
+    told = []
+    class Clock:
+        def section(self, key): told.append(("section", key))
+        def learn_time(self, total, key, mine, running): told.append((round(total), key, running))
+    p = f.Pacer(clock=lambda: now[0], screen=Clock())
+    p.start("practice")
+    now[0] += 30
+    def judge(prompt):
+        now[0] += 20              # Qwen marking the answer
+        return {"verdict": "correct"}
+    assert p.untimed(judge)("x") == {"verdict": "correct"}
+    now[0] += 10
+    assert round(p.learned("practice")) == 40 and p._open[0] == "practice"
+    assert (30, "practice", True) in told and told.count(("section", "practice")) == 1   # the screen stays put
+    assert any(t == (30, None, False) for t in told)                                    # stopped while it waited
 
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]

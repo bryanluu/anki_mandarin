@@ -58,6 +58,7 @@ def test_notes_are_cached_and_problems_reported():
 def test_fragments_are_the_chinese_of_the_pattern():
     assert set(g.fragments({"pattern": "不是……，而是……"})) == {"不是", "而是"}
     assert set(g.fragments({"pattern": "任何 + (N) + 都/也 + ..."})) == {"任何", "都", "也"}
+    assert set(g.fragments({"name": "来得及/来不及", "pattern": "来得及 / 来不及"})) == {"来得及", "来不及"}
 
 
 def test_grammar_shows_the_note_and_picks_out_the_pattern():

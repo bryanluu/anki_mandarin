@@ -37,6 +37,9 @@ button { cursor: pointer; border: 1px solid var(--line); background: var(--panel
 }
 /* Pressed: a little smaller, so a tap feels like it went in. */
 button:not(:disabled):active { transform: scale(0.97); box-shadow: none; transition-duration: 60ms; }
+/* Wide buttons don't shrink: on a full-width row the text would jump inwards. Their colour shows the press. */
+.row-link:not(:disabled):active, .option:not(:disabled):active, .results-row:not(:disabled):active { transform: none; }
+.option:not(:disabled):active, .results-row:not(:disabled):active { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--bad); }
@@ -64,37 +67,82 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .empty-state { text-align: center; padding: 3rem 1rem; }
 
 /* lesson */
-.tabs { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: 0.5rem; position: sticky; top: 3.4rem; z-index: 4; background: var(--bg);
+/* The lesson's steps and the learn-time clock: one bar that stays at the top. */
+.stepper { position: sticky; top: 3.4rem; z-index: 4; background: var(--bg); padding-bottom: 0.6rem; display: grid; gap: 0.5rem;
   box-shadow: 0 -1rem 0 var(--bg); }   /* covers the gap up to the top bar, whose height varies with the width */
-.tab { white-space: nowrap; min-height: 38px; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.92rem; }
-.tab.current { border-color: var(--accent); }
-.tab.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.tab small { opacity: 0.7; }
+.steps { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: thin; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
+.step-wrap { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.step { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px 0 10px; border-radius: 10px; font-size: 0.92rem;
+  white-space: nowrap; font-weight: 500; }
+.step.done { background: color-mix(in srgb, var(--good) 8%, var(--panel)); border-color: color-mix(in srgb, var(--good) 25%, var(--line)); }
+.step.current { font-weight: 700; border-color: var(--accent); }
+.step.shown { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.step.later { border-style: dashed; }
+.step.unwritten:disabled { opacity: 0.55; }
+/* The slot after a step's name: a tick, a spinner or its ring. Always there, so the name never moves. */
+.step-icon { display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.tick path { stroke: var(--good); }
+.step.shown .tick path { stroke: var(--accent-ink); }
+.step-arrow path { stroke: var(--line); }
+.ring-track { stroke: color-mix(in srgb, var(--muted) 22%, transparent); }
+.ring-fill { stroke: var(--accent); transition: stroke-dasharray var(--calm) var(--ease); }
+.step.shown .ring-track { stroke: rgb(255 255 255 / 0.35); }
+.step.shown .ring-fill { stroke: var(--accent-ink); }
+.learn-time { display: flex; align-items: center; gap: 0.8rem; padding: 0.4rem 0.9rem; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; flex-wrap: wrap; }
+.learn-time.paused .ring-fill { stroke: color-mix(in srgb, var(--muted) 60%, transparent); }
+.learn-total { display: grid; line-height: 1.2; flex: 1; min-width: 10rem; }
+.learn-label { font-size: 0.8rem; color: var(--muted); }
+.learn-clock { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.9rem; }
+.learn-clock b { font-size: 1.35rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.learn-time.paused .learn-clock b { color: var(--muted); }
+.paused-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 6px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  background: #fff3cc; border: 1px solid #ecd48a; color: #7a5c00; }
+.learn-step { font-size: 0.85rem; color: var(--muted); }
+.learn-step b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* A question on its own page; the page turns with Next. */
+.page-card, .section-end { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; }
+.page-card:has(.question) { border: 2px solid var(--accent); }
+.page-card .question { position: static; margin-top: 0.8rem; padding: 0; border: none; box-shadow: none; }
+.page-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+.page-count { font-weight: 700; color: var(--slip); font-size: 0.95rem; }
+.page-kind { color: var(--muted); font-size: 0.95rem; }
+/* The verdict's slot, kept so the title never moves when it comes. */
+.page-verdict { margin-left: auto; display: inline-grid; width: 22px; height: 22px; }
+.page-body .line:first-child:empty { display: none; }
+.turn { animation: turn var(--calm) var(--ease); }
+@keyframes turn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.verdict-icon .fill, .verdict-icon .ring, .verdict-icon .mark, .verdict-icon .dash, .verdict-icon .flag { stroke-linecap: round; stroke-linejoin: round; }
+.verdict-icon .mark { fill: none; stroke: #fff; stroke-width: 2.6; }
+.verdict-icon.good .fill { fill: var(--good); }
+.verdict-icon.bad .fill { fill: var(--bad); }
+.verdict-icon.slip .ring { fill: none; stroke: #d4a72c; stroke-width: 2; }
+.verdict-icon.slip .fill { fill: #d4a72c; }
+.verdict-icon.skipped .ring { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 3; }
+.verdict-icon.skipped .dash { stroke: var(--muted); stroke-width: 2.4; }
+.verdict-icon.flagged .flag { fill: color-mix(in srgb, var(--slip) 30%, transparent); stroke: var(--slip); stroke-width: 2; }
+/* The end of a section: how it went, a row per question, and Go on. */
+.end-head { display: flex; align-items: baseline; gap: 0.4rem 0.9rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+.end-head h2 { margin: 0; font-size: 1.6rem; }
+.end-score { font-weight: 700; color: var(--good); font-size: 1.05rem; }
+.end-flagged { color: var(--slip); }
+.end-time { color: var(--muted); }
+.end-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.end-rows li { border-bottom: 1px solid var(--line); }
+.row-link { display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left; border: none; border-radius: 10px; background: none;
+  padding: 0 0.6rem; min-height: 48px; }
+@media (hover: hover) { .row-link:not(:disabled):hover { background: var(--mark-bg); transform: none; box-shadow: none; } }
+.row-link:not(:disabled):active { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+.row-kind { flex: 1; }
+.row-word { color: var(--muted); }
+.chevron path { fill: none; stroke: var(--muted); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .row-link:hover .chevron { transform: translateX(2px); } }
+.chevron { transition: transform var(--quick) var(--ease); }
 .transcript { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; min-height: 8rem; }
 .line { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.55em; }
 .blank-line { min-height: 0.8em; }
-/* How an answer was judged: yours and the answer on rows, the differences marked, then why. */
-.feedback { margin: 0.4rem 0 0.9rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: var(--bg); }
-.feedback .rows { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0; align-items: baseline; }
-.feedback .row { display: contents; }
-.feedback dt { font-size: 0.85rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.feedback dd { margin: 0; font-size: 1.15rem; line-height: 1.5; }
-.feedback .note { grid-column: 1 / -1; margin: 0; color: var(--muted); }
-.feedback .yours dd { justify-self: start; padding: 0 0.35em; border-radius: 6px; }
-.feedback.good .yours dt { color: var(--good); }
-.feedback.good .yours dd { background: color-mix(in srgb, var(--good) 13%, transparent); }
-.feedback.slip .yours dt { color: var(--slip); }
-.feedback.slip .yours dd { background: color-mix(in srgb, var(--slip) 15%, transparent); }
-.feedback.bad .yours dt { color: var(--bad); }
-.feedback .answer dt, .feedback .answer dd { color: var(--good); }   /* the one to learn from: the only green */
-.feedback .textbook dd { color: var(--muted); font-size: 1rem; }
-.feedback mark { background: none; color: inherit; }
-.feedback mark.extra { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); text-decoration: line-through; border-radius: 3px; }
-.feedback mark.missing { font-weight: 700; text-decoration: underline 2px; text-underline-offset: 0.3em; }
-.feedback .why { margin: 0.5rem 0 0; line-height: 1.5; }
-.feedback .legend { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--muted); }
-.feedback:has(.legend) ~ .feedback .legend { display: none; }   /* explained once per section */
-@media (max-width: 520px) { .feedback .rows { grid-template-columns: 1fr; } .feedback dd { margin-bottom: 0.3rem; } }
 .answered { color: var(--muted); margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
 .answered-a { color: var(--accent); font-weight: 600; border-radius: 5px; transition: background-color var(--calm), color var(--calm); }
 /* Your answer once judged, like the terminal app: green right, yellow nearly, red wrong. */
@@ -217,7 +265,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .settings input[type='number'] { width: 7rem; padding: 0.4rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .settings fieldset { border: 1px solid var(--line); border-radius: var(--radius); }
 
-/* tutor panel: at the side on a wide screen, a sheet from the bottom on a phone */
+/* tutor panel: at the side on a wide screen, a small window on a phone */
 .tutor { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); z-index: 10; background: var(--panel);
   border-left: 1px solid var(--line); display: grid; grid-template-rows: auto 1fr auto; }
 .tutor header, .sheet header { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); }
@@ -231,7 +279,8 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 @media (max-width: 760px) {
   .app.with-tutor { padding-right: 0; }
   .app.with-tutor .stop-lesson { right: 1rem; }
-  .tutor { top: auto; height: 70dvh; width: 100vw; border-left: none; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgb(0 0 0 / 0.2); }
+  /* A small window on the phone: the question stays in sight above it. */
+  .tutor { top: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; height: min(46dvh, 26rem); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); }
   .top { gap: 0.25rem; padding: 0.4rem 0.5rem; }
   .brand { display: none; }   /* room for all four pages on a phone */
   .top nav a { padding: 0.35rem 0.55rem; font-size: 0.95rem; }
@@ -259,14 +308,15 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .footer__link:active { transform: scale(0.97); }
 
 /* Qwen's progress: spinners on the tab being written and in a section waiting for it */
+@keyframes spin { to { transform: rotate(360deg); } }
+/* Still turning with Reduce Motion on (index.css stops every other animation): it says Qwen is working. */
+@media (prefers-reduced-motion: reduce) { .spinner { animation: spin 1.6s linear infinite !important; } }
 .spinner { display: inline-block; width: 0.9em; height: 0.9em; vertical-align: -0.12em; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 .spinner.small { width: 0.7em; height: 0.7em; margin-left: 0.35em; border-width: 1.5px; }
-.tab.active .spinner { border-color: color-mix(in srgb, var(--accent-ink) 35%, transparent); border-top-color: var(--accent-ink); }
 .elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
 .working { display: flex; justify-content: center; align-items: center; gap: 0.45rem; }
 /* A part Qwen hasn't written yet: its tab is dashed and greyed; the section waits with one spinner. */
-.tab.unwritten:not(.current) { border-style: dashed; background: transparent; color: var(--muted); }
 .spinner.big { width: 2rem; height: 2rem; border-width: 3px; }
 .writing-wait { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; text-align: center; padding: 2.5rem 1rem;
   color: var(--muted); animation: rise var(--calm) var(--ease); }
@@ -275,7 +325,6 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .answer input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); outline: none; }
 
 /* Section tabs ease between states. */
-.tab { transition: background-color var(--calm) var(--ease), color var(--calm), border-color var(--calm), transform var(--quick) var(--ease); }
 .banner { animation: rise var(--calm) var(--ease); }
 .banner.notice { animation: rise var(--calm) var(--ease), shake 0.4s 0.3s ease-in-out; }   /* "are you still there?" */
 
@@ -319,6 +368,117 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
   color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .lookup-ask button span { font-weight: 700; }
 
+/* An exercise drawn from its data: answered where it stands, marked where it stands. */
+.exercise { display: grid; gap: 0.7rem; }
+.exercise-q { margin: 0; font-size: 1.2rem; }
+.exercise-en { margin: 0; color: var(--muted); }
+.exercise-en.big { color: var(--ink); font-size: 1.1rem; }
+.meant { font-weight: 600; color: var(--muted); }
+.in-place { margin: 0; font-size: 1.35rem; line-height: 2.6; }
+.blank-ruby { ruby-position: over; }
+.blank-ruby rt { font-size: 0.75rem; color: var(--muted); font-style: normal; letter-spacing: 0.02em; }   /* neutral grey */
+.in-place .blank-input { font-size: inherit; min-width: 2.6em; field-sizing: content; }
+.blank-marked { ruby-position: over; margin: 0 0.15rem; }
+.blank-given { padding: 0 0.3rem; border-radius: 6px; border-bottom: 2px solid currentColor; }
+.blank-given.good { color: var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); }
+.blank-given.slip { color: #8a6500; background: color-mix(in srgb, #d4a72c 16%, transparent); }
+.blank-given.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.blank-given.skipped { color: var(--muted); border-bottom-style: dashed; }
+.blank-right { font-size: 0.75em; color: var(--good); font-weight: 600; font-style: normal; ruby-align: center; }
+.blank-empty { color: var(--muted); }
+.fix-line { display: flex; align-items: center; gap: 0.3rem; }
+.fix-input, .sentence-input, .line-input { font: inherit; font-size: 1.25rem; width: 100%; padding: 0.5rem 0.7rem; border-radius: 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--bg)); color: var(--ink); }
+.fix-input:focus, .sentence-input:focus, .line-input:focus { outline: none; border-style: solid; border-color: var(--accent); }
+.sentence-input { resize: vertical; min-height: 3.2rem; }
+.line-input { width: auto; min-width: 12rem; font-size: 1.1rem; padding: 0.2rem 0.5rem; }
+.fix-shown { margin: 0; font-size: 1.25rem; }
+.dialogue { display: grid; gap: 0.25rem; font-size: 1.15rem; }
+.dialogue-line { margin: 0; }
+.missing-line { color: var(--muted); font-style: italic; font-size: 0.95rem; }
+.bag { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { min-height: 40px; padding: 0.2rem 0.85rem; border-radius: 999px; font-size: 1.1rem; }
+.option.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 10%, var(--panel)); opacity: 1; }
+.option.right .letter { background: var(--good); color: #fff; }
+.option.chosen-wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); opacity: 1; }
+.option.chosen-wrong .letter { background: var(--bad); color: #fff; }
+.option.chosen .letter { background: var(--accent); color: var(--panel); }
+.option:disabled { opacity: 0.7; }
+/* Dictation: which sound was meant. */
+.slip-check { padding: 0.7rem 0.9rem; border-radius: 12px; background: color-mix(in srgb, var(--slip) 10%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--slip) 35%, transparent); animation: turn var(--calm) var(--ease); }
+.slip-check p { margin: 0 0 0.5rem; }
+.slip-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.slip-choice span { font-size: 1.3rem; }
+.slip-choice small { color: var(--muted); }
+/* Marked: Answer, Solution, Why. */
+.marked { display: grid; gap: 0.45rem; padding-top: 0.2rem; animation: turn var(--calm) var(--ease); }
+.mark-row { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.6rem; align-items: baseline; }
+.mark-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.mark-text { font-size: 1.2rem; line-height: 1.6; }
+.solution-row .mark-text { color: var(--good); }
+.mark-text mark.extra { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); border-radius: 3px; }
+.mark-text mark.missing { background: none; color: inherit; text-decoration: underline 2px; text-underline-offset: 4px; font-weight: 700; }
+.marked .why { margin: 0; line-height: 1.5; }
+.marked .note { margin: 0; color: var(--muted); }
+.measure button { min-height: 38px; }
+.measure-status { color: var(--muted); }
+/* A pair's other form (来不及 of 来得及/来不及): the same pick-out, in its own colour. */
+mark.pattern.negative { background: color-mix(in srgb, #b4532a 14%, transparent); color: #b4532a; }
+.tutor header { gap: 0.6rem; }
+.tutor-about { flex: 1; font-size: 0.85rem; color: var(--muted); }
+.tutor .close { font-size: 1.6rem; line-height: 1; color: var(--muted); }
+/* Lesson text uses the app's own selection (SelectionLookup): no iOS copy menu over the Look up button. */
+.lesson { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lesson input, .lesson textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+::highlight(pick) { background-color: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; }
+.lookup-head .copy { margin-left: auto; }
+@media (max-width: 760px) { .app.with-tutor main { padding-bottom: 52dvh; } }
+
+/* The Anki step: the plan, the limits question, the review's clock. */
+.anki-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem; margin-top: 0.8rem; display: grid; gap: 0.8rem;
+  animation: turn var(--calm) var(--ease); }
+.plan-head { margin: 0; font-size: 1.1rem; color: var(--muted); }
+.plan-head b { font-size: 1.8rem; color: var(--ink); }
+.plan-rows { margin: 0; display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.plan-rows div { flex: 1 1 7rem; padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--bg); }
+.plan-rows dt { font-size: 0.8rem; color: var(--muted); }
+.plan-rows dd { margin: 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.synced { margin: 0; color: var(--good); font-weight: 600; }
+.synced::before { content: '✓ '; }
+.limits-q { margin: 0; font-size: 1.05rem; }
+button.raise { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
+@media (hover: hover) { button.raise:not(:disabled):hover { background: color-mix(in srgb, var(--bad) 88%, var(--ink)); } }
+.anki-card.review { justify-items: center; padding: 1.6rem 1.2rem; }
+.actions.centre { justify-content: center; }
+.review-clock { position: relative; width: 120px; height: 120px; }
+.review-ring .ring-fill { stroke: var(--accent); }
+.review-clock.over .ring-fill { stroke: #d4a72c; }
+.review-clock.paused .ring-fill { stroke: color-mix(in srgb, var(--muted) 60%, transparent); }
+.review-time { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.1; }
+.review-time b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.review-time span { font-size: 0.8rem; color: var(--muted); }
+.review-clock.over .review-time b { color: #8a6500; }
+
+/* Results: a row per step, a bar with one segment per question. */
+.results { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; margin-bottom: 0.8rem; }
+.results-table { border-top: 1px solid var(--line); }
+.results-table > div { border-bottom: 1px solid var(--line); }
+.results-row { display: grid; grid-template-columns: minmax(6rem, 1fr) 2fr 3.5rem 4.5rem 3.5rem 16px; gap: 0.75rem; align-items: center; }
+.results-labels { padding: 0.4rem 0.6rem; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.results-labels .num, .results-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.results-bar { display: flex; gap: 3px; height: 12px; }
+.seg { flex: 1; border-radius: 3px; background: var(--line); }
+.seg.good { background: var(--good); }
+.seg.slip { background: #d4a72c; }
+.seg.bad { background: #e58fa0; }
+.seg.skipped { background: none; border: 1.5px dashed var(--muted); }
+.seg.flagged { background: none; border: 1.5px solid var(--slip); }
+.flagged h3 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--muted); }
+
+/* A grammar pattern's slot: 各…各的. */
+.slot { color: var(--muted); padding: 0 0.1em; }
+.lookup-today { display: block; font-size: 0.85rem; color: var(--accent); }
 /* What's live: quiet, and never wider than the screen. */
 .footer__live { font-family: ui-monospace, monospace; font-size: 0.75rem; opacity: 0.7; overflow-wrap: anywhere; }
 .footer__live a { color: inherit; }

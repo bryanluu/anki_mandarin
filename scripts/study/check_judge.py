@@ -57,6 +57,9 @@ CASES = [
     (clean_fix("我个人觉得这个办法比较好。", "个人"), "我个人觉得这个办法更好。", R),
     (clean_fix("我今天吃了一顿早餐，很饱。", "顿"), "我今天吃了一顿早餐，我很饱了。", R),
     (clean_fix("我个人觉得这个办法比较好。", "个人"), "我觉得个人这个办法比较好。", ("wrong",)),   # 个人 moved: breaks it
+    # a wrong measure word is a slip, not an error (Bryan's real answer, 2026-12-27)
+    (translate("This road is very wide.", "这条路很宽。", "宽"), "这个路很宽。", ("acceptable",)),
+    (translate("I bought two books.", "我买了两本书。", "买"), "我买了两个书。", ("acceptable",)),
 ]
 
 

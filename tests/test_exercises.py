@@ -23,7 +23,7 @@ REARR = {"items": [{"chunks": ["我", "每天", "在", "厨房", "练习"], "en"
 TRANS = {"items": [{"en": "I need materials.", "zh": "我需要材料。", "word": "材料"},
                    {"en": "He practises daily.", "zh": "他每天练习。", "word": "练习"},
                    {"en": "The kitchen is big.", "zh": "厨房很大。", "word": "厨房"}]}
-FIX = {"items": [{"wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "why": "Time comes before place.", "word": "厨房"}]}
+FIX = {"items": [{"wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "en": "I cook in the kitchen every day.", "why": "Time comes before place.", "word": "厨房"}]}
 
 
 def router(replies=None, judge=None):
@@ -228,6 +228,7 @@ def test_run_session_grades_logs_and_summarises():
         run = e.run_session(res, path, "2026-12-18", router(judge={"correct": True, "reason": "ok"}),
                             inp=lambda p: next(feed), out=shown.append)
         assert run["finished"] and len(run["items"]) == len(items)
+        assert [i["shown"] for i in run["items"]] == [[n, len(items)] for n in range(1, len(items) + 1)]   # the tutor's numbers
         text = "\n".join(map(str, shown))
         assert "accepted as an alternative" in text and "Result:" in text and "Answer:" in text
         saved = json.loads(path.read_text(encoding="utf-8"))
@@ -263,6 +264,24 @@ def test_a_translation_without_its_word_or_in_no_chinese_is_asked_again():
     assert "Enter to skip" in prompts[2] and run["items"][0]["correct"] and run["items"][0]["response"] == "我需要材料。"
     assert e.needs_more(item, "") is None and e.needs_more(item, ":q") is None and e.needs_more(item, "?材料") is None
     assert e.needs_more({**item, "kind": "reply"}, "我需要东西。") is None and e.needs_more({**item, "kind": "fix"}, "ok") is None
+
+
+def test_a_correction_must_keep_its_word_when_the_sentence_shows_it():
+    fix = {"kind": "fix", "word": "厨房", "wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "en": "e", "why": "w"}
+    assert e.required_word(fix) == "厨房" and e.needs_more(fix, "我每天做饭。") == "Your sentence doesn't use 厨房 yet: add it"
+    assert e.needs_more(fix, "我每天在厨房做饭。") is None and e.needs_more(fix, "对") is None
+    hidden = {**fix, "wrong": "我每天在做饭。"}           # the mistake is the missing word: don't give it away
+    assert e.required_word(hidden) is None and e.needs_more(hidden, "我每天做饭。") is None
+    assert e.question_data(fix, 1, 1)["word"] == "厨房" and e.question_data(hidden, 1, 1)["word"] == ""
+
+
+def test_a_wrong_measure_word_is_named_in_the_result():
+    assert e.measure_slip("这个路很宽。", "这条路很宽。") == "条" and e.measure_slip("这路很宽。", "这条路很宽。") == ""
+    assert e.measure_slip("我买了两本书。", "我买了两本书。") == "" and e.measure_slip("他很大。", "他很高。") == ""
+    item = {"kind": "translate", "word": "宽", "zh": "这条路很宽。", "en": "e"}
+    graded = {"correct": True, "verdict": "acceptable", "how": "judge", "expected": "这条路很宽。",
+              "judge": {"reason": "条 for roads", "better": ""}}
+    assert e.result_data(item, "这个路很宽。", graded)["measure"] == "条"
 
 
 def test_questions_and_results_carry_their_data():
@@ -320,6 +339,12 @@ def test_show_exercises_prints_answers_and_show_reading_can_hide_them():
         assert "好，我们一起吧" in out  # the dialogue is always shown
         assert ("answer:" in out) == answers and ("Retell cloze" in out) == answers and ("Q1." in out) == answers
 
+
+def test_a_fix_item_needs_its_meaning():
+    names = {"厨房"}
+    item = {k: v for k, v in FIX["items"][0].items() if k != "en"}
+    found, problem = e.check_fix(item, names)
+    assert found is None and "en must be present" in problem
 
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]

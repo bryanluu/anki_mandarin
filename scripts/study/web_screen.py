@@ -13,6 +13,7 @@ whole lesson so far. A tab that connects late, or reloads, is sent `events` firs
 page as the others. Answers come back through `answer(id, text)`; an answer to a question that is no
 longer asked (another tab answered it first) is ignored.
 """
+import contextlib
 import queue
 import re
 import sys
@@ -42,6 +43,19 @@ def spans(line, emphasis=None):
     return out
 
 
+def name_styles(question):
+    """The names in a question's texts and the style each has in the lesson: a speaker's colour ("who2"), else
+    "name". The page draws a question from its data, so it marks them with this."""
+    texts = [question.get("q"), question.get("sentence"), *question.get("options", []), *question.get("parts", []),
+             *question.get("pieces", []), *(line["zh"] for line in question.get("lines", []))]
+    found = {}
+    for text in filter(None, texts):
+        for style, piece in spans(text):
+            if style == "name" or style.startswith("who"):
+                found[piece.strip().removesuffix("：")] = style
+    return found
+
+
 def keys(actions):
     """A prompt's keys as buttons: [{"label", "send"}]. Typed keys ("word", "?word") get none."""
     buttons = []
@@ -56,6 +70,16 @@ def keys(actions):
         else:
             buttons.append({"label": f"{ICONS.get(first, '')} {what}".strip(), "send": first, "key": first})
     return buttons
+
+
+# The lines the page draws itself: the Anki step's plan (AnkiStep) and the results (Results). Anything else printed
+# there, such as a warning about the limits, the whole lesson's score or time that isn't counted, is shown as text.
+DRAWN = {
+    "plan": re.compile(r"\s*$|⏱️|\s+(Speed:|Due today:|Estimated time|\d+ reviews would not fit)"
+                       r"|⏰|Time to start|\s+⏲️|\s+About \d+ reviews|🔄 Synced"),
+    "results": re.compile(r"\s*$|🔥 Warm-up:|🎯 Result:|\s+[✅❌🟡] .+: \d+/\d+$|\s+🚩 Flagged as bad items|⏱️ Time"
+                          r"|\s+\S+ .+: \d+ min \((?!🚫)|\s+Total: "),
+}
 
 
 class WebScreen:
@@ -79,6 +103,10 @@ class WebScreen:
         self.material = None              # the Generation writing the lesson in the background
         self.written = None               # what the page was last told about it
         self.material_lock = threading.Lock()
+        self.solution = ""                # the answer to the question asked, for the dictation check; never sent
+        self.held = None                  # a part set by `drawn` (the Anki plan, the results), until it ends
+        self.slips = []                   # dictation slips fixed on the page, for the run's log
+        self.results_last = True          # the lesson shows the Anki review before the results
 
     # -- events
     def emit(self, event):
@@ -103,19 +131,40 @@ class WebScreen:
     # -- what the lesson calls, from its own thread
     def out(self, text=""):
         self.transcript.append(str(text))
-        for kind, data in (getattr(text, "data", None) or {}).items():   # a question or a result, as values
+        data = getattr(text, "data", None) or {}
+        for kind, value in data.items():   # a question or a result, as values
             if kind in ("question", "result", "word", "grammar"):
-                self.emit({**data, "type": kind, "section": self.key})   # the screen's section, last: it wins
+                found = name_styles(value) if kind == "question" else None
+                extra = {"names": found} if found else {}
+                self.emit({**value, **extra, "type": kind, "section": self.key})   # the screen's section, last: it wins
+        if "check" in data:
+            self.solution = data["check"].get("solution") or ""
+        if "result" in data:
+            self.solution = ""
+        tag = "question" if "question" in data else "result" if "result" in data else data.get("part")
         for line in getattr(text, "short", str(text)).split("\n"):
-            self.add(line)
+            self.add(line, tag)
 
-    def add(self, line):
+    def add(self, line, tag=None):
         line = line.rstrip()
         if RULE.match(line):
             return
         self.lines.append(line)
-        self.emit({"type": "line", "section": self.key,
-                   "spans": spans(line, self.emphasis if self.key == "grammar" else None)})
+        event = {"type": "line", "section": self.key, "spans": spans(line, self.emphasis if self.key == "grammar" else None)}
+        part = (self.held if self.held and DRAWN[self.held].match(line) else None) or tag
+        if part:
+            event["part"] = part
+        self.emit(event)
+
+    @contextlib.contextmanager
+    def drawn(self, part):
+        """Lines printed inside that the page draws from data (DRAWN[part]) are tagged `part`, and left out
+        there; the rest (warnings, what changed, notes) still show."""
+        self.held = part
+        try:
+            yield
+        finally:
+            self.held = None
 
     def inp(self, prompt=""):
         prompt = prompt if isinstance(prompt, Prompt) else Prompt(prompt, prompt.strip())
@@ -146,6 +195,11 @@ class WebScreen:
                 self.ask_tutor(q)
             else:
                 return answer
+
+    def learn_time(self, total, key, seconds, running):
+        """The learn-time clock (lesson_flow.Pacer.tell): seconds that count today and in this section. The page
+        counts on from there while it runs."""
+        self.emit({"type": "clock", "total": total, "key": key, "seconds": seconds, "running": running})
 
     def plan(self, minutes, session_minutes):
         self.emit({"type": "plan", "minutes": dict(minutes), "session": session_minutes})
@@ -243,6 +297,18 @@ class WebScreen:
         self.emit({"type": "lookup", "text": text, "result": None})
         self.emit({"type": "lookup", "text": text, "result": self.lookup.ask(text, self.key)})
 
+    def check_dictation(self, text, against_solution=False):
+        """Characters in typed Chinese that may be dictation slips (dictation.slips): against the asked
+        question's solution for an answer, else against the word list (the tutor, a typed look-up)."""
+        from dictation import slips  # noqa: PLC0415
+        text = str(text)[:200]
+        found = slips(text, self.solution if against_solution else None)
+        self.emit({"type": "dictation", "text": text, "slips": found})
+
+    def slip(self, typed, picked):
+        """A slip fixed on the page (款 -> 宽): kept for the run's log, never marked."""
+        self.slips.append({"typed": str(typed)[:4], "picked": str(picked)[:4], "section": self.key})
+
     def keep(self, word, yes):
         """The "Make a card" tick of a looked-up word, for every tab."""
         if self.lookup and self.lookup.keep(word, yes):
@@ -256,6 +322,7 @@ class WebScreen:
         self.key, self.emphasis, self.stopping, self.slept, self.tutor = None, None, False, False, None
         self.lookup = None
         self.lines, self.choices, self.transcript = [], [], []
+        self.solution, self.slips = "", []
         self.material, self.written = None, None
         self.emit({"type": "started"})
 

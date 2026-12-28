@@ -128,6 +128,13 @@ def test_declining_the_limits_warns_that_todays_cards_will_not_all_show():
     assert "only shows" not in "\n".join(out)
 
 
+def test_the_limits_question_carries_its_numbers_for_the_page():
+    fake = ta.FakeAnki(due=30, unseen=15, stats=(10, 0, 30), cfg=(10, 100))
+    asked = []
+    k.plan_anki(9, fake, 36, 6, True, lambda p: asked.append(p) or "n", lambda *_: None)
+    limits = asked[0].data["limits"]
+    assert limits["new"] == [10, 15] and limits["reviews"][0] == 100 and isinstance(limits["copy"], bool)
+
 if __name__ == "__main__":
     names = [n for n in dir() if n.startswith("test_")]
     for n in names:
