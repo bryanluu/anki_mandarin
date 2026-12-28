@@ -46,6 +46,8 @@ export interface QuestionData {
   /** translate, fix: the word the answer has to use, checked before it's marked ("" or absent: none). */
   word?: string
   sentence?: string
+  /** The names in its texts and their style in the lesson ("who0" a speaker's colour, "name" grey). */
+  names?: Record<string, string>
 }
 
 /** A new word's card (lesson_flow.word_data). */
@@ -184,7 +186,7 @@ export type LookupResult =
       keep: boolean | null
       note: string
     }
-  | { kind: 'phrase'; text: string; translation: string; words: { word: string; pinyin: string; gloss: string }[] }
+  | { kind: 'phrase'; text: string; translation: string; words: { word: string; pinyin: string; gloss: string; today?: boolean }[] }
   | { kind: 'none'; text: string; note: string }
 
 export type ClientMessage =

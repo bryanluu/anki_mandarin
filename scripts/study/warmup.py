@@ -134,13 +134,24 @@ def warmup_today(logs_dir, date):
     return done, answered
 
 
+def meaning_of(sentence, llm):
+    """The English meaning of a sentence, for a correction written before items carried one (or "")."""
+    try:
+        reply = llm(f"Translate this Chinese sentence into natural English. Reply with ONLY a JSON object: "
+                    f'{{"en": "..."}}\n\n{sentence}')
+    except Exception:  # noqa: BLE001 (no meaning is better than no warm-up)
+        return ""
+    return str((reply or {}).get("en", "")).strip() if isinstance(reply, dict) else ""
+
+
 def build_warmup(logs_dir, cache_path, date, lesson_words=None, llm=generate_json, regenerate=False, out=print,
                  limit=MAX_ITEMS):
     """Today's warm-up: {"items", "waiting", "warnings"}. The logs are only read. Fresh items are
     kept in the day's file, so a rerun does not write them again."""
     chosen, waiting = due_items(build_queue(load_logs(logs_dir, date, out)), date, limit)
     cached = {} if regenerate else _load(cache_path).get("warmup", {})
-    items, warnings, made = [], [], False
+    meanings = {} if regenerate else _load(cache_path).get("warmup_meanings", {})
+    items, warnings, made, meant = [], [], False, False
     for entry in chosen:
         item = entry["item"]
         if entry["fresh"] and fresh_target(entry["original"]):
@@ -154,9 +165,15 @@ def build_warmup(logs_dir, cache_path, date, lesson_words=None, llm=generate_jso
                     warnings.append(f"warm-up: no new item for {word}, the earlier one is asked again")
             item = cached.get(entry["id"], item)
         item = {**item, "warmup": entry["id"]}
+        if item["kind"] == "fix" and not item.get("en"):   # from before corrections said what they mean
+            if entry["id"] not in meanings:
+                meanings[entry["id"]], meant = meaning_of(item["right"], llm), True
+            item["en"] = meanings[entry["id"]]
         if item["kind"] == "rearrange":
             item["shuffled"] = shuffle_chunks(item["chunks"], f"{date}-{entry['id']}")
         items.append(item)
     if made:
         _save(cache_path, "warmup", cached)
+    if meant:
+        _save(cache_path, "warmup_meanings", meanings)
     return {"items": items, "waiting": waiting, "warnings": warnings}

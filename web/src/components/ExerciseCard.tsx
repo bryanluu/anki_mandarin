@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { diff, type Piece } from '../diff'
 import type { Question } from '../lesson'
 import type { QuestionData, ResultData, Slip } from '../protocol'
+import { Spans } from './Line'
+import { named } from '../names'
 import { Tiles } from './Tiles'
 
 /** What's typed in an exercise, kept through a prompt asked again (the pinyin shown or hidden). */
@@ -172,7 +174,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
     <p className="in-place" lang="zh">
       {parts.map((part, i) => (
         <span key={i}>
-          {part}
+          <Spans spans={named(part, exercise.names)} />
           {i < blanks && (asking ? (
             <ruby className="blank-ruby">
               <input ref={(el) => { inputs.current[i] = el }} className="blank-input" value={values[i] ?? ''} autoComplete="off"
@@ -204,7 +206,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
     <div className={`exercise ${kind}`}>
       {kind === 'mcq' && (
         <>
-          <p className="exercise-q" lang="zh">{exercise.q}</p>
+          <p className="exercise-q" lang="zh"><Spans spans={named(exercise.q ?? '', exercise.names)} /></p>
           <div className="options" role="group" aria-label="Choices">
             {(exercise.options ?? []).map((option, i) => {
               const l = 'ABCD'[i]
@@ -213,7 +215,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
                 <button key={l} className={`option ${state}`} lang="zh" disabled={!asking}
                   onClick={() => { setChosen(l); send(l) }}>
                   <span className="letter">{l}</span>
-                  <span className="option-text">{option}</span>
+                  <span className="option-text"><Spans spans={named(option, exercise.names)} /></span>
                 </button>
               )
             })}
@@ -228,8 +230,8 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
         <div className="dialogue" lang="zh">
           {(exercise.lines ?? []).map((l, i) => (
             <p key={i} className="dialogue-line">
-              <b>{l.speaker}：</b>
-              {l.zh ?? (asking
+              <b className={exercise.names?.[l.speaker] ? `s-${exercise.names[l.speaker]}` : undefined}>{l.speaker}：</b>
+              {l.zh !== null ? <Spans spans={named(l.zh, exercise.names)} /> : (asking
                 ? <input ref={(el) => { inputs.current[0] = el }} className="line-input" value={values[0]} aria-label="The missing line"
                     autoComplete="off" onChange={(e) => set(0, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} />
                 : <span className="missing-line">{exercise.en}</span>)}
@@ -251,7 +253,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
                 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
             </div>
-          ) : !result && <p className="fix-shown" lang="zh">{exercise.sentence}</p>}
+          ) : !result && <p className="fix-shown" lang="zh"><Spans spans={named(exercise.sentence ?? '', exercise.names)} /></p>}
         </>
       )}
       {kind === 'translate' && asking && (
@@ -260,7 +262,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check() } }} />
       )}
       {kind === 'rearrange' && asking && (
-        <Tiles pieces={pieces.map((p) => [['', p]])} placed={placed} onChange={(p) => { setProblem(null); setPlaced(p) }} />
+        <Tiles pieces={pieces.map((p) => named(p, exercise.names))} placed={placed} onChange={(p) => { setProblem(null); setPlaced(p) }} />
       )}
 
       {asking && exercise.bag.length > 0 && (
@@ -272,7 +274,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
         <p className="retry" role="alert">{problem ?? (question?.data?.word ? `Add ${question.data.word}.` : `${question?.data?.retry}.`)}</p>
       )}
       {slips && slips.length > 0 && (
-        <div className="slip" role="group" aria-label="Which did you mean?">
+        <div className="slip-check" role="group" aria-label="Which did you mean?">
           <p>Dictation may have misheard <b lang="zh">{slips[0].typed}</b> {slips[0].choices.find(([c]) => c === slips[0].typed)?.[1]}. Which did you mean?</p>
           <div className="slip-choices">
             {slips[0].choices.map(([c, py]) => (

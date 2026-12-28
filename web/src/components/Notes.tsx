@@ -17,12 +17,19 @@ function Example({ zh, en, marks = [], negative }: { zh: string; en: string; mar
 }
 
 /** The text with each of `marks` (a grammar pattern's words) picked out; a pair's other form (`negative`) in its own colour. */
+/** A pattern's slot (the textbook's ×, as in 各×各的) as a gap to fill, not a multiplication sign. */
+function slots(text: string) {
+  const parts = text.split('×')
+  return parts.length === 1 ? text
+    : parts.flatMap((part, i) => (i ? [<span key={i} className="slot" aria-label="a word">…</span>, part] : [part]))
+}
+
 function marked(text: string, marks: string[], negative: string[] = []) {
   const words = marks.filter(Boolean).sort((a, b) => b.length - a.length)
-  if (!words.length) return text
+  if (!words.length) return slots(text)
   const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return text.split(new RegExp(`(${words.map(escape).join('|')})`)).map((part, i) =>
-    i % 2 ? <mark key={i} className={negative.includes(part) ? 'pattern negative' : 'pattern'}>{part}</mark> : part,
+    i % 2 ? <mark key={i} className={negative.includes(part) ? 'pattern negative' : 'pattern'}>{part}</mark> : slots(part),
   )
 }
 

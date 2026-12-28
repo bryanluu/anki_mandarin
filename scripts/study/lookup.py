@@ -303,10 +303,12 @@ class Lookup:
         """The translation and the words, then back to the question. Nothing is kept: to keep one of the
         words (and choose at the end whether it gets a card), look it up on its own."""
         self.last = {"kind": "phrase", "text": text, "translation": found["translation"],
-                     "words": [{"word": w["word"], "pinyin": w["pinyin"], "gloss": w["gloss"]} for w in found["words"]]}
+                     "words": [{"word": w["word"], "pinyin": w["pinyin"], "gloss": w["gloss"],
+                                "today": norm(w["word"]) in self.today} for w in found["words"]]}
         self.say(f"\n   🔎 {text}\n      {found['translation']}")
         for w in found["words"]:
-            self.say(f"      • {w['word']}  {w['pinyin']}  {w['gloss']}")
+            soon = "  (one of today's new words: its card comes in a moment)" if norm(w["word"]) in self.today else ""
+            self.say(f"      • {w['word']}  {w['pinyin']}  {w['gloss']}{soon}")
         if found["words"]:
             self.say("      💡 To keep one of these words, look it up on its own.")
 

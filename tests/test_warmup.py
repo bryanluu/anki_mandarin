@@ -220,6 +220,21 @@ def test_nothing_due_shows_nothing():
         assert "Warm-up" not in out and result["timing"]["plan_minutes"]["anki"] == 28
 
 
+def test_an_old_correction_without_its_meaning_gets_one_once():
+    asked = []
+    def llm(prompt):
+        asked.append(prompt)
+        return {"en": "I need a document."}
+    with tempfile.TemporaryDirectory() as d:
+        cache = Path(d) / "c.json"
+        got = build([log("2026-12-18", rec(FIX))], "2026-12-19", llm, cache=cache)["items"][0]
+        assert got["en"] == "I need a document." and FIX["right"] in asked[0]
+        again = build([log("2026-12-18", rec(FIX))], "2026-12-19", no_llm, cache=cache)["items"][0]
+        assert again["en"] == "I need a document." and len(asked) == 1        # kept with the day's warm-up
+    with_meaning = {**FIX, "en": "I need a document."}
+    assert build([log("2026-12-18", rec(with_meaning))], "2026-12-19", no_llm)["items"][0]["en"] == "I need a document."
+    assert build([log("2026-12-18", rec(FIX))], "2026-12-19", broken_llm)["items"][0]["en"] == ""   # still asked
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:

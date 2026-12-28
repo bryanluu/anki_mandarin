@@ -396,6 +396,24 @@ def test_the_tutor_sees_the_run_it_is_in():
         result, *_ = run(d, [""] * 60, tutor=tutor)
     assert tutor.run is result and result["tutor"] is tutor.record
 
+def test_waiting_for_qwen_at_a_question_is_not_study_time():
+    now = [100.0]
+    told = []
+    class Clock:
+        def section(self, key): told.append(("section", key))
+        def learn_time(self, total, key, mine, running): told.append((round(total), key, running))
+    p = f.Pacer(clock=lambda: now[0], screen=Clock())
+    p.start("practice")
+    now[0] += 30
+    def judge(prompt):
+        now[0] += 20              # Qwen marking the answer
+        return {"verdict": "correct"}
+    assert p.untimed(judge)("x") == {"verdict": "correct"}
+    now[0] += 10
+    assert round(p.learned("practice")) == 40 and p._open[0] == "practice"
+    assert (30, "practice", True) in told and told.count(("section", "practice")) == 1   # the screen stays put
+    assert any(t == (30, None, False) for t in told)                                    # stopped while it waited
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:

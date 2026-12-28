@@ -906,6 +906,9 @@
 "他打错了很多电话",
 "他换了新手机号"
 ],
+"names": {
+"A": "who0"
+},
 "type": "question",
 "section": "reading"
 },
