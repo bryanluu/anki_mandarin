@@ -469,3 +469,7 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 .seg.skipped { background: none; border: 1.5px dashed var(--muted); }
 .seg.flagged { background: none; border: 1.5px solid var(--slip); }
 .flagged h3 { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--muted); }
+
+/* What's live: quiet, and never wider than the screen. */
+.footer__live { font-family: ui-monospace, monospace; font-size: 0.75rem; opacity: 0.7; overflow-wrap: anywhere; }
+.footer__live a { color: inherit; }
