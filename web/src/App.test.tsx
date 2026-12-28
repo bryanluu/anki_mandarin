@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -121,6 +121,14 @@ describe('App', () => {
     await user.type(box, '这个路很款，所以汽车')
     await user.click(screen.getByRole('button', { name: '速度' }))                 // the bag adds to the sentence
     expect(box).toHaveValue('这个路很款，所以汽车速度')
+    await user.click(screen.getByRole('button', { name: '出行' }))                 // after the word just added, where the cursor is
+    expect(box).toHaveValue('这个路很款，所以汽车速度出行')
+    ;(box as HTMLTextAreaElement).setSelectionRange(2, 2)                          // the cursor moved back into the sentence
+    fireEvent.select(box)
+    await user.click(screen.getByRole('button', { name: '速度' }))
+    expect(box).toHaveValue('这个速度路很款，所以汽车速度出行')                      // in at the cursor, not at the end
+    await user.clear(box)
+    await user.type(box, '这个路很款，所以汽车速度')
     await user.click(screen.getByRole('button', { name: 'Check' }))
     expect(sent).toEqual([{ type: 'dictation', text: '这个路很款，所以汽车速度', answer: true }])
     await play({ type: 'dictation', text: '这个路很款，所以汽车速度',

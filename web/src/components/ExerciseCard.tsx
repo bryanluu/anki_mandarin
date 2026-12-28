@@ -66,6 +66,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
   const [chosen, setChosen] = useState<string | null>(null)     // mcq: the letter tapped
   const inputs = useRef<(HTMLInputElement | HTMLTextAreaElement | null)[]>([])
   const focused = useRef(0)
+  const caret = useRef<[number, number] | null>(null)   // the sentence box's last selection: tapping a bag word takes focus away
 
   useEffect(() => {
     if (asking) inputs.current[0]?.focus()
@@ -152,8 +153,15 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
       focused.current = after < 0 ? i : after
       inputs.current[focused.current]?.focus()
     } else {
-      set(0, values[0] + word)
-      inputs.current[0]?.focus()
+      // at the cursor, or over the selected text; the end if the box was never touched
+      const text = values[0], end = text.length
+      const [from, to] = (caret.current ?? [end, end]).map((n) => Math.min(n, end))
+      set(0, text.slice(0, from) + word + text.slice(to))
+      const after = from + word.length
+      caret.current = [after, after]
+      const box = inputs.current[0]
+      box?.focus()
+      requestAnimationFrame(() => box?.setSelectionRange(after, after))   // once the new text is in
     }
   }
 
@@ -233,7 +241,8 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
               <b className={exercise.names?.[l.speaker] ? `s-${exercise.names[l.speaker]}` : undefined}>{l.speaker}：</b>
               {l.zh !== null ? <Spans spans={named(l.zh, exercise.names)} /> : (asking
                 ? <input ref={(el) => { inputs.current[0] = el }} className="line-input" value={values[0]} aria-label="The missing line"
-                    autoComplete="off" onChange={(e) => set(0, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && check()} />
+                    autoComplete="off" onChange={(e) => set(0, e.target.value)}
+          onSelect={(e) => { const { selectionStart: a, selectionEnd: b } = e.currentTarget; caret.current = [a ?? 0, b ?? a ?? 0] }} onKeyDown={(e) => e.key === 'Enter' && check()} />
                 : <span className="missing-line">{exercise.en}</span>)}
             </p>
           ))}
@@ -259,6 +268,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
       {kind === 'translate' && asking && (
         <textarea ref={(el) => { inputs.current[0] = el }} className="sentence-input" lang="zh" rows={2} value={values[0]} aria-label="Your sentence"
           autoComplete="off" onChange={(e) => set(0, e.target.value)}
+          onSelect={(e) => { const { selectionStart: a, selectionEnd: b } = e.currentTarget; caret.current = [a ?? 0, b ?? a ?? 0] }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); check() } }} />
       )}
       {kind === 'rearrange' && asking && (
