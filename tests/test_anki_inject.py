@@ -224,6 +224,10 @@ def test_preview_writes_nothing():
     assert not {"addNote", "saveDeckConfig", "sync", "setDeckConfigId", "cloneDeckConfigId"} & set(fake.calls)
 
 
+def test_one_lesson_day_reads_as_one_day():
+    assert k.day_done_line(["4A-L05-T1", "4A-L05-T2"]) == "Lesson day done: texts 4A-L05-T1 and 4A-L05-T2"
+    assert k.day_done_line(["4A-L05-T1"]) == "Lesson day done: text 4A-L05-T1"
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:

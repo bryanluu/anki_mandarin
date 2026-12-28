@@ -31,6 +31,24 @@ def test_the_tutor_knows_the_lesson_and_the_screen_and_keeps_a_record():
     assert [r["question"] for r in tutor.record] == ["What is 并?", "And 由于?"] and tutor.record[0]["section"] == "Practice"
 
 
+def test_the_tutor_sees_every_answered_question_numbered_as_shown():
+    """Question 7 of 8 had scrolled out of the last screen lines, so the tutor skipped it (2026-12-27)."""
+    prompts = []
+    tutor = t.Tutor(lambda p: (prompts.append(p), {"answer": "ok"})[1])
+    fix = {"kind": "fix", "word": "厨房", "wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。",
+           "en": "I cook in the kitchen every day.", "why": "Time comes before place."}
+    tutor.run = {"items": [
+        {"kind": "fix", "item": fix, "response": "我在厨房每天做饭。", "how": "judge", "correct": False,
+         "judge": {"reason": "每天 goes before the place."}, "expected": fix["right"], "shown": [7, 8]},
+        {"kind": "translate", "item": {"kind": "translate", "en": "x", "zh": "y", "word": "y"}, "response": "",
+         "how": "skipped", "correct": False, "expected": "y", "shown": [8, 8], "warmup": "abc"}]}
+    tutor.ask("Why were the last two wrong?")
+    assert "Practice question 7 of 8 (Correct the sentence): 我在厨房做饭每天。" in prompts[0]
+    assert "我在厨房每天做饭。 | wrong | Solution: 我每天在厨房做饭。 | Why: 每天 goes before the place." in prompts[0]
+    assert "Warm-up question 8 of 8" in prompts[0] and "(none) | skipped" in prompts[0]
+    assert t.Tutor().answers() == "(none yet)"
+
+
 def test_a_failing_qwen_becomes_an_answer():
     assert t.Tutor(lambda p: 1 / 0).ask("x").startswith("Sorry") and t.Tutor(lambda p: {}).ask("x").startswith("Sorry")
 

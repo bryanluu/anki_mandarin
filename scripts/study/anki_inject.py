@@ -335,8 +335,14 @@ def add_cards(day, cards, date, anki, deck_words, mark_done, out=print):
         return False, len(result["added"]), older
     out(f"  ✅ Verified {len(result['added'])} added, {len(result['skipped'])} skipped.")
     mark_done([s.id for s in day.sections])
-    out("  ✅ Day marked done: " + ", ".join(s.id for s in day.sections))
+    out("  ✅ " + day_done_line([s.id for s in day.sections]))
     return True, len(result["added"]), older
+
+
+def day_done_line(ids):
+    """One lesson day can hold two texts: say so, so it doesn't read as two lessons."""
+    texts = f"texts {ids[0]} and {ids[1]}" if len(ids) == 2 else ("text " if len(ids) == 1 else "texts ") + ", ".join(ids)
+    return f"Lesson day done: {texts}"
 
 
 def review_limit_warning(due, review_limit, n_new):

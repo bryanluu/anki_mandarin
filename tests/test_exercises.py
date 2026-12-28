@@ -23,7 +23,7 @@ REARR = {"items": [{"chunks": ["我", "每天", "在", "厨房", "练习"], "en"
 TRANS = {"items": [{"en": "I need materials.", "zh": "我需要材料。", "word": "材料"},
                    {"en": "He practises daily.", "zh": "他每天练习。", "word": "练习"},
                    {"en": "The kitchen is big.", "zh": "厨房很大。", "word": "厨房"}]}
-FIX = {"items": [{"wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "why": "Time comes before place.", "word": "厨房"}]}
+FIX = {"items": [{"wrong": "我在厨房做饭每天。", "right": "我每天在厨房做饭。", "en": "I cook in the kitchen every day.", "why": "Time comes before place.", "word": "厨房"}]}
 
 
 def router(replies=None, judge=None):
@@ -228,6 +228,7 @@ def test_run_session_grades_logs_and_summarises():
         run = e.run_session(res, path, "2026-12-18", router(judge={"correct": True, "reason": "ok"}),
                             inp=lambda p: next(feed), out=shown.append)
         assert run["finished"] and len(run["items"]) == len(items)
+        assert [i["shown"] for i in run["items"]] == [[n, len(items)] for n in range(1, len(items) + 1)]   # the tutor's numbers
         text = "\n".join(map(str, shown))
         assert "accepted as an alternative" in text and "Result:" in text and "Answer:" in text
         saved = json.loads(path.read_text(encoding="utf-8"))
@@ -320,6 +321,12 @@ def test_show_exercises_prints_answers_and_show_reading_can_hide_them():
         assert "好，我们一起吧" in out  # the dialogue is always shown
         assert ("answer:" in out) == answers and ("Retell cloze" in out) == answers and ("Q1." in out) == answers
 
+
+def test_a_fix_item_needs_its_meaning():
+    names = {"厨房"}
+    item = {k: v for k, v in FIX["items"][0].items() if k != "en"}
+    found, problem = e.check_fix(item, names)
+    assert found is None and "en must be present" in problem
 
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
