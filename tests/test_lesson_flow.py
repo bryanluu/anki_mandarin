@@ -381,6 +381,12 @@ def test_reading_survives_a_missing_scene():
     assert any("你好" in s for s in shown)
 
 
+
+def test_a_pairs_other_form_is_sent_to_colour_apart():
+    assert f.negative_forms({"name": "来得及/来不及", "pattern": "来得及 / 来不及"}) == ["来不及"]
+    assert f.negative_forms({"name": "不是……而是……", "pattern": "不是……，而是……"}) == []
+
+
 def test_the_tutor_sees_the_run_it_is_in():
     class Tutor:
         day = run = None

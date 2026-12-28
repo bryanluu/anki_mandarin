@@ -13,9 +13,9 @@ interface Props {
 
 
 const IN_DECK: Record<string, string> = {
-  review: 'Tagged "lookup" and set to review today.',
-  learning: 'Tagged "lookup". It is new or in learning, so it comes up anyway.',
-  suspended: 'Suspended. Tagged "lookup", nothing else changed.',
+  review: 'Due today.',
+  learning: 'It comes up anyway.',
+  suspended: 'Suspended.',
   unknown: "Anki couldn't be updated just now.",
 }
 
@@ -23,6 +23,7 @@ const IN_DECK: Record<string, string> = {
  *  and comes back for the next look-up. */
 export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
   const [closed, setClosed] = useState(0) // the number of the last look-up closed
+  const [copied, setCopied] = useState<number | null>(null)   // the look-up whose text was copied
   const open = closed !== lookup.n
 
   useEffect(() => {
@@ -41,7 +42,10 @@ export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
       <div className="lookup-head">
         <span className="lookup-title" lang="zh">{title}</span>
         {r?.kind === 'word' && <span className="word-pinyin">{r.pinyin}</span>}
-        <button type="button" className="icon close" aria-label="Close the look-up" onClick={() => setClosed(lookup.n)}>✕</button>
+        <button type="button" className="small copy" onClick={() => { void navigator.clipboard?.writeText(title); setCopied(lookup.n) }}>
+          {copied === lookup.n ? 'Copied' : 'Copy'}
+        </button>
+        <button type="button" className="icon close" aria-label="Close the look-up" onClick={() => setClosed(lookup.n)}>×</button>
       </div>
       {r === null && (
         <p className="lookup-wait" role="status"><span className="spinner" aria-hidden="true" /> Looking it up…</p>
@@ -53,7 +57,7 @@ export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
             <p className="lookup-example"><span lang="zh">{r.example.zh}</span><br /><span className="muted">{r.example.en}</span></p>
           )}
           {r.status === 'deck' && <p className="lookup-status">📚 In your deck. {IN_DECK[r.deck ?? 'unknown']}</p>}
-          {r.status === 'today' && <p className="lookup-status">🆕 One of today's new words: its card comes in this lesson.</p>}
+          {r.status === 'today' && <p className="lookup-status">🆕 One of today's new words.</p>}
           {r.status === 'new' && (
             <label className="lookup-keep">
               <input type="checkbox" checked={kept[r.word] ?? r.keep ?? false} onChange={(e) => onKeep(r.word, e.target.checked)} />

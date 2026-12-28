@@ -3,6 +3,7 @@
 Everything is generated before this runs. Here each section is shown, you press Enter to move on,
 and the time each one took is recorded, so the Anki review at the end can fit the time that is left.
 """
+import contextlib
 import sys
 import threading
 import time
@@ -13,6 +14,7 @@ from utils.pos_labels import LABELS  # noqa: E402
 from anki_inject import add_cards, plan_anki, space_pinyin, sync_anki  # noqa: E402
 from exercises import ask_items, finish_run, log_run, new_run, summarize, text_items, with_bags  # noqa: E402
 from grammar_notes import fragments  # noqa: E402
+from lesson_text import grammar_forms, grammar_markers  # noqa: E402
 from lookup import Lookup, lookup_query  # noqa: E402
 from anki_inject import norm  # noqa: E402
 from prompts import ASLEEP, GONE, STOP, YES_NO, Prompt, with_data  # noqa: E402
@@ -306,6 +308,13 @@ def word_data(card, n, total):
             "note": card.get("note") or "", "context": list(card.get("context") or [])}
 
 
+def negative_forms(grammar):
+    """The words of a pair's other form (来不及 of 来得及/来不及), coloured apart from the first form's."""
+    first = {alt for alts in grammar_markers(grammar, 0) for alt in alts}
+    return sorted({alt for n in range(1, len(grammar_forms(grammar))) for alts in grammar_markers(grammar, n)
+                   for alt in alts} - first)
+
+
 def grammar_data(section, note, sounds):
     """A grammar point and its English note as plain values, for the web page to draw. `sounds` is
     [(fragment, pinyin)]: the pattern's words in order, the pinyin None where unknown."""
@@ -314,6 +323,7 @@ def grammar_data(section, note, sounds):
     translations = note.get("translations", [])
     return {"name": g.get("name") or "", "pattern": pattern if pattern and pattern not in ("None", g.get("name")) else "",
             "text": section.id, "fragments": [w for w, _ in sounds], "sounds": [[w, p] for w, p in sounds if p],
+            "negative": negative_forms(g),
             "meaning": note.get("meaning", ""), "structure": note.get("structure", ""), "usage": list(note.get("usage", [])),
             "examples": [{"zh": e, "en": translations[i] if i < len(translations) else ""} for i, e in enumerate(g.get("examples", []))],
             "other_uses": note.get("other_uses", "")}
@@ -426,6 +436,11 @@ REVIEWING = Prompt("\n   ⏎ Press Enter when you have finished the review (p: p
                    [("Enter", "review finished"), ("p", "pause"), ("b", "finished after a break")])
 REVIEW_PAUSED = Prompt("\n   ⏸️ Paused, and not timed. ⏎ Press Enter to go on with the review ", "Paused. Press Enter to go on",
                        [("Enter", "go on")])
+
+
+def drawn(screen, part):
+    """Lines the web page draws from data (`part`: "plan", "results"); other screens print them as ever."""
+    return screen.drawn(part) if hasattr(screen, "drawn") else contextlib.nullcontext()
 
 
 def pause_before_review(inp, out, clock, plan=None):
@@ -601,23 +616,28 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
     lookups_done = False
     if add:
         minutes = anki_minutes_left(pacer, session_minutes - place.minutes, anki_minutes)
+        if results_last:  # the web page: adding the cards and the plan are the Anki step
+            pacer.show("anki")
         ok, n_new, older = add_cards(day, cards, date, anki, deck_words() if callable(deck_words) else deck_words,
                                     mark_done, out)
         if ok:
             n_new += lookup.add_cards(deck_words)
             lookups_done = True
-            out(f"\n⏱️ The lesson took {pacer.lesson_minutes() + place.minutes:.0f} min, so today's Anki review gets {minutes} min.")
-            info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out, max_reviews=max_reviews)
+            with drawn(screen, "plan"):
+                out(f"\n⏱️ The lesson took {pacer.lesson_minutes() + place.minutes:.0f} min, so today's Anki review gets {minutes} min.")
+                info = plan_anki(n_new, anki, minutes, older, offer_limits, inp, out, max_reviews=max_reviews)
             if sync:
-                sync_anki(anki, out)
+                with drawn(screen, "plan"):  # the page says "Synced" on its plan
+                    sync_anki(anki, out)
             else:
                 out("\n⚠️ Sync skipped (--no-sync). Sync before you review on your phone.")
             pacer.show("anki")
-            header(out, "⏰", "Anki review")
-            out("Time to start the day's Anki review!")
-            out(f"   ⏲️ Set a timer for {minutes} minutes.")
-            out(f"   About {info['reviews']} reviews + {n_new} new cards"
-                + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
+            with drawn(screen, "plan"):
+                header(out, "⏰", "Anki review")
+                out("Time to start the day's Anki review!")
+                out(f"   ⏲️ Set a timer for {minutes} minutes.")
+                out(f"   About {info['reviews']} reviews + {n_new} new cards"
+                    + (f" ({info['carried']} reviews carry over to tomorrow)." if info["carried"] else "."))
             plan_data = {"minutes": minutes, "session": session_minutes, "reviews": info["reviews"], "new": n_new,
                          "carried": info["carried"], "synced": bool(sync), "learned": round(pacer.learned())}
             paused = pause_before_review(inp, out, pacer.clock, plan_data)
@@ -642,11 +662,13 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
             run["anki_minutes_planned"] = minutes
     pacer.show("finish")
     if results_last:
-        results()
+        with drawn(screen, "results"):
+            results()
     if not lookups_done:
         lookup.add_cards(deck_words)
     lookup.summary(out)
-    timing_table(pacer, plan, out)
+    with drawn(screen, "results"):
+        timing_table(pacer, plan, out)
     run["timing"] = {"seconds": {k: round(v, 1) for k, v in pacer.seconds.items()}, "plan_minutes": plan,
                      "session_minutes": session_minutes, "away_seconds": {k: round(v, 1) for k, v in pacer.away.items()},
                      "ignored": list(pacer.ignored)}

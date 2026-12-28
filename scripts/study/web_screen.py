@@ -13,6 +13,7 @@ whole lesson so far. A tab that connects late, or reloads, is sent `events` firs
 page as the others. Answers come back through `answer(id, text)`; an answer to a question that is no
 longer asked (another tab answered it first) is ignored.
 """
+import contextlib
 import queue
 import re
 import sys
@@ -58,6 +59,16 @@ def keys(actions):
     return buttons
 
 
+# The lines the page draws itself: the Anki step's plan (AnkiStep) and the results (Results). Anything else printed
+# there, such as a warning about the limits, the whole lesson's score or time that isn't counted, is shown as text.
+DRAWN = {
+    "plan": re.compile(r"\s*$|⏱️|\s+(Speed:|Due today:|Estimated time|\d+ reviews would not fit)"
+                       r"|⏰|Time to start|\s+⏲️|\s+About \d+ reviews|🔄 Synced"),
+    "results": re.compile(r"\s*$|🔥 Warm-up:|🎯 Result:|\s+[✅❌🟡] .+: \d+/\d+$|\s+🚩 Flagged as bad items|⏱️ Time"
+                          r"|\s+\S+ .+: \d+ min \((?!🚫)|\s+Total: "),
+}
+
+
 class WebScreen:
     def __init__(self, clock=time.time):
         self.clock = clock
@@ -80,6 +91,7 @@ class WebScreen:
         self.written = None               # what the page was last told about it
         self.material_lock = threading.Lock()
         self.solution = ""                # the answer to the question asked, for the dictation check; never sent
+        self.held = None                  # a part set by `drawn` (the Anki plan, the results), until it ends
         self.slips = []                   # dictation slips fixed on the page, for the run's log
         self.results_last = True          # the lesson shows the Anki review before the results
 
@@ -124,9 +136,20 @@ class WebScreen:
             return
         self.lines.append(line)
         event = {"type": "line", "section": self.key, "spans": spans(line, self.emphasis if self.key == "grammar" else None)}
-        if tag:
-            event["part"] = tag
+        part = (self.held if self.held and DRAWN[self.held].match(line) else None) or tag
+        if part:
+            event["part"] = part
         self.emit(event)
+
+    @contextlib.contextmanager
+    def drawn(self, part):
+        """Lines printed inside that the page draws from data (DRAWN[part]) are tagged `part`, and left out
+        there; the rest (warnings, what changed, notes) still show."""
+        self.held = part
+        try:
+            yield
+        finally:
+            self.held = None
 
     def inp(self, prompt=""):
         prompt = prompt if isinstance(prompt, Prompt) else Prompt(prompt, prompt.strip())

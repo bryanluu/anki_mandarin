@@ -69,6 +69,8 @@ export interface GrammarData {
   text: string
   /** The pattern's words (既, 又), marked in the examples. */
   fragments: string[]
+  /** A pair's other form (来不及 of 来得及/来不及): coloured apart. */
+  negative?: string[]
   /** [word, pinyin] of the pattern's words, where known. */
   sounds: [string, string][]
   meaning: string
@@ -134,7 +136,7 @@ export type ServerEvent =
   | { type: 'plan'; minutes: Record<string, number>; session: number }
   | { type: 'section'; key: string }
   /** part: the lines of a question or of its verdict, which the page draws from their data. */
-  | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' }
+  | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' | 'plan' | 'results' }
   /** The learn-time clock: seconds that count today and in section `key`; the page counts on while running. */
   | { type: 'clock'; total: number; key: string | null; seconds: number; running: boolean }
   /** Possible dictation slips in typed Chinese (an answer, against its solution; else the word list). */

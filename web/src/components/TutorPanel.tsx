@@ -6,21 +6,22 @@ interface Props {
   running: boolean
   onAsk: (question: string) => void
   onClose: () => void
+  /** What's on the screen, for the tutor ("About question 7"). */
+  about?: string | null
 }
 
 /** The tutor (🦉): it knows the day's texts and what is on the screen. The same as ^T in the app. */
-export function TutorPanel({ messages, running, onAsk, onClose }: Props) {
+export function TutorPanel({ messages, running, onAsk, onClose, about }: Props) {
   const [question, setQuestion] = useState('')
   return (
     <aside className="tutor" aria-label="Tutor">
       <header>
         <h2>🦉 Tutor</h2>
-        <button className="icon" onClick={onClose} aria-label="Close the tutor">✕</button>
+        {about && <span className="tutor-about">{about}</span>}
+        <button className="icon close" onClick={onClose} aria-label="Close the tutor">×</button>
       </header>
       <div className="tutor-messages" aria-live="polite">
-        {messages.length === 0 && (
-          <p className="quiet">Ask about a word, a sentence or the grammar. It knows today's texts and what's on the screen.</p>
-        )}
+        {messages.length === 0 && <p className="quiet">Ask about a word, a sentence or the grammar.</p>}
         {messages.map((m, i) => (
           <div key={i}>
             <p className="bubble you">{m.question}</p>
@@ -43,7 +44,7 @@ export function TutorPanel({ messages, running, onAsk, onClose }: Props) {
         }}
       >
         <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Your question"
-          placeholder={running ? 'e.g. 甚至 vs 连…都' : 'The tutor is there during a lesson'} disabled={!running} lang="zh" />
+          placeholder={running ? '甚至 vs 连…都' : 'Only during a lesson'} disabled={!running} lang="zh" />
         <button type="submit" className="primary" disabled={!running}>Ask</button>
       </form>
     </aside>

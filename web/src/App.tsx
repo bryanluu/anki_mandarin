@@ -8,7 +8,7 @@ import { Home } from './components/Home'
 import { LessonView } from './components/LessonView'
 import { SettingsPage } from './components/SettingsPage'
 import { TutorPanel } from './components/TutorPanel'
-import { empty, reduce } from './lesson'
+import { empty, reduce, type LessonState } from './lesson'
 import type { Run, Status } from './protocol'
 import { flags, load, save, type Settings, type Start } from './settings'
 
@@ -22,6 +22,9 @@ type Page = (typeof PAGES)[number]['key']
 
 /** The page lives in the URL's #hash, so Back works and a reload stays put, without a router library. */
 const pageFromHash = (): Page => (PAGES.find((p) => `#${p.key}` === location.hash)?.key ?? 'home') as Page
+
+/** What the tutor is about: the question being asked, if there is one. */
+const about = (state: LessonState) => (state.current ? `About question ${state.current.n}` : null)
 
 export default function App({ backend }: { backend: Backend }) {
   const [state, dispatch] = useReducer(reduce, empty)
@@ -150,7 +153,7 @@ export default function App({ backend }: { backend: Backend }) {
       </main>
       <Footer />
       {tutorOpen && (
-        <TutorPanel messages={state.tutor} running={running} onAsk={(q) => backend.send({ type: 'tutor', question: q })}
+        <TutorPanel messages={state.tutor} running={running} about={about(state)} onAsk={(q) => backend.send({ type: 'tutor', question: q })}
           onClose={() => setTutorOpen(false)} />
       )}
       {helpOpen && <HelpSheet lines={state.help} onClose={() => setHelpOpen(false)} />}

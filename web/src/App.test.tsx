@@ -36,6 +36,7 @@ const question: ServerEvent = {
 describe('App', () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
     location.hash = ''
   })
 
@@ -352,7 +353,7 @@ describe('App', () => {
     await user.click(within(card).getByRole('button', { name: /想/ }))
     expect(sent).toContainEqual({ type: 'lookup', text: '想' })
     await play({ type: 'lookup', text: '材料', result: { ...word, word: '材料', status: 'deck', deck: 'review', keep: null } })
-    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('set to review today')
+    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('In your deck. Due today.')
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
@@ -431,6 +432,104 @@ describe('App', () => {
     expect(tab(/Practice/)).not.toHaveClass('unwritten')
   })
 
+  it('plans the Anki review, asks about the limits, then times it, before the results', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const ask = (id: number, data: object) => ({ ...question, id, section: 'anki', text: 'x', choices: [], data,
+      buttons: [{ label: 'continue', send: '', key: 'Enter' }] }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'anki' },
+      { type: 'line', section: 'anki', part: 'plan', spans: [['', '⏱️ The lesson took 26 min']] },
+      ask(1, { limits: { new: [10, 14], reviews: [100, 100], copy: false } }))
+    expect(screen.queryByText(/The lesson took/)).toBeNull()                       // drawn from data
+    expect(screen.getByRole('region', { name: 'Daily limits' })).toHaveTextContent('new cards 10 → 14')
+    await user.click(screen.getByRole('button', { name: 'Raise' }))
+    await play({ type: 'answered', id: 1, text: 'y' },
+      ask(2, { anki: { minutes: 29, session: 55, reviews: 40, new: 2, carried: 3, synced: true, learned: 26 * 60 } }))
+    const plan = screen.getByRole('region', { name: 'Anki review plan' })
+    expect(plan).toHaveTextContent('29 min left of your 55')
+    expect(plan).toHaveTextContent('For tomorrow3')
+    expect(plan).toHaveTextContent('Synced: ready on your phone')
+    await user.click(within(plan).getByRole('button', { name: 'Start' }))
+    await play({ type: 'answered', id: 2, text: '' }, { type: 'clock', total: 1560, key: 'anki', seconds: 0, running: true },
+      ask(3, { review: { minutes: 29, paused: false } }))
+    expect(screen.getByRole('img', { name: '29:00 left of 29 minutes' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /break/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    await play({ type: 'answered', id: 3, text: 'p' }, ask(4, { review: { minutes: 29, paused: true } }))
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await play({ type: 'answered', id: 4, text: '' }, { type: 'clock', total: 1560 + 1800, key: 'anki', seconds: 1800, running: true },
+      ask(5, { review: { minutes: 29, paused: false } }))
+    expect(screen.getByRole('img', { name: '1:00 over the 29 minutes' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(sent.map((m) => m.type === 'answer' && m.text)).toEqual(['y', '', 'p', '', ''])
+  })
+
+  it('shows the results as a row per step that opens it, a bar segment per question, and the flagged ones', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const result = (verdict: ResultData['verdict']) => ({ type: 'result', section: 'practice', how: 'exact', yours: '', answer: '对',
+      better: '', reason: '', why: '', clean: false, claimed_clean: false, verdict }) as ServerEvent
+    const ask = (n: number) => ({ type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate into Chinese',
+      n, total: 3, warmup: false, bag: [], en: 'x' }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, ask(1), result('good'), ask(2), result('flagged'),
+      ask(3), result('skipped'), { type: 'section', key: 'finish' },
+      { type: 'line', section: 'finish', part: 'results', spans: [['', '🎯 Result: 1/2 correct']] })
+    await user.click(screen.getByRole('button', { name: 'Results' }))
+    const results = screen.getByRole('region', { name: 'Results' })
+    expect(results).toHaveTextContent('1 of 2 right')
+    expect(screen.queryByText(/🎯/)).toBeNull()
+    const row = within(results).getByRole('button', { name: /^Practice: 1 of 2 right, 1 answered/ })
+    expect(row.querySelectorAll('.seg')).toHaveLength(3)
+    await user.click(within(results).getByRole('button', { name: /Practice, question 2/ }))
+    expect(screen.getByRole('region', { name: 'Question 2 of 3' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Flagged as a bad item' })).toBeInTheDocument()
+  })
+
+  it('colours a pair\'s other form apart, and the tutor says which question it is about', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'grammar' },
+      { type: 'grammar', section: 'grammar', name: '来得及/来不及', pattern: '', text: '4A-L05-T1', fragments: ['来得及', '来不及'],
+        negative: ['来不及'], sounds: [], meaning: '', structure: '', usage: [], examples: [], other_uses: '' } as ServerEvent)
+    expect(screen.getByText('来不及')).toHaveClass('pattern', 'negative')
+    expect(screen.getByText('来得及')).not.toHaveClass('negative')
+    await play({ type: 'section', key: 'practice' }, { type: 'question', section: 'practice', text: null, kind: 'translate',
+      title: 'Translate', n: 7, total: 8, warmup: false, bag: [], en: 'x' } as ServerEvent)
+    await user.click(screen.getByRole('button', { name: 'Tutor' }))
+    expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7')
+  })
+
+
+  it('comes back to the same page after a reload, not to the first warm-up question', async () => {
+    const result = { type: 'result', section: 'warmup', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '', reason: '',
+      why: '', clean: false, claimed_clean: false } as ServerEvent
+    const ask = (section: string, n: number) => ({ type: 'question', section, text: null, kind: 'translate', title: 'Translate',
+      n, total: 2, warmup: section === 'warmup', bag: [], en: `${section} ${n}` }) as ServerEvent
+    const lesson = [{ type: 'started' }, { type: 'section', key: 'intro' }, { type: 'line', section: 'intro', spans: [['', '📅 2026-12-27 · 4A-L05-T1']] },
+      { type: 'section', key: 'warmup' }, ask('warmup', 1), result, ask('warmup', 2), { ...result }] as ServerEvent[]
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    let { backend, play } = fake()
+    const first = render(<App backend={backend} />)
+    await play(...lesson, { type: 'section', key: 'reading' })
+    await user.click(screen.getByRole('button', { name: 'Next question' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: /Go on/ }))
+    first.unmount();
+    ({ backend, play } = fake())
+    render(<App backend={backend} />)
+    await play(...lesson, { type: 'section', key: 'reading' })
+    expect(screen.queryByRole('region', { name: 'Question 1 of 2' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Warm-up done' })).toBeNull()
+  })
+
   it('shows the learn time of the session and the step\'s time of its plan', async () => {
     const { backend, play } = fake()
     location.hash = '#lesson'
@@ -441,6 +540,7 @@ describe('App', () => {
     expect(document.querySelector('.learn-step')).toHaveTextContent('Reading 2:05 of 6 min')
     expect(screen.getByText('Paused')).toBeVisible()
   })
+
 
 
   it('takes ok, or the sentence left as it was, as "already right", and answers a reply in its missing line', async () => {
@@ -464,6 +564,25 @@ describe('App', () => {
     await user.type(screen.getByRole('textbox', { name: 'The missing line' }), '我去厨房。{Enter}')
     await play({ type: 'dictation', text: '我去厨房。', slips: [] })
     expect(sent.filter((m) => m.type === 'answer').map((m) => m.type === 'answer' && m.text)).toEqual(['ok', 'ok', '我去厨房。'])
+  })
+
+
+  it('keeps the limits when asked to, and gives each step its time in the results', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'anki' },
+      { ...question, id: 1, section: 'anki', text: 'x', choices: [], buttons: [], data: { limits: { new: [10, 14], reviews: [100, 100], copy: true } } } as ServerEvent)
+    expect(screen.getByRole('region', { name: 'Daily limits' })).toHaveTextContent('its own options preset')
+    await user.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(sent).toEqual([{ type: 'answer', id: 1, text: 'n' }])
+    await play({ type: 'answered', id: 1, text: 'n' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate', n: 1, total: 1, warmup: false, bag: [], en: 'x' },
+      { type: 'result', section: 'practice', verdict: 'good', how: 'exact', yours: '对', answer: '对', better: '', reason: '', why: '', clean: false, claimed_clean: false },
+      { type: 'clock', total: 600, key: 'practice', seconds: 420, running: false }, { type: 'section', key: 'finish' })
+    await user.click(screen.getByRole('button', { name: 'Results' }))
+    expect(screen.getByRole('button', { name: 'Practice: 1 of 1 right, 1 answered, 7 min' })).toBeInTheDocument()
   })
 
 })
