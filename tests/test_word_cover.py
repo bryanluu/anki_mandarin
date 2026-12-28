@@ -18,6 +18,7 @@ def test_covered_words_count_only_with_their_card():
     known = wc.with_covered(["爬山", "不但......而且......", "地,的,得"])
     assert {"爬", "不但", "地", "爬山"} <= set(known) and "伞" not in known
     assert "伞" in wc.with_covered(["雨伞"]) and "前天" in wc.with_covered([])
+    assert "付" in wc.with_covered(["付款"]) and "付" not in wc.with_covered([])   # 付 is taught by 付钱/付款 (AM-174)
 
 
 def test_the_file_is_consistent():
