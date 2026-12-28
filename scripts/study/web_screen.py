@@ -43,6 +43,19 @@ def spans(line, emphasis=None):
     return out
 
 
+def name_styles(question):
+    """The names in a question's texts and the style each has in the lesson: a speaker's colour ("who2"), else
+    "name". The page draws a question from its data, so it marks them with this."""
+    texts = [question.get("q"), question.get("sentence"), *question.get("options", []), *question.get("parts", []),
+             *question.get("pieces", []), *(line["zh"] for line in question.get("lines", []))]
+    found = {}
+    for text in filter(None, texts):
+        for style, piece in spans(text):
+            if style == "name" or style.startswith("who"):
+                found[piece.strip().removesuffix("：")] = style
+    return found
+
+
 def keys(actions):
     """A prompt's keys as buttons: [{"label", "send"}]. Typed keys ("word", "?word") get none."""
     buttons = []
@@ -121,7 +134,9 @@ class WebScreen:
         data = getattr(text, "data", None) or {}
         for kind, value in data.items():   # a question or a result, as values
             if kind in ("question", "result", "word", "grammar"):
-                self.emit({**value, "type": kind, "section": self.key})   # the screen's section, last: it wins
+                found = name_styles(value) if kind == "question" else None
+                extra = {"names": found} if found else {}
+                self.emit({**value, **extra, "type": kind, "section": self.key})   # the screen's section, last: it wins
         if "check" in data:
             self.solution = data["check"].get("solution") or ""
         if "result" in data:

@@ -79,6 +79,20 @@ class Pacer:
             if tell:
                 self.tell()
 
+    def untimed(self, write):
+        """`write` (a call to Qwen), with the clock stopped while it runs: waiting for Qwen to mark an answer or
+        write a question is not study time. The section goes on being timed afterwards."""
+        def call(*args, **kwargs):
+            running = self._open[0] if self._open else None
+            self.stop()
+            try:
+                return write(*args, **kwargs)
+            finally:
+                if running:
+                    self._open = (running, self.clock())   # not start(): the screen stays on its section
+                    self.tell()
+        return call
+
     def learned(self, key=None):
         """Seconds that count, so far: of one section, or of the whole day (with any earlier part)."""
         keys = [key] if key else list({*self.seconds, *([self._open[0]] if self._open else [])})
@@ -279,6 +293,8 @@ def reading(text_result, items, ask, pacer, out, place=None, look_back=False):
             pacer.start("reading")
             started = True
         header(out, "📖", f"Reading {n}/{len(texts)}", it["section"] + (" · done earlier" if done else ""))
+        from tui import know_speakers  # noqa: PLC0415 (here, so plain mode needs no full-screen app)
+        know_speakers([t["speaker"] for t in it["dialogue"]])
         out((it.get("scene") + "\n") if it.get("scene") else "")
         for t in it["dialogue"]:
             out(f"   {t['speaker']}：{t['zh']}")
@@ -543,7 +559,7 @@ def run_lesson(day, left, date, text_result, cards, exercises, *, anki, deck_wor
 
     def ask(batch):
         batch = with_bags(batch, lesson_words, [w["word"] for w in day.new_words + day.known_words])
-        return ask_items(batch, run, log_path, date, llm, inp, out, lookup)
+        return ask_items(batch, run, log_path, date, pacer.untimed(llm), inp, out, lookup)
 
     steps = {"reading": [f"reading:{s.id}" for s in day.sections], "words": [f"words:{w['word']}" for w in day.new_words],
              "grammar": ["grammar"]}

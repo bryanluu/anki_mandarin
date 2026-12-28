@@ -585,4 +585,40 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Practice: 1 of 1 right, 1 answered, 7 min' })).toBeInTheDocument()
   })
 
+
+  it('colours the names in a question as the reading does, and writes a pattern\'s slot as a gap', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' },
+      { type: 'question', section: 'reading', text: null, kind: 'mcq', title: 'mcq', n: 1, total: 1, warmup: false, bag: [],
+        q: '安妮点了什么？', options: ['李文的米饭', '牛肉面'], names: { 安妮: 'who2', 李文: 'name' } } as ServerEvent,
+      { ...question, id: 1, section: 'reading', choices: ['A', 'B'] } as ServerEvent)
+    expect(screen.getByText('安妮')).toHaveClass('s-who2')
+    expect(screen.getByText('李文')).toHaveClass('s-name')
+    expect(screen.getByRole('button', { name: /李文的米饭/ })).toHaveTextContent('李文的米饭')
+    await play({ type: 'section', key: 'grammar' },
+      { type: 'grammar', section: 'grammar', name: '各×各的', pattern: '', text: '4A-L05-T3', fragments: ['各', '各的'],
+        sounds: [['各', 'gè']], meaning: 'Each their own.', structure: '', usage: [], examples: [], other_uses: '' } as ServerEvent)
+    const title = within(screen.getByRole('article', { name: 'Grammar: 各×各的' })).getByRole('heading')
+    expect(title).toHaveTextContent('各…各的')
+    expect(title).not.toHaveTextContent('×')
+  })
+
+  it('closes a look-up on another page, and says which words of a phrase are new today', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const mcq = (n: number) => ({ type: 'question', section: 'reading', text: null, kind: 'mcq', title: 'mcq', n, total: 2,
+      warmup: false, bag: [], q: `问题${n}`, options: ['甲', '乙'] }) as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'reading' }, mcq(1),
+      { type: 'lookup', text: '常来聚餐', result: { kind: 'phrase', text: '常来聚餐', translation: 'often come to eat together',
+        words: [{ word: '常', pinyin: 'cháng', gloss: 'often' }, { word: '聚餐', pinyin: 'jù cān', gloss: 'dine together', today: true }] } })
+    const card = screen.getByRole('dialog', { name: 'Look-up: 常来聚餐' })
+    expect(within(card).getByRole('button', { name: /聚餐/ })).toHaveTextContent("Today's new word")
+    expect(within(card).getByRole('button', { name: /常/ })).not.toHaveTextContent("Today's new word")
+    await play(mcq(2))
+    expect(screen.queryByRole('dialog')).toBeNull()                                 // it was about the question before
+  })
+
 })

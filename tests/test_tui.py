@@ -593,6 +593,16 @@ def test_plain_mode_without_a_terminal_or_when_asked():
         assert a.full_screen() is None
 
 
+def test_a_speaker_named_above_the_dialogue_has_their_colour():
+    scene = "在餐厅里，白家月和安妮聚餐。"
+    tui.SPEAKERS.clear()
+    assert set(tui.paint(scene)[5:8]) == {"class:name"}           # nobody has spoken yet: grey
+    tui.know_speakers(["安妮", "白家月"])
+    styles = tui.paint(scene)
+    assert set(styles[5:8]) == {"class:who1"} and set(styles[9:11]) == {"class:who0"}
+    assert tui.paint("   安妮：你好。")[3] == "class:who0"
+    tui.SPEAKERS.clear()
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:

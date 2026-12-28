@@ -125,6 +125,11 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
     if (following && !paged && picked === null) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [entries.length, state.asking?.id, following, paged, picked])
   const at = turned[shown] ?? 0
+  // A look-up belongs to the page it was made on: going to another page or question closes its card.
+  const place = [shown, at, look?.section, look?.page, state.current?.n].join('|')
+  const [lookedUp, setLookedUp] = useState<{ n: number; place: string } | null>(null)
+  if (state.lookup && lookedUp?.n !== state.lookup.n) setLookedUp({ n: state.lookup.n, place })
+  const lookupHere = state.lookup && lookedUp?.n === state.lookup.n && lookedUp.place === place
   useEffect(() => {
     if (paged) top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })   // a new page starts at its top
   }, [paged, at, shown, look])
@@ -269,7 +274,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
     <div className="lesson" ref={area}>
       <div ref={top} className="lesson-top" />
       {looking && <SelectionLookup area={area} onLookup={lookUp} />}
-      {state.lookup && (
+      {state.lookup && lookupHere && (
         <LookupCard key="lookup" lookup={state.lookup} kept={state.kept} onKeep={onKeep} onLookup={(text) => lookUp(text)}
           anchor={anchor?.text === state.lookup.text ? anchor.at : null} />
       )}

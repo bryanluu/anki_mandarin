@@ -313,6 +313,17 @@ def test_lines_drawn_from_data_are_tagged_and_the_rest_are_not():
         pass
 
 
+def test_a_question_says_which_names_it_has_and_their_colours():
+    import tui
+    tui.SPEAKERS.clear()
+    tui.know_speakers(["安妮"])
+    screen, events = ws.WebScreen(), []
+    screen.listen(events.append)
+    screen.out(Prompt("q", data={"question": {"kind": "mcq", "q": "安妮点了什么？", "options": ["牛肉面", "李文的米饭"]}}))
+    asked = next(e for e in events if e["type"] == "question")
+    assert asked["names"] == {"安妮": "who0", "李文": "name"}
+    tui.SPEAKERS.clear()
+
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in tests:

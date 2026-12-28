@@ -76,6 +76,7 @@ export function LookupCard({ lookup, kept, onKeep, onLookup, anchor }: Props) {
                 <li key={w.word}>
                   <button type="button" onClick={() => onLookup(w.word)}>
                     <span lang="zh">{w.word}</span> <span className="word-pinyin">{w.pinyin}</span> <span className="muted">{w.gloss}</span>
+                    {w.today && <span className="lookup-today">🆕 Today's new word</span>}
                   </button>
                 </li>
               ))}
