@@ -149,7 +149,7 @@ export function demo(events: Recorded[] = recorded.events as Recorded[]): Backen
         emit({ type: 'tutor', question: message.question,
           answer: 'The tutor is a local LLM (Qwen) on my computer, so it isn\'t in the demo. In the real app it answers here, knowing the day\'s texts and what\'s on the screen.' })
     },
-    status: async () => ({ running: null, here: running, anki: false, ollama: false }),
+    status: async () => ({ running: null, here: running, anki: false, ollama: false, version: null }),
     history: async () => [],
     ignore: async () => 'History is kept on my computer; it isn\'t in the demo.',
     async start() {

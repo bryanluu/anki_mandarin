@@ -15,4 +15,13 @@ describe('Footer', () => {
     render(<Footer />)
     expect(screen.getByText(`© ${new Date().getFullYear()} Bryan Luu`)).toBeInTheDocument()
   })
+
+  it('links to the branch and commit the server runs, and shows neither when it does not know (the demo)', () => {
+    const sha = 'df57757aaaabbbbccccddddeeeeffff0000111122'
+    const { rerender } = render(<Footer live={{ branch: 'feature/AM-177_web-lesson', commit: 'df57757', sha }} />)
+    expect(screen.getByRole('link', { name: 'feature/AM-177_web-lesson' })).toHaveAttribute('href', `${SOURCE}/tree/feature/AM-177_web-lesson`)
+    expect(screen.getByRole('link', { name: 'df57757' })).toHaveAttribute('href', `${SOURCE}/commit/${sha}`)
+    rerender(<Footer live={null} />)
+    expect(screen.queryByRole('link', { name: 'df57757' })).toBeNull()
+  })
 })

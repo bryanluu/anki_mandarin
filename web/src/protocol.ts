@@ -202,11 +202,21 @@ export type ClientMessage =
   /** A slip fixed on the page, for the log. */
   | { type: 'slip'; typed: string; picked: string }
 
+/** What the server runs: its branch, and its commit as a short and a full hash. */
+export interface Live {
+  branch: string
+  commit: string
+  sha: string
+}
+
 export interface Status {
   running: string | null
   here: boolean
   anki: boolean
   ollama: boolean
+  /** The branch and short commit the server runs (null outside a git checkout). */
+  version?: Live | null
+
 }
 
 export interface Part {
