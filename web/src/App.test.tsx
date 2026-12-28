@@ -227,6 +227,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Next question' }))
     expect(screen.getByText('适合')).toHaveClass('bad')                                 // marked where it stands
     expect(screen.getByText('适应')).toHaveClass('blank-right')                          // the right word above it
+    expect(screen.getByText('适应').tagName).toBe('RT')                                  // as ruby, so yours keeps to the line
   })
 
   it('turns one question page at a time and ends a section on a page you leave yourself', async () => {

@@ -190,12 +190,13 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
               <rt>{pinyinShown ? exercise.pinyin?.[i] ?? '' : ''}</rt>
             </ruby>
           ) : result ? (
-            <span className="blank-marked">
-              {given[i]?.trim() !== right[i]?.trim() && answered && <span className="blank-right">{right[i]}</span>}
+            // a ruby, like the input: the answer stays on the sentence's line, the right word above it
+            <ruby className="blank-marked">
               <span className={`blank-given ${!answered ? 'skipped' : given[i]?.trim() === right[i]?.trim() ? 'good' : result.verdict === 'slip' ? 'slip' : 'bad'}`}>
                 {answered ? given[i] || '—' : right[i]}
               </span>
-            </span>
+              <rt className="blank-right">{given[i]?.trim() !== right[i]?.trim() && answered ? right[i] : ''}</rt>
+            </ruby>
           ) : <span className="blank-empty">____</span>)}
         </span>
       ))}

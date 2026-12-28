@@ -378,13 +378,13 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .blank-ruby { ruby-position: over; }
 .blank-ruby rt { font-size: 0.75rem; color: var(--muted); font-style: normal; letter-spacing: 0.02em; }   /* neutral grey */
 .in-place .blank-input { font-size: inherit; min-width: 2.6em; field-sizing: content; }
-.blank-marked { display: inline-flex; flex-direction: column-reverse; align-items: center; vertical-align: bottom; line-height: 1.3; margin: 0 0.15rem; }
+.blank-marked { ruby-position: over; margin: 0 0.15rem; }
 .blank-given { padding: 0 0.3rem; border-radius: 6px; border-bottom: 2px solid currentColor; }
 .blank-given.good { color: var(--good); background: color-mix(in srgb, var(--good) 10%, transparent); }
 .blank-given.slip { color: #8a6500; background: color-mix(in srgb, #d4a72c 16%, transparent); }
 .blank-given.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 9%, transparent); text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .blank-given.skipped { color: var(--muted); border-bottom-style: dashed; }
-.blank-right { font-size: 0.8em; color: var(--good); font-weight: 600; }
+.blank-right { font-size: 0.75em; color: var(--good); font-weight: 600; font-style: normal; ruby-align: center; }
 .blank-empty { color: var(--muted); }
 .fix-line { display: flex; align-items: center; gap: 0.3rem; }
 .fix-input, .sentence-input, .line-input { font: inherit; font-size: 1.25rem; width: 100%; padding: 0.5rem 0.7rem; border-radius: 10px;
