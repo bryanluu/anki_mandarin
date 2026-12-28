@@ -141,6 +141,8 @@ export default function App({ backend }: { backend: Backend }) {
             onStart={() => start('continue')}
             onLookup={(text) => backend.send({ type: 'lookup', text })}
             onKeep={(word, keep) => backend.send({ type: 'keep', word, keep })}
+            onDictation={(text) => backend.send({ type: 'dictation', text, answer: true })}
+            onSlip={(typed, picked) => backend.send({ type: 'slip', typed, picked })}
           />
         )}
         {page === 'history' && <History backend={backend} />}

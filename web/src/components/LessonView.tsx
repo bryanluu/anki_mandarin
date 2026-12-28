@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { bag, PAGED, pages, pauseLabel, text, type Entry, type LessonState, type Page } from '../lesson'
-import { SECTIONS, type Job } from '../protocol'
+import { SECTIONS, type Job, type QuestionData, type ResultData } from '../protocol'
 import { VerdictIcon } from './VerdictIcon'
 import { Elapsed } from './Elapsed'
-import { Feedback } from './Feedback'
 import { LookupCard } from './LookupCard'
 import { SelectionLookup } from './SelectionLookup'
 import type { Anchor } from './Popover'
 import { GrammarNote, WordCard } from './Notes'
 import { Line } from './Line'
+import { ExerciseCard } from './ExerciseCard'
 import { QuestionCard } from './QuestionCard'
 import { SectionEnd } from './SectionEnd'
 import { Stepper } from './Stepper'
@@ -22,6 +22,8 @@ interface Props {
   onStart: () => void
   onLookup: (text: string) => void
   onKeep: (word: string, keep: boolean) => void
+  onDictation: (text: string) => void
+  onSlip: (typed: string, picked: string) => void
 }
 
 function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
@@ -50,7 +52,7 @@ function WritingProgress({ job, version }: { job: Job | undefined; version: numb
 /** The line a question starts with: "✏️ 1/7 · Fill in the blank". */
 const TITLE = /^\s*\S+ \d+\/\d+ · /
 
-export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, onLookup, onKeep }: Props) {
+export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, onLookup, onKeep, onDictation, onSlip }: Props) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const looking = state.started && !state.ended // look-up works during a lesson
@@ -68,6 +70,20 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
   const [turned, setTurned] = useState<Record<string, number>>({})
   const [released, setReleased] = useState<string[]>([])
   const [look, setLook] = useState<{ section: string; page: number } | null>(null)
+  // A measure word to make a card of (after a wrong one): looked up, then ticked if it's not in the deck.
+  const [adding, setAdding] = useState<string | null>(null)
+  const found = adding && state.lookup?.text === adding && state.lookup.result?.kind === 'word' ? state.lookup.result : null
+  const [ticked, setTicked] = useState<string | null>(null)
+  if (found && found.status === 'new' && ticked !== adding && !state.kept[adding!]) {
+    setTicked(adding)
+    onKeep(adding!, true)
+  }
+  const wordStatus = (word: string) =>
+    adding !== word ? null
+      : !found ? `Looking up ${word}…`
+      : found.status === 'deck' ? `${word} is in your deck: ${found.deck === 'review' ? 'due today' : 'it will come up'}`
+      : found.status === 'today' ? `${word} is one of today's new words`
+      : state.kept[word] ? `${word} will be a new card` : `${word} won't be a card`
 
   // A paged section the lesson has moved on from, but you haven't (its last verdict or its end page): it stays.
   const held = PAGED.find((k) => k !== state.section && !released.includes(k) && pages(state.entries[k] ?? []).length > 0)
@@ -109,12 +125,22 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
     } else setPicked(key)
   }
 
+  const judged = (exercise: QuestionData, result: ResultData | null, key: string | number) => (
+    <ExerciseCard key={key} exercise={exercise} result={result} onAddWord={(w) => { setAdding(w); lookUp(w) }} wordStatus={result?.measure ? wordStatus(result.measure) : null} />
+  )
   const draw = (list: Entry[], card: (i: number) => boolean) =>
     list.map((entry, i) =>
-      entry.kind === 'line' ? (
-        bag(entry) || entry.hidden || (entry.card && card(i)) ? null : <Line key={i} line={entry} />   // the bag is in the card
+      entry.kind === 'start' ? (
+        // An exercise, drawn from its data once it's judged (while it's asked, its card is below).
+        (() => {
+          const next = list.findIndex((e, j) => j > i && e.kind === 'start')
+          const result = list.slice(i + 1, next < 0 ? undefined : next).find((e) => e.kind === 'result')
+          return result?.kind === 'result' ? judged(entry.exercise, result.data, i) : null
+        })()
+      ) : entry.kind === 'line' ? (
+        entry.part || bag(entry) || entry.hidden || (entry.card && card(i)) ? null : <Line key={i} line={entry} />   // drawn from data
       ) : entry.kind === 'result' ? (
-        <Feedback key={i} result={entry.data} exercise={entry.exercise} />
+        null   // in its exercise's card
       ) : entry.kind === 'word' ? (
         <WordCard key={i} data={entry.data} />
       ) : entry.kind === 'grammar' ? (
@@ -124,10 +150,16 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
       ) : null,
     )
 
-  const card = asking && (
+  const exercise = asking && state.current && !pauseLabel(asking.text) && !asking.data?.review ? state.current : null
+  const card = asking && (exercise ? (
+    <section key={asking.id} className="question" aria-label="Question">
+      <ExerciseCard exercise={exercise} question={asking} draft={`${state.section}:${state.from}`} late={state.late}
+        dictation={state.dictation} onAnswer={(t) => onAnswer(asking.id, t)} onDictation={onDictation} onSlip={onSlip} />
+    </section>
+  ) : (
     <QuestionCard key={asking.id} question={asking} exercise={state.current} draft={`${state.section}:${state.from}`} late={state.late}
       onAnswer={(t) => onAnswer(asking.id, t)} />
-  )
+  ))
   const working = !state.ended && !asking && following && !state.loading && (
     <p className="working" role="status">
       <span className="spinner" aria-hidden="true" /> {state.checking ? 'Checking your answer…' : 'Working…'}
@@ -146,8 +178,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
           <span className="page-verdict">{p.result && <VerdictIcon verdict={p.result.data.verdict} />}</span>
         </header>
         {/* The title line the lesson prints is the header above. */}
-        <div className="page-body">{draw(p.entries.filter((e) => !(e.kind === 'line' && TITLE.test(text(e)))), () => asked)}</div>
-        {asked && (card || working)}
+        {asked ? (card && exercise ? card : <>{draw(p.entries.filter((e) => !(e.kind === 'line' && TITLE.test(text(e)))), () => true)}{card || working}</>)
+          : judged(p.exercise, p.result?.data ?? null, 'judged')}
         {p.result && (
           <div className="actions">
             {again
@@ -233,7 +265,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
           <button className="primary" onClick={onStart}>{state.ended.slept ? 'Continue' : 'Start a lesson'}</button>
         </div>
       )}
-      {!state.ended && !state.asking?.buttons.some((b) => b.send === ':q') && (   // a card has its own Stop
+      {!state.ended && (
         <button className="stop-lesson" onClick={onStop} title="Stop like :q; your place is saved">
           Stop
         </button>
