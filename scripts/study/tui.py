@@ -30,7 +30,7 @@ import names
 from lesson_flow import PLAN
 from prompts import ASLEEP, GONE, STOP, YES_NO, Prompt
 from exercises import NO_CHANGE, squash
-from tutor import question
+from tutor import question, still_open
 import help as help_page
 
 SECTIONS = [(k, e, t) for k, e, t, _ in PLAN] + [("finish", "🏁", "Results"), ("anki", "🗂️", "Anki review")]
@@ -417,6 +417,7 @@ class Capture:
 class StudyApp:
     def __init__(self, input=None, output=None, clock=time.monotonic, material=None, tutor=None):
         self.clock = clock
+        self.exercise_open = False   # a question waits for its answer: the tutor gives hints
         self.sections = {k: Section(k, e, t) for k, e, t in SECTIONS}
         self.current = self.viewed = self.sections["intro"]
         self.plan_minutes, self.session_minutes = {}, None
@@ -453,6 +454,7 @@ class StudyApp:
     # -- what the lesson calls, from its own thread
     def out(self, text=""):
         self.transcript.append(str(text))
+        self.exercise_open = still_open(text, self.exercise_open)
         if getattr(text, "progress", None):
             self.progress = text.progress
         shown = clean(getattr(text, "short", str(text)))
@@ -726,7 +728,7 @@ class StudyApp:
         view.thinking = True
 
         def work():
-            answer = self.tutor.ask(asked, screen, self.current.title)
+            answer = self.tutor.ask(asked, screen, self.current.title, open_question=self.exercise_open)
             lines = clean(answer).split("\n")
             view.lines += ["🦉 " + lines[0], *("   " + line for line in lines[1:])]
             view.thinking = False

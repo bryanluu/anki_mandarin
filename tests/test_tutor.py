@@ -107,6 +107,34 @@ def test_plain_mode_prints_the_help():
     feed, said = iter([":help", "A"]), []
     assert t.with_tutor(lambda p="": next(feed), said.append, t.Tutor())("? ") == "A" and "??question" in said[0]
 
+
+def test_hints_not_the_answer_while_a_question_is_open():
+    prompts = []
+    tutor = t.Tutor(lambda p: (prompts.append(p), {"answer": "Use 疼 (téng)."})[1])
+    tutor.ask("How do I say it hurts?", open_question=True)
+    tutor.ask("What was the answer?", open_question=False)
+    tutor.ask("And this one?")
+    assert "not the full answer" in prompts[0] and "don't name\nit" in prompts[0] and "unless the\nstudent says they want the answer" in prompts[0]
+    assert "If the student asks for the answer to a question, give it." in prompts[1] and "not the full" not in prompts[1]
+    assert "If the screen shows a question the student has not answered yet" in prompts[2]
+    assert tutor.record[0]["hints"] is True and "hints" not in tutor.record[1]
+
+
+def test_the_words_it_names_come_back_checked():
+    reply = t.Tutor(lambda p: {"answer": "Say 我的腿很疼 (téng): 疼 means hurt; 腿 is leg.",
+                               "words": [{"word": "疼", "pinyin": "téng"}, {"word": "腿", "pinyin": "tuǐ"}, {"word": "疼"},
+                                         {"word": "hurt"}, {"word": "头"}, "腿", {"word": "我的腿很疼我的腿很疼"}]}).reply("hurt?")
+    assert reply["words"] == [{"word": "疼", "pinyin": "téng"}, {"word": "腿", "pinyin": "tuǐ"}]   # Chinese, in the answer, once
+    assert t.Tutor(lambda p: {"answer": "Fine.", "words": "疼"}).reply("x")["words"] == []
+    assert t.Tutor(lambda p: {"answer": ""}).reply("x") == {"answer": "Sorry, Qwen gave an empty answer. Try asking another way.", "words": []}
+
+
+def test_a_question_opens_until_its_result():
+    from prompts import Prompt
+    now = t.still_open(Prompt("q", data={"question": {"kind": "fill"}}), False)
+    assert now is True and t.still_open("plain line", now) is True
+    assert t.still_open(Prompt("✅", data={"result": {}}), now) is False
+
 if __name__ == "__main__":
     tests = [x for x in list(globals()) if x.startswith("test_")]
     for x in tests:

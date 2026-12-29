@@ -23,7 +23,7 @@ import names
 import requests
 from prompts import ASLEEP, GONE, STOP, Prompt
 from tui import CHOICE, Capture, _paint
-from tutor import question
+from tutor import question, still_open
 
 CONFIG = Path.home() / ".config" / "anki_mandarin" / "telegram.json"
 LIMIT = 4000                 # Telegram takes at most 4096 characters a message
@@ -171,6 +171,7 @@ class Chat:
 
     def __init__(self, telegram, owner, typing_every=4.0):
         self.telegram, self.owner, self.typing_every = telegram, owner, typing_every
+        self.exercise_open = False        # a question waits for its answer: the tutor gives hints
         self.lines, self.raw = [], []     # waiting to be sent: as HTML, and as the lesson wrote them
         self.answers = queue.Queue()
         self.asking = None                # the message id of the question being asked
@@ -192,6 +193,7 @@ class Chat:
     # -- what the lesson calls, from its own thread
     def out(self, text=""):
         self.transcript.append(str(text))
+        self.exercise_open = still_open(text, self.exercise_open)
         for line in getattr(text, "short", str(text)).split("\n"):
             self.add(line)
 
@@ -219,7 +221,8 @@ class Chat:
                 self.send_lines(help_lines())
             elif asked and self.tutor:
                 self.typing()
-                self.send_lines(["🦉 " + self.tutor.ask(asked, "\n".join(self.transcript[-30:]), self.key)])
+                self.send_lines(["🦉 " + self.tutor.ask(asked, "\n".join(self.transcript[-30:]), self.key,
+                                                    open_question=self.exercise_open)])
             else:
                 self.typing()
                 return answer

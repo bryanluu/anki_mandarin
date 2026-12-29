@@ -6,12 +6,16 @@ interface Props {
   running: boolean
   onAsk: (question: string) => void
   onClose: () => void
-  /** What's on the screen, for the tutor ("About question 7"). */
+  /** What's on the screen, for the tutor ("About question 7 · hints only"). */
   about?: string | null
+  /** A word it named was tapped: the same look-up as a selection. */
+  onLookup?: (word: string) => void
+  /** The word looked up last: its chip shows pressed. */
+  looking?: string | null
 }
 
 /** The tutor (🦉): it knows the day's texts and what is on the screen. The same as ^T in the app. */
-export function TutorPanel({ messages, running, onAsk, onClose, about }: Props) {
+export function TutorPanel({ messages, running, onAsk, onClose, about, onLookup, looking }: Props) {
   const [question, setQuestion] = useState('')
   return (
     <aside className="tutor" aria-label="Tutor">
@@ -30,7 +34,20 @@ export function TutorPanel({ messages, running, onAsk, onClose, about }: Props) 
                 <i /><i /><i />
               </p>
             ) : (
-              <p className="bubble owl">{m.answer}</p>
+              <div className="bubble owl">
+                <p>{m.answer}</p>
+                {m.words && onLookup && (
+                  <div className="tutor-words" role="group" aria-label="Words to look up">
+                    {m.words.map((w) => (
+                      <button key={w.word} className="word-chip" aria-pressed={looking === w.word} onClick={() => onLookup(w.word)}
+                        aria-label={`Look up ${w.word}`}>
+                        <span lang="zh">{w.word}</span>
+                        {w.pinyin && <small className="pinyin">{w.pinyin}</small>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         ))}

@@ -24,8 +24,8 @@ type Page = (typeof PAGES)[number]['key']
 /** The page lives in the URL's #hash, so Back works and a reload stays put, without a router library. */
 const pageFromHash = (): Page => (PAGES.find((p) => `#${p.key}` === location.hash)?.key ?? 'home') as Page
 
-/** What the tutor is about: the question being asked, if there is one. */
-const about = (state: LessonState) => (state.current ? `About question ${state.current.n}` : null)
+/** What the tutor is about: the question being asked, if there is one (then it gives hints, not the answer). */
+const about = (state: LessonState) => (state.current ? `About question ${state.current.n} · hints only` : null)
 
 export default function App({ backend }: { backend: Backend }) {
   const [state, dispatch] = useReducer(reduce, empty)
@@ -152,7 +152,8 @@ export default function App({ backend }: { backend: Backend }) {
       <Footer live={status?.version} />
       {tutorOpen && (
         <TutorPanel messages={state.tutor} running={running} about={about(state)} onAsk={(q) => backend.send({ type: 'tutor', question: q })}
-          onClose={() => setTutorOpen(false)} />
+          onClose={() => setTutorOpen(false)} looking={state.lookup?.text}
+          onLookup={page === 'lesson' && running ? (word) => backend.send({ type: 'lookup', text: word }) : undefined} />
       )}
       {helpOpen && <HelpSheet onClose={() => setHelpOpen(false)} />}
     </div>
