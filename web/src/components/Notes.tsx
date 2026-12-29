@@ -50,7 +50,6 @@ function Examples({ items, marks, negative }: { items: { zh: string; en: string 
 export function WordCard({ data }: { data: WordData }) {
   return (
     <article className="note-card word-card" aria-label={`New word: ${data.word}`}>
-      <p className="note-kicker">New words · {data.n} of {data.total}</p>
       <div className="word-head">
         <span className="word-hanzi" lang="zh">{data.word}</span>
         <span className="word-pinyin">{data.pinyin}</span>
@@ -75,7 +74,7 @@ export function WordCard({ data }: { data: WordData }) {
 export function GrammarNote({ data }: { data: GrammarData }) {
   return (
     <article className="note-card grammar-note" aria-label={`Grammar: ${data.name}`}>
-      <p className="note-kicker">Grammar · {data.text}</p>
+      <p className="note-kicker">From {data.text}</p>
       <h3 className="grammar-name" lang="zh">{marked(data.name, data.fragments, data.negative)}</h3>
       {data.pattern && <p className="grammar-pattern" lang="zh">{data.pattern}</p>}
       {data.sounds.length > 0 && (

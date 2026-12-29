@@ -269,9 +269,18 @@
 "running": true
 },
 {
+"n": 1,
+"total": 2,
+"title": "4A-L03-T3",
+"kind": "text",
+"type": "item",
+"section": "reading"
+},
+{
 "type": "line",
 "section": "reading",
-"spans": []
+"spans": [],
+"part": "item"
 },
 {
 "type": "line",
@@ -281,7 +290,8 @@
 "title",
 "📖  Reading 1/2   4A-L03-T3"
 ]
-]
+],
+"part": "item"
 },
 {
 "type": "line",
@@ -574,7 +584,7 @@
 ],
 "data": null,
 "expected": "A",
-"skipped": 42
+"skipped": 43
 },
 {
 "verdict": "skipped",
@@ -733,7 +743,7 @@
 "type": "prompt",
 "id": 3,
 "section": "reading",
-"text": "Press Enter for the next section",
+"text": "Press Enter for text 2",
 "actions": [
 [
 "Enter",
@@ -764,9 +774,18 @@
 "data": null
 },
 {
+"n": 2,
+"total": 2,
+"title": "4A-L03-T4",
+"kind": "text",
+"type": "item",
+"section": "reading"
+},
+{
 "type": "line",
 "section": "reading",
-"spans": []
+"spans": [],
+"part": "item"
 },
 {
 "type": "line",
@@ -776,7 +795,8 @@
 "title",
 "📖  Reading 2/2   4A-L03-T4"
 ]
-]
+],
+"part": "item"
 },
 {
 "type": "line",
@@ -1080,7 +1100,7 @@
 ],
 "data": null,
 "expected": "A",
-"skipped": 71
+"skipped": 73
 },
 {
 "verdict": "skipped",
@@ -1417,7 +1437,7 @@
 "type": "prompt",
 "id": 6,
 "section": "words",
-"text": "Press Enter for the next word",
+"text": "Press Enter for the next word: 个人",
 "actions": [
 [
 "Enter",
@@ -1654,6 +1674,8 @@
 ]
 },
 {
+"n": 1,
+"total": 2,
 "name": "甚至",
 "pattern": "",
 "text": "4A-L03-T3",
@@ -1887,6 +1909,8 @@
 ]
 },
 {
+"n": 2,
+"total": 2,
 "name": "承接复句",
 "pattern": "……，于是……",
 "text": "4A-L03-T4",
@@ -2340,7 +2364,7 @@
 "choices": [],
 "data": null,
 "expected": "手指",
-"skipped": 141
+"skipped": 143
 },
 {
 "verdict": "skipped",
@@ -2575,7 +2599,7 @@
 ],
 "data": null,
 "expected": "我个人不喜欢喝咖啡",
-"skipped": 153
+"skipped": 155
 },
 {
 "verdict": "skipped",
@@ -2810,7 +2834,7 @@
 ],
 "data": null,
 "expected": "他用手指点手机屏幕",
-"skipped": 165
+"skipped": 167
 },
 {
 "verdict": "skipped",
@@ -2960,7 +2984,7 @@
 "choices": [],
 "data": null,
 "expected": "我个人觉得这个计划很好。",
-"skipped": 173
+"skipped": 175
 },
 {
 "verdict": "skipped",
@@ -3110,7 +3134,7 @@
 "choices": [],
 "data": null,
 "expected": "我的手指受了伤，很疼。",
-"skipped": 181
+"skipped": 183
 },
 {
 "verdict": "skipped",
@@ -3260,7 +3284,7 @@
 "choices": [],
 "data": null,
 "expected": "这是个人问题，请别告诉别人。",
-"skipped": 189
+"skipped": 191
 },
 {
 "verdict": "skipped",
@@ -3424,7 +3448,7 @@
 "choices": [],
 "data": null,
 "expected": "他一个人去旅行了。",
-"skipped": 198
+"skipped": 200
 },
 {
 "verdict": "skipped",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterKey, bag, empty, pages, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
+import { afterKey, bag, empty, itemPages, pages, pauseLabel, pressable, reduce, type Action, type Question } from './lesson'
 
 const run = (...events: Action[]) => events.reduce(reduce, empty)
 const prompt = (id: number, extra = {}): Action => ({
@@ -206,3 +206,15 @@ describe('pages', () => {
   })
 })
 
+
+describe('itemPages', () => {
+  it('starts a page at each reading text, word or grammar point, and leaves the section heading out', () => {
+    let state = reduce(empty, { type: 'section', key: 'reading' })
+    const line = (t: string): Action => ({ type: 'line', section: 'reading', spans: [['', t]] })
+    const item = (n: number, title: string): Action => ({ type: 'item', section: 'reading', n, total: 2, title, kind: 'text' })
+    for (const e of [line('📖 Reading'), item(1, '4A-L03-T3'), line('A：你好'), item(2, '4A-L03-T4'), line('B：再见')])
+      state = reduce(state, e)
+    const list = itemPages(state.entries.reading)
+    expect(list.map((p) => [p.n, p.total, p.title, p.entries.length])).toEqual([[1, 2, '4A-L03-T3', 2], [2, 2, '4A-L03-T4', 2]])
+  })
+})

@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, GrammarData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Slip, Span, WordData } from './protocol'
+import type { Button, GrammarData, ItemData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Slip, Span, WordData } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -13,7 +13,7 @@ export interface Line {
   /** Drawn in the question card while its exercise is asked (choices, pieces, a sentence with blanks). */
   card?: boolean
   /** A line the page draws from data: a question or its verdict, the Anki plan, the results. */
-  part?: 'question' | 'result' | 'plan' | 'results'
+  part?: 'question' | 'result' | 'plan' | 'results' | 'item'
 }
 
 /** How an exercise's answer was judged, with the exercise it was for. */
@@ -47,7 +47,7 @@ export type Verdict = 'good' | 'slip' | 'bad'
 const VERDICTS: [string, Verdict][] = [['✅', 'good'], ['🟡', 'slip'], ['❌', 'bad']]
 
 /** A new word's card, or a grammar point's note: drawn from its data, in place of its lines. */
-export type Note = { kind: 'word'; data: WordData } | { kind: 'grammar'; data: GrammarData }
+export type Note = { kind: 'word'; data: WordData } | { kind: 'grammar'; data: GrammarData } | { kind: 'item'; data: ItemData }
 
 /** Where an exercise begins: its page starts here. */
 export interface Start {
@@ -270,6 +270,10 @@ export function reduce(state: LessonState, event: Action): LessonState {
       const { type: _type, section, ...data } = event
       return { ...state, covering: 'heading', entries: append(state, where(state, section), { kind: 'grammar', data }) }
     }
+    case 'item': {
+      const { type: _type, section, ...data } = event
+      return { ...state, entries: append(state, where(state, section), { kind: 'item', data }) }
+    }
     case 'help':
       return { ...state, help: event.lines }
     case 'ended':
@@ -359,6 +363,33 @@ export function pages(entries: Entry[]): Page[] {
     }
   }
   return out
+}
+
+/** The sections that show one item per page: a reading text with its questions, a new word, a grammar point. */
+export const ITEMS = ['reading', 'words', 'grammar']
+
+/** One item's page: what it is (n of total, its title) and everything from its start to the next item's. */
+export interface ItemPage {
+  n: number
+  total: number
+  title: string
+  entries: Entry[]
+}
+
+/** A section's items as pages. An item starts at a reading's marker, a word card or a grammar note; lines before
+ *  the first one (the section's own heading) belong to no page. */
+export function itemPages(entries: Entry[]): ItemPage[] {
+  const out: ItemPage[] = []
+  for (const e of entries) {
+    const start = e.kind === 'item' ? { n: e.data.n, total: e.data.total, title: e.data.title }
+      : e.kind === 'word' ? { n: e.data.n, total: e.data.total, title: e.data.word }
+      : e.kind === 'grammar' ? { n: e.data.n ?? out.length + 1, total: e.data.total ?? 0, title: e.data.name }
+      : null
+    if (start) out.push({ ...start, entries: [e] })
+    else if (out.length) out[out.length - 1].entries.push(e)
+  }
+  const total = Math.max(0, ...out.map((p) => p.total))
+  return out.map((p) => ({ ...p, total: Math.max(p.total, total, out.length) }))
 }
 
 /** Whether a question belongs to the Anki step (its plan, the limits, the review). */

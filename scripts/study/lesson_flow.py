@@ -214,13 +214,14 @@ class Pacer:
         return sum(self.counted(k) for k in self.seconds if k != "anki") / 60
 
 
-def header(out, emoji, title, note="", keys=""):
+def header(out, emoji, title, note="", keys="", data=None):
     """A section title. `keys` is the reminder of what can be typed, which the app has in its bottom bar.
-    The app also draws the title as a coloured band, so it gets no lines around it."""
+    The app also draws the title as a coloured band, so it gets no lines around it. `data` goes to the web page
+    (a reading's {"item": ...} starts its own page there)."""
     def text(*notes):
         note = " · ".join(n for n in notes if n)
         return f"{emoji}  {title}" + (f"   {note}" if note else "")
-    out(Prompt(f"\n{RULE}\n{text(note, keys)}\n{RULE}", f"\n{text(note)}"))
+    out(Prompt(f"\n{RULE}\n{text(note, keys)}\n{RULE}", f"\n{text(note)}", data=data))
 
 
 def plan_minutes(session_minutes=SESSION_MINUTES, warmup_items=0, done=()):
@@ -292,7 +293,8 @@ def reading(text_result, items, ask, pacer, out, place=None, look_back=False):
         if not done and not started:
             pacer.start("reading")
             started = True
-        header(out, "📖", f"Reading {n}/{len(texts)}", it["section"] + (" · done earlier" if done else ""))
+        header(out, "📖", f"Reading {n}/{len(texts)}", it["section"] + (" · done earlier" if done else ""),
+               data={"item": {"n": n, "total": len(texts), "title": it["section"], "kind": "text"}})
         from tui import know_speakers  # noqa: PLC0415 (here, so plain mode needs no full-screen app)
         know_speakers([t["speaker"] for t in it["dialogue"]])
         out((it.get("scene") + "\n") if it.get("scene") else "")
@@ -307,7 +309,7 @@ def reading(text_result, items, ask, pacer, out, place=None, look_back=False):
         if it["extra_words"]:
             out(f"\n   (words without a place in this dialogue: {', '.join(it['extra_words'])})")
         if not done:
-            pacer.wait("Press Enter for the next section")
+            pacer.wait(f"Press Enter for text {n + 1}" if n < len(texts) else "Press Enter for the next section")
             place.did(f"reading:{it['section']}")
 
 
@@ -331,13 +333,13 @@ def negative_forms(grammar):
                    for alt in alts} - first)
 
 
-def grammar_data(section, note, sounds):
+def grammar_data(section, note, sounds, n=1, total=1):
     """A grammar point and its English note as plain values, for the web page to draw. `sounds` is
     [(fragment, pinyin)]: the pattern's words in order, the pinyin None where unknown."""
     g = section.grammar
     pattern = g.get("pattern")
     translations = note.get("translations", [])
-    return {"name": g.get("name") or "", "pattern": pattern if pattern and pattern not in ("None", g.get("name")) else "",
+    return {"n": n, "total": total, "name": g.get("name") or "", "pattern": pattern if pattern and pattern not in ("None", g.get("name")) else "",
             "text": section.id, "fragments": [w for w, _ in sounds], "sounds": [[w, p] for w, p in sounds if p],
             "negative": negative_forms(g),
             "meaning": note.get("meaning", ""), "structure": note.get("structure", ""), "usage": list(note.get("usage", [])),
@@ -371,7 +373,8 @@ def word_cards(day, cards, pacer, out, place=None, look_back=False):
         if c.get("context"):
             out(f"   🏷️ {', '.join(c['context'])}")
         if w in todo:
-            pacer.wait("Press Enter for the next word" if i < len(words) else "Press Enter to continue", section_of(day, w))
+            later = words[i]["word"] if i < len(words) else None
+            pacer.wait(f"Press Enter for the next word: {later}" if later else "Press Enter to continue", section_of(day, w))
             place.did(f"words:{w['word']}")
 
 
@@ -395,12 +398,12 @@ def grammar(day, pacer, out, place=None, look_back=False, notes=None, known=None
     header(out, "📐", "Grammar", "done earlier" if done else "")
     if hasattr(pacer.screen, "emphasise"):
         pacer.screen.emphasise({f for s in points for f in fragments(s.grammar)})
-    for s in points:
+    for k, s in enumerate(points, 1):
         g, note = s.grammar, found.get(s.id) or {}
         pattern = g.get("pattern")
         sounds = [(w, known.get(w) or note.get("pinyin", {}).get(w)) for w in sorted(fragments(g), key=lambda w: (g.get("pattern") or g.get("name") or "").find(w))]
         out(Prompt(f"\n📐 {g.get('name')}" + (f"   {pattern}" if pattern and pattern != "None" and pattern != g.get("name") else "") + f"   ({s.id})",
-                   data={"grammar": grammar_data(s, note, sounds)}))
+                   data={"grammar": grammar_data(s, note, sounds, k, len(points))}))
         if any(p for _, p in sounds):
             out("   🔤 " + " · ".join(f"{w} {p}" for w, p in sounds if p))
         if note:

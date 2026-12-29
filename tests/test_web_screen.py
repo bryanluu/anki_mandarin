@@ -324,6 +324,17 @@ def test_a_question_says_which_names_it_has_and_their_colours():
     assert asked["names"] == {"安妮": "who0", "李文": "name"}
     tui.SPEAKERS.clear()
 
+
+def test_a_reading_text_starts_its_own_page():
+    screen, events = ws.WebScreen(), []
+    screen.listen(events.append)
+    screen.section("reading")
+    screen.out(Prompt("\n📖  Reading 1/2   4A-L03-T3", data={"item": {"n": 1, "total": 2, "title": "4A-L03-T3", "kind": "text"}}))
+    item = next(e for e in events if e["type"] == "item")
+    assert (item["n"], item["total"], item["title"], item["section"]) == (1, 2, "4A-L03-T3", "reading")
+    heading = [e for e in events if e["type"] == "line" and "Reading 1/2" in "".join(t for _, t in e["spans"])]
+    assert heading and all(e.get("part") == "item" for e in heading)   # drawn as the page's own header
+
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in tests:
