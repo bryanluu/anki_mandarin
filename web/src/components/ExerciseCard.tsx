@@ -1,3 +1,4 @@
+import { Key } from './Key'
 import { useEffect, useRef, useState } from 'react'
 import { diff, type Piece } from '../diff'
 import type { Question } from '../lesson'
@@ -221,7 +222,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
               const l = 'ABCD'[i]
               const state = result ? (l === letter ? 'right' : result.yours.toUpperCase() === l ? 'chosen-wrong' : '') : chosen === l ? 'chosen' : ''
               return (
-                <button key={l} className={`option ${state}`} lang="zh" disabled={!asking}
+                <button key={l} className={`option ${state}`} lang="zh" disabled={!asking} data-key={l} aria-keyshortcuts={l}
                   onClick={() => { setChosen(l); send(l) }}>
                   <span className="letter">{l}</span>
                   <span className="option-text"><Spans spans={named(option, exercise.names)} /></span>
@@ -302,13 +303,13 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
       {asking && waiting && !slips && <p className="working" role="status"><span className="spinner" aria-hidden="true" /> Checking…</p>}
       {asking && !waiting && (
         <div className="actions">
-          {kind !== 'mcq' && <button className="primary" onClick={check}>Check</button>}
+          {kind !== 'mcq' && <button className="primary" onClick={check} data-key="Enter">Check <Key k="Enter" /></button>}
           {kind === 'fix' && <button onClick={() => send('ok')}>It’s already right</button>}
           {kind === 'rearrange' && placed.length > 0 && <button onClick={() => setPlaced([])}>Start again</button>}
-          <button onClick={() => send('')}>Skip</button>
+          <button onClick={() => send('')} data-key="S" aria-keyshortcuts="S">Skip <Key k="S" /></button>
           <span className="spacer" />
-          {canPinyin && <button aria-pressed={pinyinShown} onClick={() => keep('?')}>{pinyinShown ? 'Hide pinyin' : 'Show pinyin'}</button>}
-          {question?.buttons.some((b) => b.send === '!') && <button onClick={() => send('!')}>Bad item</button>}
+          {canPinyin && <button aria-pressed={pinyinShown} onClick={() => keep('?')} data-key="P" aria-keyshortcuts="P">{pinyinShown ? 'Hide pinyin' : 'Show pinyin'} <Key k="P" /></button>}
+          {question?.buttons.some((b) => b.send === '!') && <button onClick={() => send('!')} data-key="!" aria-keyshortcuts="!">Bad item <Key k="!" /></button>}
         </div>
       )}
       {late && <p className="late" role="status">Another device answered that question first.</p>}

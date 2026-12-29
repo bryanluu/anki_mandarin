@@ -1,3 +1,4 @@
+import { Key } from './Key'
 import { useEffect, useRef, useState } from 'react'
 import { bag, isAnki, PAGED, pages, pauseLabel, text, type Entry, type LessonState, type Page } from '../lesson'
 import { SECTIONS, type Job, type QuestionData, type ResultData } from '../protocol'
@@ -138,7 +139,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
     return (
       <div className="empty-state">
         <p>No lesson is running.</p>
-        <button className="primary" onClick={onStart}>Start today's lesson</button>
+        <button className="primary" autoFocus data-key="Enter" onClick={onStart}>Start today's lesson <Key k="Enter" /></button>
       </div>
     )
   }
@@ -215,9 +216,9 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
         {p.result && (
           <div className="actions">
             {again
-              ? <button className="primary" onClick={() => setLook(null)}>Back to the end of {SECTIONS.find((s) => s.key === shown)?.title}</button>
-              : <button className="primary" onClick={() => setTurned((t) => ({ ...t, [shown]: n + 1 }))}>
-                  {p.exercise.n < p.exercise.total ? 'Next question' : 'Next'}
+              ? <button className="primary" autoFocus data-key="Enter" onClick={() => setLook(null)}>Back to the end of {SECTIONS.find((s) => s.key === shown)?.title} <Key k="Enter" /></button>
+              : <button className="primary" autoFocus data-key="Enter" onClick={() => setTurned((t) => ({ ...t, [shown]: n + 1 }))}>
+                  {p.exercise.n < p.exercise.total ? 'Next question' : 'Next'} <Key k="Enter" />
                 </button>}
           </div>
         )}
@@ -307,7 +308,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
       {state.ended && (
         <div className="banner ended" role="status">
           <span>{state.ended.text}</span>
-          <button className="primary" onClick={onStart}>{state.ended.slept ? 'Continue' : 'Start a lesson'}</button>
+          <button className="primary" data-key="Enter" onClick={onStart}>{state.ended.slept ? 'Continue' : 'Start a lesson'} <Key k="Enter" /></button>
         </div>
       )}
       {!state.ended && (
