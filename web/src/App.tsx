@@ -11,6 +11,7 @@ import { TutorPanel } from './components/TutorPanel'
 import { empty, reduce, type LessonState } from './lesson'
 import type { Run, Status } from './protocol'
 import { flags, load, save, type Settings, type Start } from './settings'
+import { useKeys } from './keys'
 
 const PAGES = [
   { key: 'home', title: 'Home' },
@@ -82,16 +83,13 @@ export default function App({ backend }: { backend: Backend }) {
     if (state.help) setHelpOpen(true)
   }
 
-  // Keys that work anywhere except while typing: ? for help, Escape to close.
+  // The buttons' keys (keys.tsx), and Escape, which closes the help and the tutor from anywhere.
+  useKeys()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
-      if (e.key === 'Escape') {
-        setHelpOpen(false)
-        setTutorOpen(false)
-      } else if (!typing && e.key === '?') {
-        setHelpOpen(true)
-      }
+      if (e.key !== 'Escape') return
+      setHelpOpen(false)
+      setTutorOpen(false)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -119,8 +117,8 @@ export default function App({ backend }: { backend: Backend }) {
           ))}
         </nav>
         <div className="top-actions">
-          <button className="icon" onClick={() => setTutorOpen((o) => !o)} aria-pressed={tutorOpen} aria-label="Tutor">🦉</button>
-          <button className="icon" onClick={() => setHelpOpen(true)} aria-label="Help">❔</button>
+          <button className="icon" onClick={() => setTutorOpen((o) => !o)} aria-pressed={tutorOpen} aria-label="Tutor" title="Tutor (T)" data-key="T" aria-keyshortcuts="T">🦉</button>
+          <button className="icon" onClick={() => setHelpOpen(true)} aria-label="Keys and help" title="Keys (?)" data-key="?" aria-keyshortcuts="?">❔</button>
         </div>
       </header>
       {backend.demo && (
@@ -156,7 +154,7 @@ export default function App({ backend }: { backend: Backend }) {
         <TutorPanel messages={state.tutor} running={running} about={about(state)} onAsk={(q) => backend.send({ type: 'tutor', question: q })}
           onClose={() => setTutorOpen(false)} />
       )}
-      {helpOpen && <HelpSheet lines={state.help} onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <HelpSheet onClose={() => setHelpOpen(false)} />}
     </div>
   )
 }

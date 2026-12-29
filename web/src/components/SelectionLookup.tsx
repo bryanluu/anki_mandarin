@@ -1,3 +1,4 @@
+import { Key } from './Key'
 import { useEffect, useState, type RefObject } from 'react'
 import { Popover, type Anchor } from './Popover'
 
@@ -141,13 +142,15 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
     <Popover anchor={pill.at} className="lookup-ask" size={pill.text}>
       <button
         type="button"
+        data-key="L"
+        aria-keyshortcuts="L"
         onClick={() => {
           onLookup(pill.text, pill.at)
           paint(null)
           setPill(null)
         }}
       >
-        🔎 Look up <span lang="zh">{shown}</span>
+        🔎 Look up <span lang="zh">{shown}</span> <Key k="L" />
       </button>
     </Popover>
   )

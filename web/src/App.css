@@ -41,6 +41,22 @@ button:not(:disabled):active { transform: scale(0.97); box-shadow: none; transit
 .row-link:not(:disabled):active, .option:not(:disabled):active, .results-row:not(:disabled):active { transform: none; }
 .option:not(:disabled):active, .results-row:not(:disabled):active { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 button:disabled { opacity: 0.45; cursor: default; }
+/* A key press (keys.tsx) looks like a tap that holds: the button sinks and turns light blue, its key fills. */
+button.pressed:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.12);
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); transition-duration: 60ms; }
+button.primary.pressed:not(:disabled), button.primary:not(:disabled):active { background: color-mix(in srgb, var(--accent) 78%, var(--ink)); }
+.option.pressed .letter { background: var(--accent); color: var(--panel); }
+
+/* A button's key, at its end. Shown with a mouse or trackpad, and on a touch-only device once a key is pressed. */
+kbd.key { display: none; align-items: center; justify-content: center; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem;
+  margin-left: 0.45rem; border-radius: 5px; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+  font: 700 0.75rem ui-monospace, Menlo, monospace; vertical-align: middle; box-sizing: border-box; }
+@media (any-pointer: fine) { kbd.key { display: inline-flex; } }
+:root[data-keyboard] kbd.key, kbd.key.shown { display: inline-flex; }
+.keys-list kbd.key { margin-left: 0; }
+.keys-note { color: var(--muted); font-size: 0.9rem; }
+button.primary kbd.key { border-color: rgb(255 255 255 / 0.7); background: rgb(255 255 255 / 0.16); color: var(--accent-ink); }
+button.pressed kbd.key, button:not(:disabled):active kbd.key { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--bad); }
 button.big { font-size: 1.15rem; padding: 0.8rem 1.4rem; }

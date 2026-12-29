@@ -3,6 +3,8 @@ import { afterKey, pauseLabel, type Question } from '../lesson'
 import type { QuestionData, Span } from '../protocol'
 import { Spans } from './Line'
 import { Tiles } from './Tiles'
+import { Key } from './Key'
+import { normalise } from '../keys'
 
 interface Props {
   question: Question
@@ -17,6 +19,12 @@ interface Props {
 
 // Hints that the card shows in its own way: the choices are buttons, a word is looked up by typing it.
 const SHOWN_ELSEWHERE = ['A-D', 'word', '?word']
+
+/** A prompt's own one-character key (p, b, !) works as the button's key; longer ones (:ignore) don't. */
+// The pinyin's ? is P on the page, where ? opens the keys.
+const pageKey = (key: string) => (key === '?' ? 'P' : key)
+const one = (key: string) => [...key].length === 1 && key !== ' '
+const keyed1 = (key: string) => (one(key) ? { 'data-key': normalise(key), 'aria-keyshortcuts': normalise(key) } : {})
 
 const capital = (s: string) => s.replace(/^[^\p{L}]*/u, '').replace(/^\p{L}/u, (c) => c.toUpperCase())
 
@@ -113,10 +121,10 @@ export function QuestionCard({ question, exercise, draft, late, onAnswer }: Prop
     return (
       <section className="question pause" aria-label="Question">
         <div className="actions">
-          <button ref={next} className="primary next" onClick={() => submit('')}>{pause} →</button>
+          <button ref={next} className="primary next" data-key="Enter" onClick={() => submit('')}>{pause} → <Key k="Enter" /></button>
           <span className="spacer" />
           {others.map((b) => (
-            <button key={b.key} title={`Or type ${b.send}`} onClick={() => submit(b.send)}>{capital(b.label)}</button>
+            <button key={b.key} {...keyed1(pageKey(b.key))} onClick={() => submit(b.send)}>{capital(b.label)}{one(b.key) && <Key k={normalise(pageKey(b.key))} />}</button>
           ))}
           {stop && <button className="danger" onClick={() => submit(stop.send)}>Stop</button>}
         </div>
@@ -145,7 +153,7 @@ export function QuestionCard({ question, exercise, draft, late, onAnswer }: Prop
       {options && (
         <div className="options" role="group" aria-label="Choices">
           {[...options].map(([letter, spans], i) => (
-            <button key={letter} ref={i === 0 ? firstOption : undefined} className="option" lang="zh" onClick={() => submit(letter)}>
+            <button key={letter} ref={i === 0 ? firstOption : undefined} className="option" lang="zh" data-key={letter} aria-keyshortcuts={letter} onClick={() => submit(letter)}>
               <span className="letter">{letter}</span>
               <span className="option-text"><Spans spans={spans} /></span>
             </button>
@@ -221,13 +229,13 @@ export function QuestionCard({ question, exercise, draft, late, onAnswer }: Prop
         </form>
       )}
       <div className="actions">
-        {!options && <button className="primary" disabled={!ready} onClick={() => submit(answer)}>Check</button>}
+        {!options && <button className="primary" disabled={!ready} data-key="Enter" onClick={() => submit(answer)}>Check <Key k="Enter" /></button>}
         {pieces && placed.length > 0 && <button onClick={() => setPlaced([])}>Start again</button>}
-        {skip && <button onClick={() => submit('')}>Skip</button>}
+        {skip && <button data-key="S" aria-keyshortcuts="S" onClick={() => submit('')}>Skip <Key k="S" /></button>}
         <span className="spacer" />
         {others.map((b) => (
-          <button key={b.key} title={`Or type ${b.send}`} onClick={() => (b.send === '?' ? keep : submit)(b.send)}>
-            {capital(b.label)}
+          <button key={b.key} {...keyed1(pageKey(b.key))} onClick={() => (b.send === '?' ? keep : submit)(b.send)}>
+            {capital(b.label)}{one(b.key) && <Key k={normalise(pageKey(b.key))} />}
           </button>
         ))}
         {stop && <button className="danger" onClick={() => submit(stop.send)}>Stop</button>}

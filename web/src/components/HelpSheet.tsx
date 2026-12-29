@@ -1,38 +1,39 @@
 interface Props {
-  lines: string[] | null
   onClose: () => void
 }
 
-const KEYS: [string, string][] = [
-  ['Enter', 'submit; on an empty box, the question\'s Enter answer (skip, continue…)'],
-  ['A–D', 'type the letter, or tap a choice'],
-  ['?', 'show or hide the pinyin'],
-  ['!', 'flag a bad item (not counted)'],
-  ['??question', 'ask the tutor, from the answer box'],
-  ['a word in Chinese', 'look it up (at a choice or a pause)'],
-  [':ignore', "don't count this part's time"],
-  [':q', 'stop; your place is saved'],
-  ['Tab', 'move between buttons; Space or Enter presses one'],
+/** The keys, as the buttons show them. The typed commands (:q, :ignore, :help) are buttons on the page now. */
+const KEYS: [string[], string][] = [
+  [['Enter'], 'Go on: Next, Go on, Continue. In a text box, send the answer'],
+  [['A', 'D'], 'Choose an option'],
+  [['S'], 'Skip the question'],
+  [['P'], 'Show or hide the pinyin'],
+  [['!'], 'Flag a bad question (not counted)'],
+  [['L'], 'Look up the selected Chinese'],
+  [['T'], 'Open the tutor'],
+  [['Esc'], 'Close a card or the tutor; leave a text box'],
+  [['?'], 'This list'],
 ]
 
-/** How to answer. With `lines`, the lesson's own help page (:help) is shown below. */
-export function HelpSheet({ lines, onClose }: Props) {
+/** The keys sheet (❔ or ?). */
+export function HelpSheet({ onClose }: Props) {
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="Help" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="Keys" onClick={(e) => e.stopPropagation()}>
         <header>
-          <h2>❔ Help</h2>
-          <button className="icon" onClick={onClose} aria-label="Close the help" autoFocus>✕</button>
+          <h2>Keys</h2>
+          <button className="icon" onClick={onClose} aria-label="Close the keys" autoFocus>✕</button>
         </header>
         <dl className="keys-list">
-          {KEYS.map(([key, what]) => (
-            <div key={key}>
-              <dt><kbd>{key}</kbd></dt>
+          {KEYS.map(([keys, what]) => (
+            <div key={keys.join()}>
+              <dt>{keys.map((k, i) => <span key={k}>{i > 0 && '–'}<kbd className="key shown">{k === 'Enter' ? '↩' : k}</kbd></span>)}</dt>
               <dd>{what}</dd>
             </div>
           ))}
         </dl>
-        {lines && <pre className="help-lines">{lines.join('\n')}</pre>}
+        <p className="keys-note">Letters work only when no text box is focused, so typing an answer never sets one off.
+          Upper or lower case both work. The keys show on the buttons once a keyboard is used.</p>
       </div>
     </div>
   )

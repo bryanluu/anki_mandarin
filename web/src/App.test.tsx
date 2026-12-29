@@ -403,12 +403,15 @@ describe('App', () => {
     await user.type(screen.getByRole('textbox', { name: 'Your question' }), '甚至 vs 连{Enter}')
     expect(sent).toEqual([{ type: 'tutor', question: '甚至 vs 连' }])
     await user.click(document.body)
+    await user.keyboard('/')                                                                 // symbols are exact
+    expect(screen.queryByRole('dialog')).toBeNull()
     await user.keyboard('?')
-    expect(screen.getByRole('dialog', { name: 'Help' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Keys' })).toHaveTextContent('Skip the question')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(':q')                          // only keys, no typed commands
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     await play({ type: 'help', lines: ['Keys', '   Enter  skip'] })                         // :help from the lesson
-    expect(screen.getByRole('dialog', { name: 'Help' })).toHaveTextContent(/Enter\s+skip/)
+    expect(screen.getByRole('dialog', { name: 'Keys' })).toBeInTheDocument()
   })
 
   it("greys out the parts not written yet, spins on the one being written, and waits in place", async () => {
