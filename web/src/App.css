@@ -447,7 +447,13 @@ mark.pattern.negative { background: color-mix(in srgb, #b4532a 14%, transparent)
 /* Lesson text uses the app's own selection (SelectionLookup): no iOS copy menu over the Look up button. */
 .lesson { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .lesson input, .lesson textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-::highlight(pick) { background-color: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; }
+/* The app's own selection: a strong blue with a handle at each end; the looked-up word keeps the blue, without handles. */
+::highlight(pick), ::highlight(looked) { background-color: #b9d3f2; color: inherit; }
+@media (prefers-color-scheme: dark) { ::highlight(pick), ::highlight(looked) { background-color: #2c4a70; } }
+.pick-handle { position: absolute; z-index: 24; width: 3px; margin-left: -1.5px; background: var(--accent); pointer-events: none; }
+.pick-handle::after { content: ''; position: absolute; left: -5px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); }
+.pick-handle.start::after { top: -11px; }
+.pick-handle.end::after { bottom: -11px; }
 .lookup-head .copy { margin-left: auto; }
 @media (max-width: 760px) { .app.with-tutor main { padding-bottom: 52dvh; } }
 
@@ -498,3 +504,33 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 /* What's live: quiet, and never wider than the screen. */
 .footer__live { font-family: ui-monospace, monospace; font-size: 0.75rem; opacity: 0.7; overflow-wrap: anywhere; }
 .footer__live a { color: inherit; }
+
+/* The look-up button: dark, above the selection, pointing down at it. */
+.popover.lookup-ask { background: var(--ink); border-color: var(--ink); border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
+.lookup-ask button { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--bg); min-height: 44px; padding: 0 1rem; }
+.lookup-ask button kbd.key { border-color: rgb(255 255 255 / 0.5); background: rgb(255 255 255 / 0.12); color: inherit; }
+.lookup-ask .popover-arrow { border-color: var(--ink); }
+/* The selected text in the selection's blue, so it's clear where "Look up" ends and the text begins. */
+.lookup-ask .lookup-word { color: #b9d3f2; }
+@media (prefers-color-scheme: dark) { .lookup-ask .lookup-word { color: #2c5f9e; } }
+
+/* The look-up card beside the text (a sheet from the bottom on a phone), never over it. The page makes room. */
+.lookup-side { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); z-index: 11; box-sizing: border-box;
+  background: color-mix(in srgb, var(--bg) 40%, var(--panel)); border-left: 1px solid var(--line); padding: 1.2rem 1.2rem 1rem;
+  display: flex; flex-direction: column; gap: 0.2rem; overflow-y: auto; animation: slide-in var(--calm) var(--ease); }
+body:has(.lookup-side) .app { padding-right: min(380px, 100vw); }
+body:has(.lookup-side) .app.with-tutor { padding-right: 760px; }
+body:has(.app.with-tutor) .lookup-side { right: min(380px, 100vw); }
+.lookup-actions { margin-top: auto; padding-top: 1rem; display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.lookup-banner { margin: 0.8rem 0 0; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--mark-bg); line-height: 1.45; }
+.lookup-banner.lookup-keep { margin-top: 0.8rem; min-height: 44px; }
+.word-icon { flex: none; align-self: center; }
+.word-icon.new { color: #b77900; }
+.word-icon.deck { color: var(--accent); }
+@media (max-width: 760px) {
+  .lookup-side { top: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; max-height: min(50dvh, 26rem); border: 1px solid var(--line);
+    border-radius: 16px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); animation-name: slide-up; }
+  body:has(.lookup-side) .app, body:has(.lookup-side) .app.with-tutor { padding-right: 0; }
+  body:has(.lookup-side) .app main { padding-bottom: 52dvh; }
+  body:has(.app.with-tutor) .lookup-side { right: 0.5rem; }
+}
