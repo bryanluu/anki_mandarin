@@ -1,6 +1,6 @@
 import { Key } from './Key'
 import { useEffect, useRef, useState } from 'react'
-import { bag, isAnki, PAGED, pages, pauseLabel, text, type Entry, type LessonState, type Page } from '../lesson'
+import { bag, isAnki, itemPages, ITEMS, PAGED, pages, pauseLabel, text, type Entry, type ItemPage, type LessonState, type Page } from '../lesson'
 import { SECTIONS, type Job, type QuestionData, type ResultData } from '../protocol'
 import { VerdictIcon } from './VerdictIcon'
 import { Elapsed } from './Elapsed'
@@ -81,6 +81,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
   // You set the pace in the paged sections: how many questions you've turned past, the sections you've gone on
   // from, and a question opened again from a section's end.
   const [turned, setTurned] = useState<Record<string, number>>({})
+  // The item page looked at in a reading, words or grammar section; none: the latest, where the lesson is.
+  const [itemAt, setItemAt] = useState<Record<string, number | null>>({})
   const [released, setReleased] = useState<string[]>([])
   // Kept for the tab by lesson (its first line names the day and texts), so a reload comes back to the same page.
   const first = state.entries.intro?.find((e) => e.kind === 'line' && text(e).trim())
@@ -131,6 +133,12 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
   const [lookedUp, setLookedUp] = useState<{ n: number; place: string } | null>(null)
   if (state.lookup && lookedUp?.n !== state.lookup.n) setLookedUp({ n: state.lookup.n, place })
   const lookupHere = state.lookup && lookedUp?.n === state.lookup.n && lookedUp.place === place
+  // An item page (a new one from the lesson, or Previous and Next) starts at its top too.
+  const itemCount = ITEMS.includes(shown) ? itemPages(entries).length : 0
+  const itemShown = itemAt[shown] ?? -1
+  useEffect(() => {
+    if (itemCount) top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [shown, itemCount, itemShown])
   useEffect(() => {
     if (paged) top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })   // a new page starts at its top
   }, [paged, at, shown, look])
@@ -226,8 +234,63 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
     )
   }
 
+  /** One reading text, word or grammar point on its own page, with Previous and Next between them. The latest
+   *  page has the lesson's own card (a question, or its Press Enter to go on). */
+  const itemPage = (list: ItemPage[]) => {
+    const last = list.length - 1
+    // Where the lesson is: the first page you haven't gone on from (grammar sends all its points at once).
+    const passed = (q: ItemPage) => q.entries.some((e) => e.kind === 'question' && e.answer !== undefined && !!pauseLabel(e.text))
+    const open = list.findIndex((q) => !passed(q))
+    const k = Math.min(itemAt[shown] ?? (open < 0 ? last : open), last)
+    const p = list[k]
+    const latest = k === last && following
+    const from = entries.indexOf(p.entries[0])
+    const go = (n: number) => setItemAt((a) => ({ ...a, [shown]: n }))
+    const title = SECTIONS.find((s) => s.key === shown)?.title
+    const what = shown === 'reading' ? `text ${p.n} of ${p.total}` : `${p.n} of ${p.total}`
+    const nextLabel = (q: ItemPage) => (shown === 'reading' ? `Text ${q.n}` : shown === 'words' ? `Next word: ${q.title}` : `Next: ${q.title}`)
+    // The lesson's own "Press Enter to go on" is the Next button of the latest page, in the same row as Previous.
+    const pause = latest && asking && !isAnki(asking) ? pauseLabel(asking.text) : null
+    return (
+      <section key={`${shown}-${k}`} className="page-card item-page turn" aria-label={`${title}, ${what}`}>
+        <header className="page-head">
+          <span className="page-count">{title} · {what}</span>
+          {shown === 'reading' && <span className="page-kind">{p.title}</span>}
+          <span className="item-dots" aria-hidden="true">
+            {Array.from({ length: p.total }, (_, i) => <span key={i} className={i === k ? 'dot-on' : i < list.length ? 'dot-seen' : ''} />)}
+          </span>
+        </header>
+        <div className="transcript">{draw(p.entries, (i) => latest && from + i >= live)}</div>
+        {latest && !pause && card}
+        {latest && working}
+        <div className="actions item-nav">
+          {k > 0 && <button onClick={() => go(k - 1)} lang="zh">← Previous: {list[k - 1].title}</button>}
+          <span className="spacer" />
+          {k < last ? (
+            <button className="primary" autoFocus data-key="Enter" onClick={() => go(k + 1)} lang="zh">
+              {nextLabel(list[k + 1])} → <Key k="Enter" />
+            </button>
+          ) : pause && asking && (
+            <>
+              {asking.buttons.filter((b) => b.key !== 'Enter' && b.send !== ':q').map((b) => (
+                <button key={b.key} onClick={() => onAnswer(asking.id, b.send)}>{b.label.replace(/^\p{L}/u, (c) => c.toUpperCase())}</button>
+              ))}
+              <button className="primary" autoFocus data-key="Enter" lang="zh"
+              onClick={() => { setItemAt((a) => ({ ...a, [shown]: null })); onAnswer(asking.id, '') }}>
+                {pause} → <Key k="Enter" />
+              </button>
+            </>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  const items = ITEMS.includes(shown) ? itemPages(entries) : []
   let view
-  if (paged) {
+  if (items.length) {
+    view = itemPage(items)
+  } else if (paged) {
     const list = pages(entries)
     const pause = asking && pauseLabel(asking.text)
     const finished = !!state.ended || state.section !== shown || !!pause

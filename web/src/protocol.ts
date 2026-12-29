@@ -51,6 +51,14 @@ export interface QuestionData {
 }
 
 /** A new word's card (lesson_flow.word_data). */
+/** Where a reading text starts: its page begins here (words and grammar points start pages by their own data). */
+export interface ItemData {
+  n: number
+  total: number
+  title: string
+  kind: 'text'
+}
+
 export interface WordData {
   n: number
   total: number
@@ -65,6 +73,9 @@ export interface WordData {
 
 /** A grammar point with its English note (lesson_flow.grammar_data). Note fields are blank without a note. */
 export interface GrammarData {
+  /** Which point of the day's (1 of 2); older lessons' data has none. */
+  n?: number
+  total?: number
   name: string
   pattern: string
   /** The textbook text it's from (4A-L04-T3). */
@@ -138,7 +149,7 @@ export type ServerEvent =
   | { type: 'plan'; minutes: Record<string, number>; session: number }
   | { type: 'section'; key: string }
   /** part: the lines of a question or of its verdict, which the page draws from their data. */
-  | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' | 'plan' | 'results' }
+  | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' | 'plan' | 'results' | 'item' }
   /** The learn-time clock: seconds that count today and in section `key`; the page counts on while running. */
   | { type: 'clock'; total: number; key: string | null; seconds: number; running: boolean }
   /** Possible dictation slips in typed Chinese (an answer, against its solution; else the word list). */
@@ -157,6 +168,7 @@ export type ServerEvent =
   | ({ type: 'result'; section: string | null } & ResultData)
   | ({ type: 'word'; section: string | null } & WordData)
   | ({ type: 'grammar'; section: string | null } & GrammarData)
+  | ({ type: 'item'; section: string | null } & ItemData)
   | { type: 'answered'; id: number; text: string | null }
   | { type: 'late'; id: number }
   | { type: 'loading'; job: { key: string; emoji: string; title: string } | null }

@@ -534,3 +534,17 @@ body:has(.app.with-tutor) .lookup-side { right: min(380px, 100vw); }
   body:has(.lookup-side) .app main { padding-bottom: 52dvh; }
   body:has(.app.with-tutor) .lookup-side { right: 0.5rem; }
 }
+
+/* An item page (a reading text, a word, a grammar point): its dots, and Previous / Next under it. */
+.item-dots { display: inline-flex; gap: 0.3rem; margin-left: auto; align-self: center; }
+.item-dots span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--line); }
+.item-dots .dot-on { background: var(--accent); }
+.item-dots .dot-seen { background: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.item-page > .transcript { border: none; padding: 0; background: none; box-shadow: none; }
+.item-page .note-card { border: none; padding: 0; margin: 0.4rem 0 0; }
+.item-nav { margin-top: 1rem; }
+/* Examples are white boxes; the note is its own pale yellow panel with a gold bar, its label inside. */
+.example-toggle, .example > .example-zh { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.word-note { padding: 0.7rem 0.9rem; border-radius: 10px; background: #fdf6e0; border-left: 4px solid #c9a227; color: var(--ink); }
+.word-note .label { color: #8a6d0b; }
+@media (prefers-color-scheme: dark) { .word-note { background: #3a3220; } .word-note .label { color: #e0c160; } }

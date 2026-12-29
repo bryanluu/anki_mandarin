@@ -337,6 +337,28 @@ describe('App', () => {
     expect(within(word).queryByText('I ride my bike every day.')).toBeNull()
   })
 
+  it('shows one grammar point per page, from the first, with Previous and Next; the lesson goes on from the last', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const point = (n: number, name: string): ServerEvent => ({ type: 'grammar', section: 'grammar', n, total: 2, name, pattern: '', text: '4A-L03-T3',
+      fragments: [], sounds: [], meaning: `${name} means`, structure: '', usage: [], examples: [], other_uses: '' })
+    await play({ type: 'started' }, { type: 'section', key: 'grammar' }, point(1, '甚至'), point(2, '承接复句'),
+      { type: 'prompt', id: 3, section: 'grammar', text: 'Press Enter for practice', choices: [], actions: [['Enter', 'continue']],
+        buttons: [{ label: 'continue', send: '', key: 'Enter' }] })
+    expect(screen.getByRole('region', { name: 'Grammar, 1 of 2' })).toHaveTextContent('甚至 means')   // all sent at once: the first
+    expect(screen.queryByText('承接复句 means')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Next: 承接复句/ }))
+    expect(screen.getByRole('region', { name: 'Grammar, 2 of 2' })).toHaveTextContent('承接复句 means')
+    await user.click(screen.getByRole('button', { name: /Previous: 甚至/ }))
+    expect(screen.getByRole('region', { name: 'Grammar, 1 of 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Next: 承接复句/ }))
+    expect(sent).toEqual([])
+    await user.click(screen.getByRole('button', { name: /Practice →/ }))                           // the lesson's own Enter
+    expect(sent).toEqual([{ type: 'answer', id: 3, text: '' }])
+  })
+
   it('shows a look-up as a card: a tick to make a card, words of a phrase to look up, closed until the next', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()

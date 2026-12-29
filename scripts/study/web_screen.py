@@ -133,7 +133,7 @@ class WebScreen:
         self.transcript.append(str(text))
         data = getattr(text, "data", None) or {}
         for kind, value in data.items():   # a question or a result, as values
-            if kind in ("question", "result", "word", "grammar"):
+            if kind in ("question", "result", "word", "grammar", "item"):
                 found = name_styles(value) if kind == "question" else None
                 extra = {"names": found} if found else {}
                 self.emit({**value, **extra, "type": kind, "section": self.key})   # the screen's section, last: it wins
@@ -141,7 +141,8 @@ class WebScreen:
             self.solution = data["check"].get("solution") or ""
         if "result" in data:
             self.solution = ""
-        tag = "question" if "question" in data else "result" if "result" in data else data.get("part")
+        tag = ("question" if "question" in data else "result" if "result" in data else "item" if "item" in data
+               else data.get("part"))
         for line in getattr(text, "short", str(text)).split("\n"):
             self.add(line, tag)
 
