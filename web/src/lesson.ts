@@ -106,6 +106,8 @@ export interface LessonState {
   late: boolean
   /** The learn-time clock as last sent; `version` changes with each, so the page knows when to count from. */
   clock: { total: number; key: string | null; seconds: number; running: boolean; version: number } | null
+  /** On a break: paused by you or while the page was out of sight (`auto`), since `at` (Unix seconds). */
+  paused: { auto: boolean; at: number } | null
   /** The last dictation check. */
   dictation: { text: string; slips: Slip[]; n: number } | null
   /** Seconds that count in each section, as last sent. */
@@ -136,6 +138,7 @@ export const empty: LessonState = {
   ended: null,
   late: false,
   clock: null,
+  paused: null,
   dictation: null,
   times: {},
 }
@@ -282,8 +285,10 @@ export function reduce(state: LessonState, event: Action): LessonState {
     }
     case 'help':
       return { ...state, help: event.lines }
+    case 'pause':
+      return { ...state, paused: event.paused ? { auto: !!event.auto, at: event.at ?? Date.now() / 1000 } : null }
     case 'ended':
-      return { ...state, ended: { text: event.text, slept: event.slept }, asking: null, notice: null, loading: null, checking: false,
+      return { ...state, ended: { text: event.text, slept: event.slept }, paused: null, asking: null, notice: null, loading: null, checking: false,
         clock: state.clock && { ...state.clock, running: false, version: state.clock.version + 1 } }
   }
 }

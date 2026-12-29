@@ -16,7 +16,7 @@ Each open tab has a WebSocket: the screen's events go out on it, and answers com
     POST /api/ignore     {"day", "index", "key"}: leave a part's time out
     POST /api/lesson     {"flags": ["--restart", ...]}: start or continue today's lesson
     POST /api/stop       stop it, like :q
-    WS   /ws             events out; {"type": "answer" | "here" | "gone" | "tutor" | "lookup" | "keep" | "stop" |
+    WS   /ws             events out; {"type": "answer" | "here" | "gone" | "tutor" | "lookup" | "keep" | "stop" | "pause" | "resume" |
                          "dictation" | "slip", ...} in
 """
 import argparse
@@ -252,6 +252,11 @@ def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None, versi
                     screen.gone()
                 elif kind == "stop":
                     screen.stop()
+                elif kind == "pause":
+                    ago = message.get("ago")
+                    screen.pause(bool(message.get("auto")), ago if isinstance(ago, (int, float)) else 0)
+                elif kind == "resume":
+                    screen.resume()
                 elif kind == "tutor" and message.get("question"):
                     asyncio.get_running_loop().run_in_executor(None, screen.ask_tutor, str(message["question"]))
                 elif kind == "lookup" and message.get("text"):

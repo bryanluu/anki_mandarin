@@ -30,11 +30,15 @@ interface ClockProps {
   running: boolean
   session: number
   plan: number
+  /** On a break: the button reads Resume. */
+  paused: boolean
+  /** Pause or resume; none when there's no lesson to pause. */
+  onToggle?: () => void
 }
 
 /** Learn time: the minutes that count, of the session's, and this step's of its plan. Paused while Qwen writes,
  *  during a break and between steps. */
-function LearnTime({ total, section, seconds, running, session, plan }: ClockProps) {
+function LearnTime({ total, section, seconds, running, session, plan, paused, onToggle }: ClockProps) {
   const all = useTicking(total, running)
   const mine = useTicking(seconds, running)
   const title = SECTIONS.find((s) => s.key === section)?.title
@@ -52,6 +56,16 @@ function LearnTime({ total, section, seconds, running, session, plan }: ClockPro
         </span>
       </div>
       {title && plan > 0 && <span className="learn-step">{title} <b>{clock(mine)}</b> of {plan} min</span>}
+      {onToggle && (
+        // One width for both labels, so nothing on the bar moves when it changes.
+        <button className="pause-toggle" onClick={onToggle} aria-label={paused ? 'Resume the lesson' : 'Pause the lesson'}>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+            {paused ? <path d="M7 5l12 7-12 7z" fill="currentColor" />
+              : <path d="M8 5v14M16 5v14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />}
+          </svg>
+          {paused ? 'Resume' : 'Pause'}
+        </button>
+      )}
     </div>
   )
 }
@@ -65,11 +79,14 @@ interface Props {
   locked: (key: string) => boolean
   writing: (key: string) => boolean
   onOpen: (key: string) => void
+  /** Pause or resume the lesson (none: nothing to pause). */
+  onPause?: () => void
+  onResume?: () => void
 }
 
 /** The lesson's steps in order: done ones ticked, the current one with its ring, the ones to come greyed out
  *  until Qwen has written them. Done steps open for looking back. Then the learn-time clock. */
-export function Stepper({ state, shown, locked, unwritten, writing, onOpen }: Props) {
+export function Stepper({ state, shown, locked, unwritten, writing, onOpen, onPause, onResume }: Props) {
   const steps = SECTIONS.filter((s) => state.plan[s.key] > 0 || state.entries[s.key]?.length || s.key === state.section || (s.key === 'finish' && s.key in state.plan))
   const at = steps.findIndex((s) => s.key === state.section)
   const c = state.clock
@@ -103,7 +120,8 @@ export function Stepper({ state, shown, locked, unwritten, writing, onOpen }: Pr
       </nav>
       {c && (
         <LearnTime key={c.version} total={c.total} section={c.key} seconds={c.seconds} running={c.running && !state.ended}
-          session={state.session || 55} plan={c.key ? state.plan[c.key] ?? 0 : 0} />
+          session={state.session || 55} plan={c.key ? state.plan[c.key] ?? 0 : 0} paused={!!state.paused}
+          onToggle={state.ended ? undefined : state.paused ? onResume : onPause} />
       )}
     </div>
   )

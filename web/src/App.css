@@ -168,8 +168,6 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .answered-a.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .back { margin-top: 0.75rem; }
 .working { color: var(--muted); text-align: center; }
-.stop-lesson { position: fixed; right: 1rem; bottom: 1rem; font-size: 0.9rem; opacity: 0.85; }
-.app.with-tutor .stop-lesson { right: calc(min(380px, 100vw) + 1rem); }
 
 /* the app's line styles (tui.STYLE) */
 .s-title, .s-ask { font-weight: 700; color: var(--accent); }
@@ -294,7 +292,6 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .tutor input { flex: 1; min-width: 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 @media (max-width: 760px) {
   .app.with-tutor { padding-right: 0; }
-  .app.with-tutor .stop-lesson { right: 1rem; }
   /* A small window on the phone: the question stays in sight above it. */
   .tutor { top: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; height: min(46dvh, 26rem); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); }
   .top { gap: 0.25rem; padding: 0.4rem 0.5rem; }
@@ -557,3 +554,21 @@ body:has(.app.with-tutor) .lookup-side { right: min(380px, 100vw); }
 .word-chip small { font-size: 0.85rem; font-style: italic; }
 .word-chip[aria-pressed='true'] { background: var(--mark-bg); }
 .tutor-about { flex: 0 1 auto; margin-right: auto; font-size: 0.8rem; color: var(--accent); background: var(--mark-bg); border-radius: 999px; padding: 0.15rem 0.6rem; }
+
+/* Pause (AM-171): the button on the learn-time bar, and the pause screen over the lesson. */
+.pause-toggle { min-width: 7.4rem; justify-content: center; display: inline-flex; align-items: center; gap: 0.5rem; }
+.paused-behind { position: relative; min-height: 26rem; }
+.paused-behind > [inert] { filter: blur(6px); pointer-events: none; user-select: none; }
+.pause-cover { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 2rem;
+  background: color-mix(in srgb, var(--bg) 85%, transparent); border-radius: 14px; animation: pop var(--calm) var(--ease); }
+.pause-card { position: sticky; top: 5rem; background: var(--panel); border: 2px solid var(--ink); border-radius: 16px; padding: 1.6rem 1.9rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.85rem; text-align: center; max-width: 27rem; }
+.pause-card h2 { margin: 0; font-size: 1rem; font-weight: 500; color: var(--muted); }
+.pause-card p { margin: 0; }
+.pause-clock { font-size: 2.75rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.pause-why { display: inline-flex; gap: 0.5rem; align-items: center; font-size: 0.8rem; background: var(--bg); border-radius: 999px; padding: 0.35rem 0.75rem; }
+.pause-why b { font-weight: 600; }
+.pause-card button.big { min-height: 50px; padding: 0 1.9rem; font-size: 1.1rem; }
+.stop-outline { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+@keyframes pop { from { opacity: 0; transform: scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .pause-cover { animation: none; } }

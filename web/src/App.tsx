@@ -139,6 +139,8 @@ export default function App({ backend }: { backend: Backend }) {
             onHere={() => backend.send({ type: 'here' })}
             onGone={() => backend.send({ type: 'gone' })}
             onStop={() => backend.send({ type: 'stop' })}
+            onPause={(auto, ago) => backend.send(auto ? { type: 'pause', auto, ago: Math.round(ago) } : { type: 'pause' })}
+            onResume={() => backend.send({ type: 'resume' })}
             onStart={() => start('continue')}
             onLookup={(text) => backend.send({ type: 'lookup', text })}
             onKeep={(word, keep) => backend.send({ type: 'keep', word, keep })}

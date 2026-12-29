@@ -544,6 +544,58 @@ describe('App', () => {
     expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7 · hints only')
   })
 
+  it('pauses from the learn-time bar: the lesson is hidden, Resume and Stop are on the pause screen', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' },
+      { type: 'clock', total: 120, key: 'reading', seconds: 60, running: true }, question)
+    expect(document.querySelector('.stop-lesson')).toBeNull()                            // no corner Stop any more
+    await user.click(screen.getByRole('button', { name: 'Pause the lesson' }))
+    expect(sent.at(-1)).toEqual({ type: 'pause' })
+    await play({ type: 'pause', paused: true, auto: false, at: Date.now() / 1000 - 5 },
+      { type: 'clock', total: 120, key: 'reading', seconds: 60, running: false })
+    const card = screen.getByRole('dialog', { name: 'Paused' })
+    expect(card).toHaveTextContent('0:05')
+    expect(card).toHaveTextContent('Clocks stopped. This counts as a break.')
+    expect(card).not.toHaveTextContent('Why:')
+    expect(screen.getByText('他为什么去北京？').closest('[inert]')).not.toBeNull()       // behind it, out of reach
+    expect(screen.getByRole('button', { name: 'Resume the lesson' })).toBeInTheDocument()  // the bar's button turned
+    await user.keyboard('{Enter}')
+    expect(sent.at(-1)).toEqual({ type: 'resume' })
+    await play({ type: 'pause', paused: false })
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull()
+    await play({ type: 'pause', paused: true, auto: true, at: Date.now() / 1000 - 90 })
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toHaveTextContent('Why: out of sight for over a minute.')
+    await user.click(screen.getByRole('button', { name: 'Stop the lesson' }))
+    expect(sent.at(-1)).toEqual({ type: 'stop' })
+  })
+
+  it('pauses by itself after a minute out of sight, also when the hidden page could not count', async () => {
+    const { backend, sent, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' },
+      { type: 'clock', total: 0, key: 'reading', seconds: 0, running: true })
+    const hidden = (yes: boolean) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => yes })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    const now = vi.spyOn(Date, 'now')
+    now.mockReturnValue(1_000_000)
+    hidden(true)
+    now.mockReturnValue(1_030_000)
+    hidden(false)                                                                       // back after 30 s: no pause
+    expect(sent.filter((m) => m.type === 'pause')).toEqual([])
+    hidden(true)
+    now.mockReturnValue(1_130_000)                                                      // asleep 100 s, no timer ran
+    hidden(false)
+    expect(sent.filter((m) => m.type === 'pause')).toEqual([{ type: 'pause', auto: true, ago: 100 }])
+    now.mockRestore()
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  })
+
   it('shows the words the tutor named as chips, and a chip opens the usual look-up card', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()
