@@ -24,7 +24,7 @@ import names
 from prompts import ASLEEP, GONE, STOP, Prompt
 from telegram_chat import RULE, choices_for, help_lines
 from tui import Capture, _paint
-from tutor import question
+from tutor import question, still_open
 
 ICONS = {"b": "⏸️", "p": "☕"}   # keys whose button shows an icon (as in Telegram)
 
@@ -104,6 +104,7 @@ class WebScreen:
         self.written = None               # what the page was last told about it
         self.material_lock = threading.Lock()
         self.solution = ""                # the answer to the question asked, for the dictation check; never sent
+        self.exercise_open = False        # a question is waiting for its answer (from its data to its result)
         self.held = None                  # a part set by `drawn` (the Anki plan, the results), until it ends
         self.slips = []                   # dictation slips fixed on the page, for the run's log
         self.results_last = True          # the lesson shows the Anki review before the results
@@ -137,6 +138,7 @@ class WebScreen:
                 found = name_styles(value) if kind == "question" else None
                 extra = {"names": found} if found else {}
                 self.emit({**value, **extra, "type": kind, "section": self.key})   # the screen's section, last: it wins
+        self.exercise_open = still_open(text, self.exercise_open)   # hints, not the answer, until its result
         if "check" in data:
             self.solution = data["check"].get("solution") or ""
         if "result" in data:
@@ -279,8 +281,9 @@ class WebScreen:
             self.emit({"type": "tutor", "question": asked, "answer": "The tutor is there during a lesson."})
             return
         self.emit({"type": "tutor", "question": asked, "answer": None})      # "thinking..."
-        reply = self.tutor.ask(asked, "\n".join(self.transcript[-30:]), self.key)
-        self.emit({"type": "tutor", "question": asked, "answer": reply})
+        reply = self.tutor.reply(asked, "\n".join(self.transcript[-30:]), self.key, open_question=self.exercise_open)
+        self.emit({"type": "tutor", "question": asked, "answer": reply["answer"], "words": reply["words"],
+                   **({"hints": True} if self.exercise_open else {})})
 
     def use_lookup(self, lookup):
         """The lesson's Lookup: the page looks up what's selected, and its ticks choose the cards to make."""
@@ -323,7 +326,7 @@ class WebScreen:
         self.key, self.emphasis, self.stopping, self.slept, self.tutor = None, None, False, False, None
         self.lookup = None
         self.lines, self.choices, self.transcript = [], [], []
-        self.solution, self.slips = "", []
+        self.solution, self.slips, self.exercise_open = "", [], False
         self.material, self.written = None, None
         self.emit({"type": "started"})
 

@@ -548,3 +548,12 @@ body:has(.app.with-tutor) .lookup-side { right: min(380px, 100vw); }
 .word-note { padding: 0.7rem 0.9rem; border-radius: 10px; background: #fdf6e0; border-left: 4px solid #c9a227; color: var(--ink); }
 .word-note .label { color: #8a6d0b; }
 @media (prefers-color-scheme: dark) { .word-note { background: #3a3220; } .word-note .label { color: #e0c160; } }
+
+/* The tutor's words (AM-173): chips under its message; one opens the usual look-up card. */
+.bubble.owl p { margin: 0; }
+.tutor-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.6rem; white-space: normal; }
+.word-chip { min-height: 44px; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--accent); background: var(--panel);
+  display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; line-height: 1; }
+.word-chip small { font-size: 0.85rem; font-style: italic; }
+.word-chip[aria-pressed='true'] { background: var(--mark-bg); }
+.tutor-about { flex: 0 1 auto; margin-right: auto; font-size: 0.8rem; color: var(--accent); background: var(--mark-bg); border-radius: 999px; padding: 0.15rem 0.6rem; }

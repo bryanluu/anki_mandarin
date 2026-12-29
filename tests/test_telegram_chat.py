@@ -212,7 +212,7 @@ def until(condition, seconds=2):
 
 
 class FakeTutor:
-    def ask(self, asked, screen, section=None):
+    def ask(self, asked, screen, section=None, open_question=None):
         return f"**{asked}** means and."
 
 

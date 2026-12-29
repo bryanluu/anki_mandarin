@@ -52,6 +52,12 @@ export interface QuestionData {
 
 /** A new word's card (lesson_flow.word_data). */
 /** Where a reading text starts: its page begins here (words and grammar points start pages by their own data). */
+/** A Chinese word the tutor named in its answer: a chip that looks it up. */
+export interface TutorWord {
+  word: string
+  pinyin: string
+}
+
 export interface ItemData {
   n: number
   total: number
@@ -174,7 +180,7 @@ export type ServerEvent =
   | { type: 'loading'; job: { key: string; emoji: string; title: string } | null }
   | { type: 'material'; done: number; total: number; jobs: Job[] }
   | { type: 'notice'; text: string | null }
-  | { type: 'tutor'; question: string; answer: string | null }
+  | { type: 'tutor'; question: string; answer: string | null; words?: TutorWord[]; hints?: boolean }
   /** Text looked up (selected on the page, or typed as ?word): result null while it's being looked up. */
   | { type: 'lookup'; text: string; result: LookupResult | null }
   /** A looked-up word's "Make a card" tick, from any tab. */

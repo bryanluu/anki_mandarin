@@ -3,7 +3,7 @@
 // `reduce` is a pure function: (state so far, one event) -> new state. React calls it through
 // useReducer, and a reconnecting tab simply feeds it every event of the lesson again. Keeping it free
 // of React, sockets and timers is what lets the tests run it directly.
-import type { Button, GrammarData, ItemData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Slip, Span, WordData } from './protocol'
+import type { Button, GrammarData, ItemData, Job, LookupResult, PromptData, QuestionData, ResultData, ServerEvent, Slip, Span, TutorWord, WordData } from './protocol'
 
 export interface Line {
   kind: 'line'
@@ -60,6 +60,10 @@ export type Entry = Line | Question | Result | Note | Start
 export interface TutorMessage {
   question: string
   answer: string | null
+  /** The words it named, to look up. */
+  words?: TutorWord[]
+  /** Asked while a question was open: hints, not the answer. */
+  hints?: boolean
 }
 
 export interface LessonState {
@@ -242,10 +246,12 @@ export function reduce(state: LessonState, event: Action): LessonState {
     case 'tutor': {
       // "thinking..." (answer null) is replaced by the answer to the same question
       const last = state.tutor.at(-1)
+      const message: TutorMessage = { question: event.question, answer: event.answer,
+        ...(event.words?.length ? { words: event.words } : {}), ...(event.hints ? { hints: true } : {}) }
       const tutor =
         last && last.question === event.question && last.answer === null
-          ? [...state.tutor.slice(0, -1), { question: event.question, answer: event.answer }]
-          : [...state.tutor, { question: event.question, answer: event.answer }]
+          ? [...state.tutor.slice(0, -1), message]
+          : [...state.tutor, message]
       return { ...state, tutor }
     }
     case 'question': {

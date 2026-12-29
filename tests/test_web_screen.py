@@ -136,19 +136,26 @@ def test_asleep_from_the_timer_ends_the_question():
 
 
 class Tutor:
-    def ask(self, asked, screen, section=None):
-        return f"{asked} means and."
+    def __init__(self):
+        self.open = []   # whether a question was open, at each question to the tutor
+
+    def reply(self, asked, screen, section=None, open_question=None):
+        self.open.append(open_question)
+        return {"answer": f"{asked} means and.", "words": [{"word": "和", "pinyin": "hé"}]}
 
 
 def test_tutor_questions_and_help_are_answered_and_the_question_comes_back():
     screen, seen = ws.WebScreen(), []
     screen.listen(seen.append)
-    screen.attach(Tutor())
+    tutor = Tutor()
+    screen.attach(tutor)
     thread, got = ask(screen, QUESTION)
     first = of(seen, "prompt")[-1]["id"]
     screen.answer(first, "??和")
     until(lambda: len(of(seen, "prompt")) == 2)
-    assert of(seen, "tutor")[-1] == {"type": "tutor", "question": "和", "answer": "和 means and."}
+    assert of(seen, "tutor")[-1] == {"type": "tutor", "question": "和", "answer": "和 means and.",
+                                     "words": [{"word": "和", "pinyin": "hé"}]}
+    assert tutor.open == [False]   # no exercise asked here: no hints-only
     screen.answer(of(seen, "prompt")[-1]["id"], ":help")
     until(lambda: len(of(seen, "prompt")) == 3)
     assert of(seen, "help") and any("Telegram" in line for line in of(seen, "help")[-1]["lines"])
@@ -334,6 +341,20 @@ def test_a_reading_text_starts_its_own_page():
     assert (item["n"], item["total"], item["title"], item["section"]) == (1, 2, "4A-L03-T3", "reading")
     heading = [e for e in events if e["type"] == "line" and "Reading 1/2" in "".join(t for _, t in e["spans"])]
     assert heading and all(e.get("part") == "item" for e in heading)   # drawn as the page's own header
+
+def test_the_tutor_gives_hints_while_an_exercise_waits_for_its_answer():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    tutor = Tutor()
+    screen.attach(tutor)
+    screen.out(Prompt("q", data={"question": {"kind": "translate", "en": "My leg hurts."}}))
+    screen.ask_tutor("How do I say hurt?")
+    screen.out(Prompt("✅", data={"result": {"verdict": "good"}}))
+    screen.ask_tutor("And leg?")
+    assert tutor.open == [True, False]
+    asked = [e for e in of(seen, "tutor") if e["answer"]]
+    assert asked[0]["hints"] is True and "hints" not in asked[1]
+
 
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]

@@ -28,10 +28,43 @@ What is on the student's screen now:
 The student asks: {question}
 
 Answer in English, clearly and briefly (at most about 120 words unless the student asks for more). Give Chinese examples
-with pinyin in brackets and an English translation. If the student asks for the answer to a question, give it. When asked about
-several questions, answer each one, by its number. Plain text
-only: no Markdown, no tables; use "- " for a list.
-Reply with ONLY a JSON object: {{"answer": "..."}}"""
+with pinyin in brackets and an English translation. When asked about several questions, answer each one, by its number.
+{hints}Plain text only: no Markdown, no tables; use "- " for a list.
+Reply with ONLY a JSON object: {{"answer": "...", "words": [{{"word": "疼", "pinyin": "téng"}}]}}
+"words" lists the Chinese words (not whole sentences) your answer names for the student to learn, at most 5, each
+with its pinyin; [] if none."""
+
+# While a question waits for its answer the tutor helps the student find it, rather than giving it away.
+HINTS = {
+    True: ("A question is open on the screen and not answered yet: help the student find the answer themselves. Give\n"
+           "hints, the words they need and how to use them, but not the full answer or the whole sentence, unless the\n"
+           "student says they want the answer. If the answer is one word (a blank to fill, a choice), don't name\n"
+           "it or use it in an example, and leave it out of \"words\": hint at its meaning or sound instead. "),
+    None: ("If the screen shows a question the student has not answered yet, give hints and the words they need, not\n"
+           "the full answer, unless the student says they want the answer. Otherwise, if they ask for an answer, give it. "),
+    False: "If the student asks for the answer to a question, give it. ",
+}
+CJK = re.compile(r"[\u3400-\u9fff]")
+MAX_WORDS = 5
+
+
+def still_open(text, now):
+    """Whether a question waits for its answer after this line is shown: a question's data opens one, its
+    result closes it, anything else leaves it as it was."""
+    data = getattr(text, "data", None) or {}
+    return True if "question" in data else False if "result" in data else now
+
+
+def named_words(reply, answer):
+    """The words the tutor named, as [{"word", "pinyin"}]: Chinese only, short, in its answer, each once."""
+    found, seen = [], set()
+    for w in (reply.get("words") if isinstance(reply.get("words"), list) else []):
+        word = str(w.get("word", "") if isinstance(w, dict) else w).strip()
+        if not word or word in seen or not CJK.search(word) or len(word) > 6 or word not in answer:
+            continue
+        seen.add(word)
+        found.append({"word": word, "pinyin": str(w.get("pinyin", "")).strip() if isinstance(w, dict) else ""})
+    return found[:MAX_WORDS]
 
 
 def tidy(text):
@@ -83,20 +116,29 @@ class Tutor:
                          + (f" | Note: {item['why']}" if item.get("why") else ""))
         return "\n".join(lines) or "(none yet)"
 
-    def ask(self, question, screen="", section=""):
+    def ask(self, question, screen="", section="", open_question=None):
         """The tutor's answer, as plain text. Never raises: a failure becomes the answer."""
+        return self.reply(question, screen, section, open_question)["answer"]
+
+    def reply(self, question, screen="", section="", open_question=None):
+        """The tutor's answer and the words it named ({"answer", "words"}). `open_question`: True while a question
+        waits for its answer (hints, not the answer), False when none does, None when the screen doesn't know (the
+        tutor goes by what's on the screen). Never raises: a failure becomes the answer."""
         history = "".join(f"\nEarlier the student asked: {r['question']}\nYou answered: {r['answer']}\n" for r in self.record[-HISTORY:])
-        prompt = PROMPT.format(lesson=self.lesson(), answers=self.answers(), screen=screen.strip() or "(nothing)", history=history, question=question)
+        prompt = PROMPT.format(lesson=self.lesson(), answers=self.answers(), screen=screen.strip() or "(nothing)", history=history,
+                               question=question, hints=HINTS[open_question])
         try:
             reply = self.llm(prompt)
             answer = tidy(str(reply.get("answer", ""))) if isinstance(reply, dict) else ""
         except Exception as e:  # noqa: BLE001  (Ollama down, bad JSON...)
-            return f"Sorry, Qwen could not answer ({str(e)[:80]}). Try again in a moment."
+            return {"answer": f"Sorry, Qwen could not answer ({str(e)[:80]}). Try again in a moment.", "words": []}
         if not answer:
-            return "Sorry, Qwen gave an empty answer. Try asking another way."
+            return {"answer": "Sorry, Qwen gave an empty answer. Try asking another way.", "words": []}
+        words = named_words(reply, answer)
         self.record.append({"time": datetime.now().isoformat(timespec="seconds"), "section": section,
-                            "question": question, "answer": answer})
-        return answer
+                            "question": question, "answer": answer, **({"words": [w["word"] for w in words]} if words else {}),
+                            **({"hints": True} if open_question else {})})
+        return {"answer": answer, "words": words}
 
 
 def question(text):

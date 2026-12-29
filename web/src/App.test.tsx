@@ -541,7 +541,28 @@ describe('App', () => {
     await play({ type: 'section', key: 'practice' }, { type: 'question', section: 'practice', text: null, kind: 'translate',
       title: 'Translate', n: 7, total: 8, warmup: false, bag: [], en: 'x' } as ServerEvent)
     await user.click(screen.getByRole('button', { name: 'Tutor' }))
-    expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7')
+    expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7 · hints only')
+  })
+
+  it('shows the words the tutor named as chips, and a chip opens the usual look-up card', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, { type: 'question', section: 'practice', text: null,
+      kind: 'translate', title: 'Translate', n: 5, total: 8, warmup: false, bag: [], en: 'My leg hurts.' } as ServerEvent)
+    await user.click(screen.getByRole('button', { name: 'Tutor' }))
+    await play({ type: 'tutor', question: 'How do I say hurt?', answer: null },
+      { type: 'tutor', question: 'How do I say hurt?', answer: 'Use 疼 (téng) after the body part, 腿.', hints: true,
+        words: [{ word: '疼', pinyin: 'téng' }, { word: '腿', pinyin: 'tuǐ' }] })
+    const chips = within(screen.getByRole('group', { name: 'Words to look up' }))
+    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual(['疼téng', '腿tuǐ'])
+    await user.click(chips.getByRole('button', { name: 'Look up 疼' }))
+    expect(sent.at(-1)).toEqual({ type: 'lookup', text: '疼' })
+    await play({ type: 'lookup', text: '疼', result: { kind: 'word', word: '疼', pinyin: 'téng', meaning: 'adj: sore', status: 'deck',
+      deck: 'review', example: null, keep: false, note: '' } })
+    expect(chips.getByRole('button', { name: 'Look up 疼' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('dialog', { name: /Look-up/ })).toHaveTextContent('Tagged lookup and made due today.')
   })
 
 
