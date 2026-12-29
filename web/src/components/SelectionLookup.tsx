@@ -1,6 +1,8 @@
 import { Key } from './Key'
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { Popover, type Anchor } from './Popover'
+import { paint, unmark } from '../highlight'
 
 const CJK = /[\u3400-\u9fff]/
 const MAX = 40 // longer selections are a paragraph, not something to look up
@@ -40,16 +42,17 @@ function between(a: Caret, b: Caret): Range {
   return range
 }
 
-const highlights = () => (globalThis as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights
-const Highlight = (globalThis as { Highlight?: new (r: Range) => unknown }).Highlight
-
-/** Show `range` as the selection (the browser's own selection, with its iOS menu, is off on lesson text). */
-function paint(range: Range | null) {
-  const all = highlights()
-  if (!all || !Highlight) return
-  if (range) all.set('pick', new Highlight(range))
-  else all.delete('pick')
+/** Where the selection's handles go: the start of its first line and the end of its last, on the page. */
+function handles(range: Range | null) {
+  const rects = range ? [...range.getClientRects()].filter((r) => r.width > 0) : []
+  if (!rects.length) return null
+  const [a, b] = [rects[0], rects[rects.length - 1]]
+  return {
+    start: { x: a.left + window.scrollX, top: a.top + window.scrollY, height: a.height },
+    end: { x: b.right + window.scrollX, top: b.top + window.scrollY, height: b.height },
+  }
 }
+type Ends = ReturnType<typeof handles>
 
 function picked(range: Range): Selected | null {
   const text = range.toString().replace(/\s+/g, ' ').trim()
@@ -62,6 +65,8 @@ function picked(range: Range): Selected | null {
  *  picked out gets a "Look up …" button pointing at it; tapping it looks it up. No iOS menu covers it. */
 export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElement | null>; onLookup: (text: string, at: Anchor) => void }) {
   const [pill, setPill] = useState<Selected | null>(null)
+  const [ends, setEnds] = useState<Ends>(null)
+  const chosen = useRef<Range | null>(null)
 
   useEffect(() => {
     const el = area.current
@@ -75,6 +80,8 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
     const clear = () => {
       paint(null)
       range = null
+      chosen.current = null
+      setEnds(null)
       setPill(null)
     }
     const extend = (x: number, y: number) => {
@@ -82,6 +89,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
       if (!from || !to) return
       range = between(from, to)
       paint(range)
+      setEnds(handles(range))
     }
     const begin = (x: number, y: number) => {
       from = caretAt(x, y, el)
@@ -93,6 +101,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || (e.target as Element).closest?.('.lookup-ask, .lookup-card')) return
       clear()
+      unmark()
       window.clearTimeout(timer)   // a second finger: only the last press counts
       start = { x: e.clientX, y: e.clientY }
       if (e.pointerType === 'mouse') from = caretAt(e.clientX, e.clientY, el)
@@ -107,7 +116,8 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
       window.clearTimeout(timer)
       if (selecting && range) {
         const found = picked(range)
-        if (!found) paint(null)   // nothing to look up: no highlight left behind
+        if (!found) { paint(null); setEnds(null) }   // nothing to look up: no highlight left behind
+        chosen.current = found ? range : null
         setPill(found)
       }
       selecting = false
@@ -133,25 +143,40 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
       window.removeEventListener('resize', away)
       window.clearTimeout(timer)
       paint(null)
+      unmark()
     }
   }, [area])
 
-  if (!pill) return null
-  const shown = [...pill.text].length > 12 ? `${[...pill.text].slice(0, 12).join('')}…` : pill.text
+  const shown = pill && ([...pill.text].length > 12 ? `${[...pill.text].slice(0, 12).join('')}…` : pill.text)
   return (
-    <Popover anchor={pill.at} className="lookup-ask" size={pill.text}>
-      <button
-        type="button"
-        data-key="L"
-        aria-keyshortcuts="L"
-        onClick={() => {
-          onLookup(pill.text, pill.at)
-          paint(null)
-          setPill(null)
-        }}
-      >
-        🔎 Look up <span lang="zh">{shown}</span> <Key k="L" />
-      </button>
-    </Popover>
+    <>
+      {ends && createPortal(
+        <>
+          <span className="pick-handle start" aria-hidden="true" style={{ left: ends.start.x, top: ends.start.top, height: ends.start.height }} />
+          <span className="pick-handle end" aria-hidden="true" style={{ left: ends.end.x, top: ends.end.top, height: ends.end.height }} />
+        </>,
+        document.body,
+      )}
+      {pill && (
+        <Popover anchor={pill.at} className="lookup-ask" size={pill.text} prefer="above">
+          <button
+            type="button"
+            data-key="L"
+            aria-keyshortcuts="L"
+            onClick={() => {
+              onLookup(pill.text, pill.at)
+              // the word stays marked, in the selection's blue without handles, while its card is open
+              paint(null)
+              paint(chosen.current, 'looked')
+              setEnds(null)
+              setPill(null)
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M16.5 16.5L21 21" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+            Look up <span lang="zh">{shown}</span> <Key k="L" />
+          </button>
+        </Popover>
+      )}
+    </>
   )
 }

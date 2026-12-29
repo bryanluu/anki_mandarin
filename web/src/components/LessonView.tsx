@@ -276,8 +276,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
       <div ref={top} className="lesson-top" />
       {looking && <SelectionLookup area={area} onLookup={lookUp} />}
       {state.lookup && lookupHere && (
-        <LookupCard key="lookup" lookup={state.lookup} kept={state.kept} onKeep={onKeep} onLookup={(text) => lookUp(text)}
-          anchor={anchor?.text === state.lookup.text ? anchor.at : null} />
+        <LookupCard key="lookup" lookup={state.lookup} kept={state.kept} onKeep={onKeep} onLookup={(text) => lookUp(text)} />
       )}
       <Stepper state={state} shown={shown} unwritten={unwritten} writing={(k) => job(k)?.state === 'writing'}
         locked={(k) => k !== state.section && (!state.entries[k]?.length || unwritten(k))} onOpen={open} />
