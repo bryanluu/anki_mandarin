@@ -15,3 +15,19 @@ export function paint(range: Range | null, name = 'pick') {
 export function unmark() {
   paint(null, 'looked')
 }
+
+/** Where the focus was when a selection began (an answer box, a button), to go back to when its card closes. */
+let before: HTMLElement | null = null
+
+export function rememberFocus() {
+  const el = document.activeElement
+  before = el instanceof HTMLElement && el !== document.body ? el : null
+}
+
+/** Back to where the focus was before the selection, if it's still there to take it; else `fallback`. */
+export function restoreFocus(fallback: () => void) {
+  const el = before
+  before = null
+  if (el?.isConnected && !(el as HTMLButtonElement).disabled && el.checkVisibility?.() !== false) el.focus()
+  else fallback()
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { LookupResult } from '../protocol'
-import { unmark } from '../highlight'
+import { restoreFocus, unmark } from '../highlight'
 import { WordIcon } from './WordIcon'
 
 interface Props {
@@ -18,7 +18,7 @@ const IN_DECK: Record<string, string> = {
   unknown: "Anki couldn't be updated just now.",
 }
 
-/** Back to the question: its first box, or its main button. */
+/** Back to the question, when the focus wasn't anywhere before: its first box, or its main button. */
 function backToQuestion() {
   const page = document.querySelector('.page-card.turn, .question')
   const target = page?.querySelector<HTMLElement>('input:not([disabled]), textarea, button.option:not([disabled]), button.primary')
@@ -36,7 +36,7 @@ export function LookupCard({ lookup, kept, onKeep, onLookup }: Props) {
   const close = () => {
     setClosed(lookup.n)
     unmark()
-    backToQuestion()
+    restoreFocus(backToQuestion)
   }
 
   useEffect(() => {

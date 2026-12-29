@@ -510,6 +510,9 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 .lookup-ask button { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--bg); min-height: 44px; padding: 0 1rem; }
 .lookup-ask button kbd.key { border-color: rgb(255 255 255 / 0.5); background: rgb(255 255 255 / 0.12); color: inherit; }
 .lookup-ask .popover-arrow { border-color: var(--ink); }
+/* The selected text in the selection's blue, so it's clear where "Look up" ends and the text begins. */
+.lookup-ask .lookup-word { color: #b9d3f2; }
+@media (prefers-color-scheme: dark) { .lookup-ask .lookup-word { color: #2c5f9e; } }
 
 /* The look-up card beside the text (a sheet from the bottom on a phone), never over it. The page makes room. */
 .lookup-side { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); z-index: 11; box-sizing: border-box;

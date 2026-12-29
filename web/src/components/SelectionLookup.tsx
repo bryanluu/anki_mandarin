@@ -2,7 +2,7 @@ import { Key } from './Key'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Popover, type Anchor } from './Popover'
-import { paint, unmark } from '../highlight'
+import { paint, rememberFocus, unmark } from '../highlight'
 
 const CJK = /[\u3400-\u9fff]/
 const MAX = 40 // longer selections are a paragraph, not something to look up
@@ -102,6 +102,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
       if (e.button !== 0 || (e.target as Element).closest?.('.lookup-ask, .lookup-card')) return
       clear()
       unmark()
+      rememberFocus()
       window.clearTimeout(timer)   // a second finger: only the last press counts
       start = { x: e.clientX, y: e.clientY }
       if (e.pointerType === 'mouse') from = caretAt(e.clientX, e.clientY, el)
@@ -173,7 +174,7 @@ export function SelectionLookup({ area, onLookup }: { area: RefObject<HTMLElemen
             }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2.2" /><path d="M16.5 16.5L21 21" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
-            Look up <span lang="zh">{shown}</span> <Key k="L" />
+            Look up <span className="lookup-word" lang="zh">{shown}</span> <Key k="L" />
           </button>
         </Popover>
       )}
