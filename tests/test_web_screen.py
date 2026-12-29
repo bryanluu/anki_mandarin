@@ -356,6 +356,31 @@ def test_the_tutor_gives_hints_while_an_exercise_waits_for_its_answer():
     assert asked[0]["hints"] is True and "hints" not in asked[1]
 
 
+
+def test_pause_stops_the_lesson_clock_and_every_tab_hears_it():
+    from lesson_flow import Pacer
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.pause()                                   # no lesson yet: nothing to pause
+    assert not of(seen, "pause")
+    now = [0.0]
+    pacer = Pacer(clock=lambda: now[0], screen=screen)
+    pacer.start("practice")
+    now[0] += 5
+    screen.pause(auto=True)
+    screen.pause()                                   # already paused
+    pauses = of(seen, "pause")
+    assert len(pauses) == 1 and pauses[0]["paused"] is True and pauses[0]["auto"] is True
+    assert of(seen, "clock")[-1]["running"] is False
+    assert of(screen.listen(lambda e: None), "pause")[-1]["paused"] is True   # a tab that connects now sees it
+    now[0] += 50
+    screen.resume()
+    assert of(seen, "pause")[-1] == {"type": "pause", "paused": False} and of(seen, "clock")[-1]["running"] is True
+    assert pacer.away == {"practice": 50}
+    screen.pause()
+    screen.stop()                                    # Stop on the pause screen
+    assert of(seen, "pause")[-1]["paused"] is False and screen.paused is None
+
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]
     for name, fn in tests:

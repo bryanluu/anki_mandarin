@@ -187,6 +187,8 @@ export type ServerEvent =
   | { type: 'kept'; word: string; keep: boolean }
   | { type: 'help'; lines: string[] }
   | { type: 'ended'; text: string; slept: boolean }
+  /** Paused (from any tab, or by itself while the page was out of sight) or resumed. `at`: when it began, Unix seconds. */
+  | { type: 'pause'; paused: boolean; auto?: boolean; at?: number }
 
 /** A look-up's result (lookup.Lookup): a word, a phrase broken into words, or nothing found. */
 export type LookupResult =
@@ -212,6 +214,9 @@ export type ClientMessage =
   | { type: 'here' }
   | { type: 'gone' }
   | { type: 'stop' }
+  /** Pause the lesson: `auto` when the page was out of sight, which began `ago` seconds ago. */
+  | { type: 'pause'; auto?: boolean; ago?: number }
+  | { type: 'resume' }
   | { type: 'tutor'; question: string }
   | { type: 'lookup'; text: string }
   | { type: 'keep'; word: string; keep: boolean }

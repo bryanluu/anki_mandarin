@@ -17,7 +17,7 @@ const typing = (el: EventTarget | null) =>
 /** The button for a key: the first one on the page that can be pressed and is shown. */
 export function buttonFor(key: string, root: ParentNode = document): HTMLButtonElement | null {
   for (const b of root.querySelectorAll<HTMLButtonElement>(`button[data-key="${CSS.escape(key)}"]`)) {
-    if (!b.disabled && (b.checkVisibility?.() ?? true)) return b
+    if (!b.disabled && !b.closest('[inert]') && (b.checkVisibility?.() ?? true)) return b   // inert: behind the pause screen
   }
   return null
 }

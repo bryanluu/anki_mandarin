@@ -15,6 +15,8 @@ import { Results } from './Results'
 import { QuestionCard } from './QuestionCard'
 import { SectionEnd } from './SectionEnd'
 import { Stepper } from './Stepper'
+import { PauseCard } from './PauseCard'
+import { useAutoPause } from '../pausing'
 
 interface Props {
   state: LessonState
@@ -22,6 +24,9 @@ interface Props {
   onHere: () => void
   onGone: () => void
   onStop: () => void
+  /** Pause the lesson: by you, or by itself (`auto`) after the page was out of sight `ago` seconds. */
+  onPause: (auto: boolean, ago: number) => void
+  onResume: () => void
   onStart: () => void
   onLookup: (text: string) => void
   onKeep: (word: string, keep: boolean) => void
@@ -65,7 +70,7 @@ function readPlace(lesson: string): { turned: Record<string, number>; released: 
   }
 }
 
-export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, onLookup, onKeep, onDictation, onSlip }: Props) {
+export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, onResume, onStart, onLookup, onKeep, onDictation, onSlip }: Props) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const looking = state.started && !state.ended // look-up works during a lesson
@@ -123,6 +128,9 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
   // The exercise being asked draws its choices, pieces or blanks in its card; afterwards they're back in place.
   const live = state.current && following ? state.from : Infinity
   const end = useRef<HTMLDivElement>(null)
+  // A break: Pause, or out of sight for over a minute. Stop lives on the pause screen.
+  const paused = state.paused && !state.ended ? state.paused : null
+  useAutoPause(state.started && !!state.clock && !state.ended && !paused, (ago) => onPause(true, ago))
 
   useEffect(() => {
     if (following && !paged && picked === null) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -342,7 +350,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
         <LookupCard key="lookup" lookup={state.lookup} kept={state.kept} onKeep={onKeep} onLookup={(text) => lookUp(text)} />
       )}
       <Stepper state={state} shown={shown} unwritten={unwritten} writing={(k) => job(k)?.state === 'writing'}
-        locked={(k) => k !== state.section && (!state.entries[k]?.length || unwritten(k))} onOpen={open} />
+        locked={(k) => k !== state.section && (!state.entries[k]?.length || unwritten(k))} onOpen={open}
+        onPause={() => onPause(false, 0)} onResume={onResume} />
 
       {state.notice && (
         <div className="banner notice" role="alert">
@@ -351,7 +360,12 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
           <button className="danger" onClick={onGone}>⏹ Stop the lesson</button>
         </div>
       )}
-      {view}
+      {/* Always the same wrapper, so pausing doesn't rebuild the lesson (a half-typed answer stays). Behind the
+          pause screen it is blurred, and no key or click reaches it. */}
+      <div className={paused ? 'lesson-body paused-behind' : 'lesson-body'}>
+        <div inert={!!paused} aria-hidden={paused ? true : undefined}>{view}</div>
+        {paused && <PauseCard auto={paused.auto} at={paused.at} onResume={onResume} onStop={onStop} />}
+      </div>
 
       {state.loading && following && (
         <div className="writing-wait" role="status">
@@ -372,11 +386,6 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onStart, o
           <span>{state.ended.text}</span>
           <button className="primary" data-key="Enter" onClick={onStart}>{state.ended.slept ? 'Continue' : 'Start a lesson'} <Key k="Enter" /></button>
         </div>
-      )}
-      {!state.ended && (
-        <button className="stop-lesson" onClick={onStop} title="Stop like :q; your place is saved">
-          Stop
-        </button>
       )}
     </div>
   )

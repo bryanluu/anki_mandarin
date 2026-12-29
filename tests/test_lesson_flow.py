@@ -414,6 +414,53 @@ def test_waiting_for_qwen_at_a_question_is_not_study_time():
     assert (30, "practice", True) in told and told.count(("section", "practice")) == 1   # the screen stays put
     assert any(t == (30, None, False) for t in told)                                    # stopped while it waited
 
+
+def test_a_pause_stops_the_clock_and_counts_as_a_break():
+    now = [100.0]
+    told = []
+
+    class Screen:
+        pacer = None
+
+        def section(self, key):
+            pass
+
+        def learn_time(self, total, key, seconds, running):
+            told.append((total, key, seconds, running))
+    screen = Screen()
+    pacer = f.Pacer(clock=lambda: now[0], screen=screen)
+    assert screen.pacer is pacer
+    pacer.start("practice")
+    now[0] += 60
+    assert pacer.take_break() and not pacer.take_break()            # a second pause changes nothing
+    assert told[-1] == (60, "practice", 60, False)          # stopped on the page
+    now[0] += 300
+    assert round(pacer.learned()) == 60                      # the pause isn't study time
+    assert pacer.end_break() and told[-1][3] is True
+    now[0] += 30
+    pacer.stop()
+    assert pacer.seconds["practice"] == 390 and pacer.away["practice"] == 300   # real time kept, the break marked
+    assert round(pacer.learned("practice")) == 90
+
+
+def test_a_pause_over_a_change_of_section_goes_to_each_section():
+    now = [0.0]
+    pacer = f.Pacer(clock=lambda: now[0])
+    pacer.start("words")
+    now[0] += 10
+    pacer.take_break()
+    now[0] += 20
+    pacer.start("grammar")                                  # the lesson moved on while paused
+    now[0] += 40
+    pacer.end_break()
+    assert pacer.away == {"words": 20, "grammar": 40}
+    assert pacer.learned() == 10
+    now[0] += 100
+    pacer.take_break(ago=500)                                # hidden for 500 s, but the last break ended 100 s ago
+    now[0] += 10
+    pacer.end_break()
+    assert pacer.away["grammar"] == 40 + 110                 # no second is a break twice
+
 if __name__ == "__main__":
     names = [n for n in list(globals()) if n.startswith("test_")]
     for n in names:

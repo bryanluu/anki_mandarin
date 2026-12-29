@@ -107,6 +107,8 @@ class WebScreen:
         self.exercise_open = False        # a question is waiting for its answer (from its data to its result)
         self.held = None                  # a part set by `drawn` (the Anki plan, the results), until it ends
         self.slips = []                   # dictation slips fixed on the page, for the run's log
+        self.pacer = None                 # the lesson's Pacer (it sets this): Pause stops its clock
+        self.paused = None                # {"auto", "at"} while paused, for a tab that connects then
         self.results_last = True          # the lesson shows the Anki review before the results
 
     # -- events
@@ -264,8 +266,30 @@ class WebScreen:
             self.asking = -1
             self.answers.put(GONE)
 
+    def pause(self, auto=False, ago=0.0):
+        """Pause from the page (auto: it was out of sight for over a minute, `ago` seconds ago): the clocks stop
+        and the time is a break, until resume(). Every tab shows the pause screen."""
+        ago = min(max(0.0, float(ago or 0)), 3600.0)
+        if self.pacer is None or self.paused or not self.pacer.take_break(ago):
+            return
+        self.paused = {"auto": bool(auto), "at": time.time() - ago}
+        self.emit({"type": "pause", "paused": True, **self.paused})
+
+    def resume(self):
+        """Resume on the pause screen (any tab): the clocks run again, and the sleep timer starts afresh."""
+        self.active_at = self.clock()
+        if self.paused is None:
+            return
+        self.paused = None
+        if self.pacer is not None:
+            self.pacer.end_break()
+        self.emit({"type": "pause", "paused": False})
+
     def stop(self):
         """Stop the lesson like :q, now if a question waits, else at the next one."""
+        if self.paused:   # its time is settled as a break when the run is logged
+            self.paused = None
+            self.emit({"type": "pause", "paused": False})
         with self.lock:
             waiting = self.asking not in (None, -1)
             if waiting:
@@ -327,6 +351,7 @@ class WebScreen:
         self.lookup = None
         self.lines, self.choices, self.transcript = [], [], []
         self.solution, self.slips, self.exercise_open = "", [], False
+        self.pacer, self.paused = None, None
         self.material, self.written = None, None
         self.emit({"type": "started"})
 
