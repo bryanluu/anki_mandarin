@@ -136,8 +136,12 @@ def find_ticket(branch, description):
     named = branch_ticket(branch)
     if named:
         slug, number = named
-        found = notion("POST", f"data_sources/{TICKETS}/query",
-                       {"filter": {"property": "ID", "unique_id": {"equals": number}}})["results"]
+        try:
+            found = notion("POST", f"data_sources/{TICKETS}/query",
+                           {"filter": {"property": "ID", "unique_id": {"equals": number}}})["results"]
+        except urllib.error.HTTPError:
+            raise Problem("Notion can't show this check the Tickets database. On Tickets, open ••• → Connections "
+                          "and add the integration.") from None
         if found:
             if slug_of(found[0]) != slug:
                 raise Problem(f"The branch says {slug}, but ticket {number} is {slug_of(found[0])}. Nothing was changed.")
