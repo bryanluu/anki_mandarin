@@ -134,4 +134,16 @@ nt.notion = Notion(ticket("1", 1, "Done", subs="2345"), ticket("2", 2, "To roll 
 nt.finish_sub_items(nt.notion.tickets["1"])
 assert [nt.status_of(nt.notion.tickets[i]) for i in "2345"] == ["Done", "In review", "To roll out", "Won't do"]
 
+# The checkbox and the label set each other; only removing the label unmarks it
+for ticked, labelled, removed, needed, ticket_write, label_write in (
+        (False, False, False, False, 0, 0), (True, True, False, True, 0, 0), (False, True, False, True, 1, 0),
+        (True, False, False, True, 0, 1), (True, False, True, False, 1, 0)):
+    writes, sent = [], []
+    nt.notion = lambda *args: writes.append(args)
+    nt.github = lambda *args: sent.append(args)
+    labels = [{"name": nt.ROLLOUT_LABEL}] if labelled else []
+    page = ticket(A, 1, "In review", rollout=ticked)
+    assert nt.sync_rollout({"number": 5, "labels": labels}, page, removed) is needed
+    assert (len(writes), len(sent)) == (ticket_write, label_write)
+
 print("ok")

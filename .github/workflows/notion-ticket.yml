@@ -4,7 +4,7 @@ name: Notion ticket
 
 on:
   pull_request:
-    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, review_requested, labeled, closed]
+    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, review_requested, labeled, unlabeled, closed]
   pull_request_review:
     types: [submitted, dismissed]
   workflow_dispatch:    # by hand, for a pull request that was missed
@@ -16,17 +16,17 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
+  pull-requests: write    # only to add the rollout label
 
 jobs:
   update:
     # Forks get no secrets, so there is nothing to run for them. Plain review comments change no status,
-    # and the only label that matters is the live one.
+    # and only two labels matter.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event_name != 'pull_request_review' || github.event.action == 'dismissed' || github.event.review.state == 'changes_requested') &&
-       (github.event.action != 'labeled' || github.event.label.name == '🧪 live'))
+       (!github.event.label || contains(fromJSON('["🧪 live", "🚀 Needs rollout"]'), github.event.label.name)))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # One run at a time per pull request. Each run reads the current state, so a skipped one loses nothing.
@@ -42,4 +42,5 @@ jobs:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-          WENT_LIVE: ${{ github.event.action == 'labeled' }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}

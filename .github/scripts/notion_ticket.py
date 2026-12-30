@@ -6,10 +6,13 @@ ID, the ticket linked in the description. If that finds none, or several, nothin
 Its status:
   draft, or changes requested              In progress
   ready for review                         In review
-  merged into main                         Done, or To roll out if "Needs rollout" is ticked
+  merged into main                         Done, or To roll out if it needs a rollout
   merged into a feature branch             To roll out, until the feature is live
-  feature merged into main, or 🧪 live     its sub-items that are To roll out become Done, unless ticked
+  feature merged into main, or 🧪 live     its sub-items that are To roll out become Done, unless they need one
   closed without merging                   no change
+
+Needing a rollout is marked by the "Needs rollout" checkbox on the ticket or the label on the pull request. Either
+one sets the other; to unmark it, remove the label.
 
 A ticket that is To roll out, Done or Won't do is never moved by its own pull request, and a Blocked one only
 by merging. AM-170_main-into-words branches only bring main into a feature, so they change no status.
@@ -26,6 +29,8 @@ import urllib.request
 
 TICKETS = "7a63e422-3bc6-49b1-b409-ccf5f99151fc"    # the Tickets data source
 ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a missing one counts as unticked
+ROLLOUT_LABEL = "🚀 Needs rollout"
+LIVE_LABEL = "🧪 live"
 LINKS_HEADING = "Notes / Links"
 FINISHED = {"To roll out", "Done", "Won't do"}
 BRANCH = re.compile(r"(?:feature/)?([A-Z]{2,}-(\d+))_(.+)")
@@ -44,9 +49,10 @@ def call(url, headers, method="GET", body=None):
         return json.load(reply)
 
 
-def github(path):
+def github(path, method="GET", body=None):
     return call(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}",
-                {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"})
+                {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json"},
+                method, body)
 
 
 def notion(method, path, body=None):
@@ -91,7 +97,7 @@ def changes_requested(reviews, asked_again):
 
 def wanted_status(pr, reviews, needs_rollout):
     """The status the pull request calls for, or None for no change."""
-    if re.search(r"_main-into-", pr["head"]["ref"]):
+    if "_main-into-" in pr["head"]["ref"]:
         return None
     if pr["merged"]:
         into_main = pr["base"]["ref"] == pr["base"]["repo"]["default_branch"]
@@ -129,6 +135,21 @@ def set_status(page, status):
     before = status_of(page)
     notion("PATCH", f"pages/{page['id']}", {"properties": {"Status": {"status": {"name": status}}}})
     print(f"{slug_of(page)}: {before} -> {status}")
+
+
+def sync_rollout(pr, page, label_removed):
+    """Make the ticket's checkbox and the pull request's label agree. Returns whether a rollout is needed."""
+    ticked = needs_rollout(page)
+    labelled = ROLLOUT_LABEL in [label["name"] for label in pr["labels"]]
+    if ticked == labelled:
+        return ticked
+    if ticked and not label_removed:
+        github(f"issues/{pr['number']}/labels", "POST", {"labels": [ROLLOUT_LABEL]})
+        print(f"{slug_of(page)}: needs a rollout; labelled the pull request")
+        return True
+    notion("PATCH", f"pages/{page['id']}", {"properties": {ROLLOUT: {"checkbox": labelled}}})
+    print(f"{slug_of(page)}: {'ticked' if labelled else 'unticked'} {ROLLOUT}")
+    return labelled
 
 
 def find_ticket(branch, description):
@@ -222,14 +243,18 @@ def main():
     pr = github(f"pulls/{number}")
     reviews = github(f"pulls/{number}/reviews?per_page=100")
     page = find_ticket(pr["head"]["ref"], pr["body"])
-    status = next_status(status_of(page), wanted_status(pr, reviews, needs_rollout(page)))
+    action, label = os.environ.get("ACTION"), os.environ.get("LABEL")
+    rollout = False
+    if "_main-into-" not in pr["head"]["ref"]:
+        rollout = sync_rollout(pr, page, label_removed=(action, label) == ("unlabeled", ROLLOUT_LABEL))
+    status = next_status(status_of(page), wanted_status(pr, reviews, rollout))
     if status:
         set_status(page, status)
     else:
         print(f"{slug_of(page)}: stays {status_of(page)}")
     if pr["head"]["ref"].startswith("feature/"):
         merged_to_main = pr["merged"] and pr["base"]["ref"] == pr["base"]["repo"]["default_branch"]
-        if merged_to_main or os.environ.get("WENT_LIVE") == "true":
+        if merged_to_main or (action, label) == ("labeled", LIVE_LABEL):
             finish_sub_items(page)
     add_link(page, pr["html_url"])
 
