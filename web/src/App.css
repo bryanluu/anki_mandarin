@@ -237,7 +237,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .option { display: flex; align-items: center; gap: 0.8rem; text-align: left; padding: 0.65rem 0.9rem; min-height: 52px; font-size: 1.1rem; line-height: 1.45; }
 .option .letter { flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center;
   font-size: 0.9rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.option:hover .letter, .option:focus-visible .letter { background: var(--accent); color: var(--panel); }
+.option:not(:disabled):hover .letter, .option:focus-visible .letter { background: var(--accent); color: var(--panel); }
 /* Rearrange: the sentence being built, then the pieces left. */
 .tiles { display: grid; gap: 0.7rem; margin-bottom: 0.8rem; }
 .tile-row, .tile-pool { display: flex; flex-wrap: wrap; gap: 0.45rem; min-height: 3.2rem; align-items: center; }
@@ -401,7 +401,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .blank-empty { color: var(--muted); }
 .fix-line { display: flex; align-items: center; gap: 0.3rem; }
 .fix-input, .sentence-input, .line-input { font: inherit; font-size: 1.25rem; width: 100%; padding: 0.5rem 0.7rem; border-radius: 10px;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--bg)); color: var(--ink); }
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 4%, var(--bg)); color: var(--ink); }
 .fix-input:focus, .sentence-input:focus, .line-input:focus { outline: none; border-style: solid; border-color: var(--accent); }
 .sentence-input { resize: vertical; min-height: 3.2rem; }
 .line-input { width: auto; min-width: 12rem; font-size: 1.1rem; padding: 0.2rem 0.5rem; }
@@ -410,6 +410,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .dialogue-line { margin: 0; }
 .missing-line { color: var(--muted); font-style: italic; font-size: 0.95rem; }
 .bag { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.bag-label { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .chip { min-height: 40px; padding: 0.2rem 0.85rem; border-radius: 999px; font-size: 1.1rem; }
 .option.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 10%, var(--panel)); opacity: 1; }
 .option.right .letter { background: var(--good); color: #fff; }
@@ -417,6 +418,7 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .option.chosen-wrong .letter { background: var(--bad); color: #fff; }
 .option.chosen .letter { background: var(--accent); color: var(--panel); }
 .option:disabled { opacity: 0.7; }
+.option:disabled:hover { cursor: default; }
 /* Dictation: which sound was meant. */
 .slip-check { padding: 0.7rem 0.9rem; border-radius: 12px; background: color-mix(in srgb, var(--slip) 10%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--slip) 35%, transparent); animation: turn var(--calm) var(--ease); }

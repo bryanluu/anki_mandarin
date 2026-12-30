@@ -29,7 +29,7 @@ export function Home({ status, last, demo, onStart, onOpenLesson }: Props) {
       ) : (
         <div className="start">
           <button className="primary big" onClick={() => onStart('continue')}>
-            Start or continue today's lesson
+            {status?.unfinished ? 'Continue lesson' : 'Start lesson'}
           </button>
           <div className="start-other">
             <button onClick={() => onStart('restart')} title="An unfinished lesson begins again with the same material">

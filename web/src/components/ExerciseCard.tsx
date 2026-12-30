@@ -278,9 +278,12 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
       )}
 
       {asking && exercise.bag.length > 0 && (
-        <div className="bag" role="group" aria-label="Word bag: tap a word to add it">
-          {exercise.bag.map((word) => <button key={word} className="chip" lang="zh" onClick={() => add(word)}>{word}</button>)}
-        </div>
+        <>
+          <p className="bag-label">Suggested words:</p>
+          <div className="bag" role="group" aria-label="Word bag: tap a word to add it">
+            {exercise.bag.map((word) => <button key={word} className="chip" lang="zh" onClick={() => add(word)}>{word}</button>)}
+          </div>
+        </>
       )}
       {(problem || question?.data?.retry) && asking && !waiting && (
         <p className="retry" role="alert">{problem ?? (question?.data?.word ? `Add ${question.data.word}.` : `${question?.data?.retry}.`)}</p>
@@ -304,7 +307,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
       {asking && !waiting && (
         <div className="actions">
           {kind !== 'mcq' && <button className="primary" onClick={check} data-key="Enter">Check <Key k="Enter" /></button>}
-          {kind === 'fix' && <button onClick={() => send('ok')}>It’s already right</button>}
+          {kind === 'fix' && <button onClick={() => send('ok')} data-key="O" aria-keyshortcuts="O">It’s already right <Key k="O" /></button>}
           {kind === 'rearrange' && placed.length > 0 && <button onClick={() => setPlaced([])}>Start again</button>}
           <button onClick={() => send('')} data-key="S" aria-keyshortcuts="S">Skip <Key k="S" /></button>
           <span className="spacer" />

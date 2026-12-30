@@ -44,12 +44,23 @@ describe('App', () => {
     const { backend, play } = fake()
     const user = userEvent.setup()
     render(<App backend={backend} />)
-    await user.click(await screen.findByRole('button', { name: /start or continue/i }))
+    await user.click(await screen.findByRole('button', { name: /start lesson/i }))
     expect(backend.start).toHaveBeenCalledWith([])
     await play({ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 }, { type: 'section', key: 'reading' },
       { type: 'line', section: 'reading', spans: [['who0', '王静：'], ['', '你去哪儿？']] })
     expect(screen.getByText('王静：')).toHaveClass('s-who0')
     expect(screen.getByRole('button', { name: /reading/i })).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('names the home button after the day\'s lesson: Continue when it is unfinished', async () => {
+    const { backend } = fake()
+    backend.status = async () => ({ running: null, here: false, anki: true, ollama: true, unfinished: true })
+    const first = render(<App backend={backend} />)
+    expect(await screen.findByRole('button', { name: 'Continue lesson' })).toBeInTheDocument()
+    first.unmount()
+    const { backend: other } = fake()                       // the server says nothing about it: none yet today
+    render(<App backend={other} />)
+    expect(await screen.findByRole('button', { name: 'Start lesson' })).toBeInTheDocument()
   })
 
   it('ends the Anki review with Done, and pauses it with Pause and Continue', async () => {
@@ -252,7 +263,7 @@ describe('App', () => {
     await play({ type: 'started' }, { type: 'plan', minutes: { warmup: 6, reading: 6 }, session: 55 }, { type: 'section', key: 'warmup' },
       { type: 'clock', total: 90, key: 'warmup', seconds: 30, running: true }, ...ask(1))
     expect(screen.getByRole('region', { name: 'Question 1 of 2' })).toBeInTheDocument()
-    expect(screen.getByText('Paused')).not.toBeVisible()
+    expect(screen.getByText('Not counting')).not.toBeVisible()
     await play(...judged(1, 'bad'), ...ask(2))                        // the next one waits until you turn the page
     expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Question 2 of 2' })).toBeNull()
@@ -261,7 +272,8 @@ describe('App', () => {
     await play(...judged(2, 'slip'), { type: 'section', key: 'reading' }, { type: 'clock', total: 200, key: null, seconds: 0, running: false },
       { type: 'line', section: 'reading', spans: [['', '王静：你好']] })
     expect(screen.getByRole('img', { name: 'Nearly right' })).toBeInTheDocument()   // its verdict stays: the lesson moved on
-    expect(screen.getByText('Paused')).toBeVisible()
+    expect(screen.getByText('Not counting')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pause the lesson' })).toBeDisabled()   // the clock is stopped: nothing to pause
     await user.click(screen.getByRole('button', { name: 'Next' }))
     const end = screen.getByRole('region', { name: 'Warm-up done' })
     expect(end).toHaveTextContent('1 of 2 right')
@@ -272,6 +284,25 @@ describe('App', () => {
     expect(screen.getByText('王静：你好')).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Lesson steps' })).getByRole('img', { name: 'Done' })).toBeInTheDocument()
     expect(sent.filter((m) => m.type === 'answer')).toEqual([])
+  })
+
+  it('fills a rearrange row in the section summary with the answer\'s first characters', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'warmup' },
+      { type: 'clock', total: 60, key: 'warmup', seconds: 0, running: true },
+      { type: 'question', section: 'warmup', text: null, kind: 'rearrange', title: 'Put the words in order', n: 1, total: 1,
+        warmup: true, bag: [], pieces: ['我', '适应', '了', '这种生活'], en: 'I got used to it.' },
+      { ...question, id: 1, section: 'warmup', text: 'Put them in order', choices: [] } as ServerEvent,
+      { type: 'answered', id: 1, text: '1 2 3 4' },
+      { type: 'result', section: 'warmup', verdict: 'good', how: 'exact', yours: '我适应了一种生活。', answer: '我适应了这种生活。',
+        better: '', reason: '', why: '', clean: false, claimed_clean: false },
+      { type: 'section', key: 'reading' })
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    const end = screen.getByRole('region', { name: 'Warm-up done' })
+    expect(within(end).getByText('我适应了这种…')).toBeInTheDocument()      // no word of its own: the answer's first 6
   })
 
   it('answers multiple choice with its options, a rearrangement with tiles, a cloze in its blanks', async () => {
@@ -297,6 +328,7 @@ describe('App', () => {
 
     await play({ type: 'answered', id: 2, text: '2 1' }, exercise('cloze', { bag: ['适应', '气候'], parts: ['他不太', '这里的', '。'], pinyin: ['shìyìng', 'qìhòu'] }),
       ask(3, []))
+    expect(screen.getByText('Suggested words:')).toBeInTheDocument()                 // the bag is not rearrange pieces
     expect(screen.getByRole('textbox', { name: 'Blank 1' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: '适应' }))                   // the bag fills the blank in use
     expect(screen.getByRole('textbox', { name: 'Blank 2' })).toHaveFocus()            // and moves on
@@ -388,7 +420,7 @@ describe('App', () => {
     expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('Tagged lookup and made due today.')
     expect(screen.getByRole('img', { name: 'In your deck' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Close the look-up' }))                    // ✕ closes it too
+    await user.keyboard('{Escape}')                                                                 // Esc closes it too
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -649,10 +681,25 @@ describe('App', () => {
       { type: 'clock', total: 750, key: 'reading', seconds: 125, running: false })
     expect(screen.getByRole('img', { name: '12:30 of 55 minutes' })).toBeInTheDocument()
     expect(document.querySelector('.learn-step')).toHaveTextContent('Reading 2:05 of 6 min')
-    expect(screen.getByText('Paused')).toBeVisible()
+    expect(screen.getByText('Not counting')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pause the lesson' })).toBeDisabled()
   })
 
 
+
+  it('takes O as "It’s already right", when no text box is focused', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const fix = { type: 'question', section: 'practice', text: null, kind: 'fix', title: 'Correct the sentence', n: 1, total: 1,
+      warmup: false, bag: [], sentence: '我每天在厨房做饭。', en: 'I cook in the kitchen every day.', word: '厨房' } as ServerEvent
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, fix,
+      { ...question, id: 1, section: 'practice', text: 'The corrected sentence', choices: [], buttons: [] } as ServerEvent)
+    await user.keyboard('{Escape}')                            // out of the sentence box: letters reach the buttons
+    await user.keyboard('o')
+    await vi.waitFor(() => expect(sent.filter((m) => m.type === 'answer')).toEqual([{ type: 'answer', id: 1, text: 'ok' }]))
+  })
 
   it('takes ok, or the sentence left as it was, as "already right", and answers a reply in its missing line', async () => {
     const { backend, sent, play } = fake()

@@ -11,7 +11,7 @@ it (from Funnel, or another program on this computer) is refused.
 The lesson runs in a thread, as in the Telegram bot, and talks to the page through a `WebScreen`.
 Each open tab has a WebSocket: the screen's events go out on it, and answers come back.
 
-    GET  /api/state      is a lesson running (here or elsewhere)? are Anki and Ollama up?
+    GET  /api/state      is a lesson running (here or elsewhere)? is today's lesson unfinished? are Anki and Ollama up?
     GET  /api/history    the last lessons' timing, part by part
     POST /api/ignore     {"day", "index", "key"}: leave a part's time out
     POST /api/lesson     {"flags": ["--restart", ...]}: start or continue today's lesson
@@ -56,6 +56,7 @@ def live_version(repo=ROOT):
     except (OSError, subprocess.SubprocessError):
         return None
 LOGS = ROOT / "data" / "study_logs"
+PROGRESS = ROOT / "data" / "progress.json"
 DIST = ROOT / "web" / "dist"            # the built React app (npm run build in web/)
 CONFIG = Path.home() / ".config" / "anki_mandarin" / "web.json"
 PORT = 8770                             # 8765 is AnkiConnect's
@@ -190,7 +191,7 @@ class Built(StaticFiles):
         return response
 
 
-def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None, version=None):
+def build_app(lessons=None, logs=LOGS, progress=PROGRESS, dist=DIST, dev=False, allowed=None, version=None):
     lessons = lessons or Lessons()
     version = version if version is not None else live_version()
     screen = lessons.screen
@@ -198,8 +199,8 @@ def build_app(lessons=None, logs=LOGS, dist=DIST, dev=False, allowed=None, versi
     async def state(request):
         status = await asyncio.to_thread(services)       # blocking HTTP calls: off the event loop
         here = lessons.running()
-        return JSONResponse({"running": "the browser" if here else lesson_guard.running(), "here": here, **status,
-                             "version": version})
+        return JSONResponse({"running": "the browser" if here else lesson_guard.running(), "here": here,
+                             "unfinished": resume.unfinished(logs, progress), **status, "version": version})
 
     async def get_history(request):
         return JSONResponse(await asyncio.to_thread(history, logs))

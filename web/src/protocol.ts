@@ -237,6 +237,8 @@ export interface Status {
   here: boolean
   anki: boolean
   ollama: boolean
+  /** Today's lesson is begun but not done: the Home button offers to continue it. */
+  unfinished?: boolean
   /** The branch and short commit the server runs (null outside a git checkout). */
   version?: Live | null
 

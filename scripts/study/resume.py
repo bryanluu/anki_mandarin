@@ -4,6 +4,7 @@ There is no separate file for this: every run logs its texts, the day whose save
 (`lesson_date`), the steps that were passed (`passed`) and each answer. Looking through the logs of
 the same lesson gives the place to go on from.
 """
+import datetime
 import json
 import re
 from dataclasses import dataclass, field
@@ -131,6 +132,22 @@ def runs_with_time(path):
         return []
     return [(i, run) for i, run in enumerate(runs)
             if run.get("timing", {}).get("seconds") and not run["timing"].get("ignore")]
+
+
+def unfinished(logs, progress, date=None):
+    """Is the day's lesson begun but not done: a run that day logged its texts, and they are not all
+    completed yet (progress.json). The page's Home button reads it: "Continue lesson" or "Start lesson"."""
+    date = date or datetime.date.today().isoformat()
+    try:
+        runs = json.loads((Path(logs) / f"{date}.json").read_text(encoding="utf-8")).get("runs", [])
+    except (OSError, ValueError):
+        return False
+    try:
+        done = set(json.loads(Path(progress).read_text(encoding="utf-8")).get("completed", []))
+    except (OSError, ValueError):
+        done = set()
+    begun = {s for run in runs for s in run.get("sections", [])}
+    return bool(begun) and not begun <= done
 
 
 def ignorable(logs, day=None):

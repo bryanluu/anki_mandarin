@@ -26,7 +26,7 @@ function backToQuestion() {
 }
 
 /** What a look-up found: pinyin, meaning, an example, and what it means for your deck. It opens beside the text
- *  (a sheet from the bottom on a phone), never over it; ✕, Back to the question or Esc close it, and the next
+ *  (a sheet from the bottom on a phone), never over it; Back to the question or Esc closes it, and the next
  *  look-up opens it again. */
 export function LookupCard({ lookup, kept, onKeep, onLookup }: Props) {
   const [closed, setClosed] = useState(0) // the number of the last look-up closed
@@ -62,7 +62,6 @@ export function LookupCard({ lookup, kept, onKeep, onLookup }: Props) {
         <button type="button" className="small copy" onClick={() => { void navigator.clipboard?.writeText(title); setCopied(lookup.n) }}>
           {copied === lookup.n ? 'Copied' : 'Copy'}
         </button>
-        <button type="button" className="icon close" aria-label="Close the look-up" onClick={close}>✕</button>
       </div>
       {r === null && (
         <p className="lookup-wait" role="status">
