@@ -145,7 +145,13 @@ export function demo(events: Recorded[] = recorded.events as Recorded[]): Backen
           note: 'Look-up asks your Anki deck and a local LLM (Qwen) on my computer, so it isn\'t in the demo. In the real app it shows the pinyin and meaning here, and you can tick a word to make a card of it.' } })
       else if (message.type === 'dictation')
         emit({ type: 'dictation', text: message.text, slips: [] }) // needs the HSK word list's sounds, on the computer
-      else if (message.type === 'tutor')
+      else if ((message.type === 'pause' || message.type === 'resume') && running) {
+        // The recording's clock stands still or runs on again, as the real one does.
+        const paused = message.type === 'pause'
+        emit(paused ? { type: 'pause', paused, auto: !!message.auto, at: Date.now() / 1000 - (message.ago ?? 0) } : { type: 'pause', paused })
+        const clock = shown.findLast((e) => e.type === 'clock')
+        if (clock?.type === 'clock') emit({ ...clock, running: !paused })
+      } else if (message.type === 'tutor')
         emit({ type: 'tutor', question: message.question,
           answer: 'The tutor is a local LLM (Qwen) on my computer, so it isn\'t in the demo. In the real app it answers here, knowing the day\'s texts and what\'s on the screen.' })
     },

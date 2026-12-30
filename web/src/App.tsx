@@ -11,6 +11,7 @@ import { TutorPanel } from './components/TutorPanel'
 import { empty, reduce, type LessonState } from './lesson'
 import type { Run, Status } from './protocol'
 import { flags, load, save, type Settings, type Start } from './settings'
+import { useKeys } from './keys'
 
 const PAGES = [
   { key: 'home', title: 'Home' },
@@ -23,8 +24,8 @@ type Page = (typeof PAGES)[number]['key']
 /** The page lives in the URL's #hash, so Back works and a reload stays put, without a router library. */
 const pageFromHash = (): Page => (PAGES.find((p) => `#${p.key}` === location.hash)?.key ?? 'home') as Page
 
-/** What the tutor is about: the question being asked, if there is one. */
-const about = (state: LessonState) => (state.current ? `About question ${state.current.n}` : null)
+/** What the tutor is about: the question being asked, if there is one (then it gives hints, not the answer). */
+const about = (state: LessonState) => (state.current ? `About question ${state.current.n} · hints only` : null)
 
 export default function App({ backend }: { backend: Backend }) {
   const [state, dispatch] = useReducer(reduce, empty)
@@ -82,16 +83,13 @@ export default function App({ backend }: { backend: Backend }) {
     if (state.help) setHelpOpen(true)
   }
 
-  // Keys that work anywhere except while typing: ? for help, Escape to close.
+  // The buttons' keys (keys.tsx), and Escape, which closes the help and the tutor from anywhere.
+  useKeys()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
-      if (e.key === 'Escape') {
-        setHelpOpen(false)
-        setTutorOpen(false)
-      } else if (!typing && e.key === '?') {
-        setHelpOpen(true)
-      }
+      if (e.key !== 'Escape') return
+      setHelpOpen(false)
+      setTutorOpen(false)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -119,8 +117,8 @@ export default function App({ backend }: { backend: Backend }) {
           ))}
         </nav>
         <div className="top-actions">
-          <button className="icon" onClick={() => setTutorOpen((o) => !o)} aria-pressed={tutorOpen} aria-label="Tutor">🦉</button>
-          <button className="icon" onClick={() => setHelpOpen(true)} aria-label="Help">❔</button>
+          <button className="icon" onClick={() => setTutorOpen((o) => !o)} aria-pressed={tutorOpen} aria-label="Tutor" title="Tutor (T)" data-key="T" aria-keyshortcuts="T">🦉</button>
+          <button className="icon" onClick={() => setHelpOpen(true)} aria-label="Keys and help" title="Keys (?)" data-key="?" aria-keyshortcuts="?">❔</button>
         </div>
       </header>
       {backend.demo && (
@@ -141,6 +139,8 @@ export default function App({ backend }: { backend: Backend }) {
             onHere={() => backend.send({ type: 'here' })}
             onGone={() => backend.send({ type: 'gone' })}
             onStop={() => backend.send({ type: 'stop' })}
+            onPause={(auto, ago) => backend.send(auto ? { type: 'pause', auto, ago: Math.round(ago) } : { type: 'pause' })}
+            onResume={() => backend.send({ type: 'resume' })}
             onStart={() => start('continue')}
             onLookup={(text) => backend.send({ type: 'lookup', text })}
             onKeep={(word, keep) => backend.send({ type: 'keep', word, keep })}
@@ -154,9 +154,10 @@ export default function App({ backend }: { backend: Backend }) {
       <Footer live={status?.version} />
       {tutorOpen && (
         <TutorPanel messages={state.tutor} running={running} about={about(state)} onAsk={(q) => backend.send({ type: 'tutor', question: q })}
-          onClose={() => setTutorOpen(false)} />
+          onClose={() => setTutorOpen(false)} looking={state.lookup?.text}
+          onLookup={page === 'lesson' && running ? (word) => backend.send({ type: 'lookup', text: word }) : undefined} />
       )}
-      {helpOpen && <HelpSheet lines={state.help} onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <HelpSheet onClose={() => setHelpOpen(false)} />}
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { Key } from './Key'
 import type { Page } from '../lesson'
 import { SECTIONS } from '../protocol'
 import { VERDICT_LABELS } from '../verdicts'
@@ -53,7 +54,7 @@ export function SectionEnd({ section, pages, seconds, next, onOpen, onGoOn }: Pr
         ))}
       </ul>
       <div className="actions">
-        <button className="primary" onClick={onGoOn}>{to ? `Go on to ${to}` : 'Go on'}</button>
+        <button className="primary" autoFocus data-key="Enter" onClick={onGoOn}>{to ? `Go on to ${to}` : 'Go on'} <Key k="Enter" /></button>
       </div>
     </section>
   )

@@ -51,6 +51,20 @@ export interface QuestionData {
 }
 
 /** A new word's card (lesson_flow.word_data). */
+/** Where a reading text starts: its page begins here (words and grammar points start pages by their own data). */
+/** A Chinese word the tutor named in its answer: a chip that looks it up. */
+export interface TutorWord {
+  word: string
+  pinyin: string
+}
+
+export interface ItemData {
+  n: number
+  total: number
+  title: string
+  kind: 'text'
+}
+
 export interface WordData {
   n: number
   total: number
@@ -65,6 +79,9 @@ export interface WordData {
 
 /** A grammar point with its English note (lesson_flow.grammar_data). Note fields are blank without a note. */
 export interface GrammarData {
+  /** Which point of the day's (1 of 2); older lessons' data has none. */
+  n?: number
+  total?: number
   name: string
   pattern: string
   /** The textbook text it's from (4A-L04-T3). */
@@ -138,7 +155,7 @@ export type ServerEvent =
   | { type: 'plan'; minutes: Record<string, number>; session: number }
   | { type: 'section'; key: string }
   /** part: the lines of a question or of its verdict, which the page draws from their data. */
-  | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' | 'plan' | 'results' }
+  | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' | 'plan' | 'results' | 'item' }
   /** The learn-time clock: seconds that count today and in section `key`; the page counts on while running. */
   | { type: 'clock'; total: number; key: string | null; seconds: number; running: boolean }
   /** Possible dictation slips in typed Chinese (an answer, against its solution; else the word list). */
@@ -157,18 +174,21 @@ export type ServerEvent =
   | ({ type: 'result'; section: string | null } & ResultData)
   | ({ type: 'word'; section: string | null } & WordData)
   | ({ type: 'grammar'; section: string | null } & GrammarData)
+  | ({ type: 'item'; section: string | null } & ItemData)
   | { type: 'answered'; id: number; text: string | null }
   | { type: 'late'; id: number }
   | { type: 'loading'; job: { key: string; emoji: string; title: string } | null }
   | { type: 'material'; done: number; total: number; jobs: Job[] }
   | { type: 'notice'; text: string | null }
-  | { type: 'tutor'; question: string; answer: string | null }
+  | { type: 'tutor'; question: string; answer: string | null; words?: TutorWord[]; hints?: boolean }
   /** Text looked up (selected on the page, or typed as ?word): result null while it's being looked up. */
   | { type: 'lookup'; text: string; result: LookupResult | null }
   /** A looked-up word's "Make a card" tick, from any tab. */
   | { type: 'kept'; word: string; keep: boolean }
   | { type: 'help'; lines: string[] }
   | { type: 'ended'; text: string; slept: boolean }
+  /** Paused (from any tab, or by itself while the page was out of sight) or resumed. `at`: when it began, Unix seconds. */
+  | { type: 'pause'; paused: boolean; auto?: boolean; at?: number }
 
 /** A look-up's result (lookup.Lookup): a word, a phrase broken into words, or nothing found. */
 export type LookupResult =
@@ -194,6 +214,9 @@ export type ClientMessage =
   | { type: 'here' }
   | { type: 'gone' }
   | { type: 'stop' }
+  /** Pause the lesson: `auto` when the page was out of sight, which began `ago` seconds ago. */
+  | { type: 'pause'; auto?: boolean; ago?: number }
+  | { type: 'resume' }
   | { type: 'tutor'; question: string }
   | { type: 'lookup'; text: string }
   | { type: 'keep'; word: string; keep: boolean }

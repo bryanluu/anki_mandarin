@@ -337,6 +337,28 @@ describe('App', () => {
     expect(within(word).queryByText('I ride my bike every day.')).toBeNull()
   })
 
+  it('shows one grammar point per page, from the first, with Previous and Next; the lesson goes on from the last', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    const point = (n: number, name: string): ServerEvent => ({ type: 'grammar', section: 'grammar', n, total: 2, name, pattern: '', text: '4A-L03-T3',
+      fragments: [], sounds: [], meaning: `${name} means`, structure: '', usage: [], examples: [], other_uses: '' })
+    await play({ type: 'started' }, { type: 'section', key: 'grammar' }, point(1, '甚至'), point(2, '承接复句'),
+      { type: 'prompt', id: 3, section: 'grammar', text: 'Press Enter for practice', choices: [], actions: [['Enter', 'continue']],
+        buttons: [{ label: 'continue', send: '', key: 'Enter' }] })
+    expect(screen.getByRole('region', { name: 'Grammar, 1 of 2' })).toHaveTextContent('甚至 means')   // all sent at once: the first
+    expect(screen.queryByText('承接复句 means')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Next: 承接复句/ }))
+    expect(screen.getByRole('region', { name: 'Grammar, 2 of 2' })).toHaveTextContent('承接复句 means')
+    await user.click(screen.getByRole('button', { name: /Previous: 甚至/ }))
+    expect(screen.getByRole('region', { name: 'Grammar, 1 of 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Next: 承接复句/ }))
+    expect(sent).toEqual([])
+    await user.click(screen.getByRole('button', { name: /Practice →/ }))                           // the lesson's own Enter
+    expect(sent).toEqual([{ type: 'answer', id: 3, text: '' }])
+  })
+
   it('shows a look-up as a card: a tick to make a card, words of a phrase to look up, closed until the next', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()
@@ -346,15 +368,16 @@ describe('App', () => {
       example: { zh: '我骑车出行。', en: 'I travel by bike.' }, keep: false, note: '' } as const
     await play({ type: 'started' }, { type: 'section', key: 'reading' }, { type: 'lookup', text: '出行', result: null })
     let card = screen.getByRole('dialog', { name: 'Look-up: 出行' })
-    expect(within(card).getByRole('status')).toHaveTextContent('Looking it up')
+    expect(within(card).getByRole('status')).toHaveTextContent('Asking Qwen')
     await play({ type: 'lookup', text: '出行', result: word })
     card = screen.getByRole('dialog', { name: 'Look-up: 出行' })
     expect(within(card).getByText('verb: to travel')).toBeInTheDocument()
-    await user.click(within(card).getByRole('checkbox', { name: 'Make a card' }))
+    expect(within(card).getByRole('img', { name: 'New word' })).toBeInTheDocument()                // the icon after the pinyin
+    await user.click(within(card).getByRole('checkbox', { name: 'Make a card for it at the end of the lesson' }))
     expect(sent).toContainEqual({ type: 'keep', word: '出行', keep: true })
     await play({ type: 'kept', word: '出行', keep: true })
-    expect(within(card).getByRole('checkbox', { name: 'Make a card' })).toBeChecked()
-    await user.click(within(card).getByRole('button', { name: 'Close the look-up' }))
+    expect(within(card).getByRole('checkbox', { name: 'Make a card for it at the end of the lesson' })).toBeChecked()
+    await user.click(within(card).getByRole('button', { name: 'Back to the question' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     await play({ type: 'lookup', text: '我想出行', result: { kind: 'phrase', text: '我想出行', translation: 'I want to travel.',
       words: [{ word: '想', pinyin: 'xiǎng', gloss: 'want' }] } })
@@ -362,8 +385,11 @@ describe('App', () => {
     await user.click(within(card).getByRole('button', { name: /想/ }))
     expect(sent).toContainEqual({ type: 'lookup', text: '想' })
     await play({ type: 'lookup', text: '材料', result: { ...word, word: '材料', status: 'deck', deck: 'review', keep: null } })
-    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('In your deck. Due today.')
+    expect(screen.getByRole('dialog', { name: 'Look-up: 材料' })).toHaveTextContent('Tagged lookup and made due today.')
+    expect(screen.getByRole('img', { name: 'In your deck' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Close the look-up' }))                    // ✕ closes it too
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('builds a rearrangement from the number buttons before sending it', async () => {
@@ -403,12 +429,15 @@ describe('App', () => {
     await user.type(screen.getByRole('textbox', { name: 'Your question' }), '甚至 vs 连{Enter}')
     expect(sent).toEqual([{ type: 'tutor', question: '甚至 vs 连' }])
     await user.click(document.body)
+    await user.keyboard('/')                                                                 // symbols are exact
+    expect(screen.queryByRole('dialog')).toBeNull()
     await user.keyboard('?')
-    expect(screen.getByRole('dialog', { name: 'Help' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Keys' })).toHaveTextContent('Skip the question')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(':q')                          // only keys, no typed commands
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     await play({ type: 'help', lines: ['Keys', '   Enter  skip'] })                         // :help from the lesson
-    expect(screen.getByRole('dialog', { name: 'Help' })).toHaveTextContent(/Enter\s+skip/)
+    expect(screen.getByRole('dialog', { name: 'Keys' })).toBeInTheDocument()
   })
 
   it("greys out the parts not written yet, spins on the one being written, and waits in place", async () => {
@@ -512,7 +541,80 @@ describe('App', () => {
     await play({ type: 'section', key: 'practice' }, { type: 'question', section: 'practice', text: null, kind: 'translate',
       title: 'Translate', n: 7, total: 8, warmup: false, bag: [], en: 'x' } as ServerEvent)
     await user.click(screen.getByRole('button', { name: 'Tutor' }))
-    expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7')
+    expect(screen.getByRole('complementary', { name: 'Tutor' })).toHaveTextContent('About question 7 · hints only')
+  })
+
+  it('pauses from the learn-time bar: the lesson is hidden, Resume and Stop are on the pause screen', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' },
+      { type: 'clock', total: 120, key: 'reading', seconds: 60, running: true }, question)
+    expect(document.querySelector('.stop-lesson')).toBeNull()                            // no corner Stop any more
+    await user.click(screen.getByRole('button', { name: 'Pause the lesson' }))
+    expect(sent.at(-1)).toEqual({ type: 'pause' })
+    await play({ type: 'pause', paused: true, auto: false, at: Date.now() / 1000 - 5 },
+      { type: 'clock', total: 120, key: 'reading', seconds: 60, running: false })
+    const card = screen.getByRole('dialog', { name: 'Paused' })
+    expect(card).toHaveTextContent('0:05')
+    expect(card).toHaveTextContent('Clocks stopped. This counts as a break.')
+    expect(card).not.toHaveTextContent('Why:')
+    expect(screen.getByText('他为什么去北京？').closest('[inert]')).not.toBeNull()       // behind it, out of reach
+    expect(screen.getByRole('button', { name: 'Resume the lesson' })).toBeInTheDocument()  // the bar's button turned
+    await user.keyboard('{Enter}')
+    expect(sent.at(-1)).toEqual({ type: 'resume' })
+    await play({ type: 'pause', paused: false })
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull()
+    await play({ type: 'pause', paused: true, auto: true, at: Date.now() / 1000 - 90 })
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toHaveTextContent('Why: out of sight for over a minute.')
+    await user.click(screen.getByRole('button', { name: 'Stop the lesson' }))
+    expect(sent.at(-1)).toEqual({ type: 'stop' })
+  })
+
+  it('pauses by itself after a minute out of sight, also when the hidden page could not count', async () => {
+    const { backend, sent, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' },
+      { type: 'clock', total: 0, key: 'reading', seconds: 0, running: true })
+    const hidden = (yes: boolean) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => yes })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    const now = vi.spyOn(Date, 'now')
+    now.mockReturnValue(1_000_000)
+    hidden(true)
+    now.mockReturnValue(1_030_000)
+    hidden(false)                                                                       // back after 30 s: no pause
+    expect(sent.filter((m) => m.type === 'pause')).toEqual([])
+    hidden(true)
+    now.mockReturnValue(1_130_000)                                                      // asleep 100 s, no timer ran
+    hidden(false)
+    expect(sent.filter((m) => m.type === 'pause')).toEqual([{ type: 'pause', auto: true, ago: 100 }])
+    now.mockRestore()
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  })
+
+  it('shows the words the tutor named as chips, and a chip opens the usual look-up card', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'practice' }, { type: 'question', section: 'practice', text: null,
+      kind: 'translate', title: 'Translate', n: 5, total: 8, warmup: false, bag: [], en: 'My leg hurts.' } as ServerEvent)
+    await user.click(screen.getByRole('button', { name: 'Tutor' }))
+    await play({ type: 'tutor', question: 'How do I say hurt?', answer: null },
+      { type: 'tutor', question: 'How do I say hurt?', answer: 'Use 疼 (téng) after the body part, 腿.', hints: true,
+        words: [{ word: '疼', pinyin: 'téng' }, { word: '腿', pinyin: 'tuǐ' }] })
+    const chips = within(screen.getByRole('group', { name: 'Words to look up' }))
+    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual(['疼téng', '腿tuǐ'])
+    await user.click(chips.getByRole('button', { name: 'Look up 疼' }))
+    expect(sent.at(-1)).toEqual({ type: 'lookup', text: '疼' })
+    await play({ type: 'lookup', text: '疼', result: { kind: 'word', word: '疼', pinyin: 'téng', meaning: 'adj: sore', status: 'deck',
+      deck: 'review', example: null, keep: false, note: '' } })
+    expect(chips.getByRole('button', { name: 'Look up 疼' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('dialog', { name: /Look-up/ })).toHaveTextContent('Tagged lookup and made due today.')
   })
 
 

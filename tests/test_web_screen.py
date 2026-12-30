@@ -136,19 +136,26 @@ def test_asleep_from_the_timer_ends_the_question():
 
 
 class Tutor:
-    def ask(self, asked, screen, section=None):
-        return f"{asked} means and."
+    def __init__(self):
+        self.open = []   # whether a question was open, at each question to the tutor
+
+    def reply(self, asked, screen, section=None, open_question=None):
+        self.open.append(open_question)
+        return {"answer": f"{asked} means and.", "words": [{"word": "和", "pinyin": "hé"}]}
 
 
 def test_tutor_questions_and_help_are_answered_and_the_question_comes_back():
     screen, seen = ws.WebScreen(), []
     screen.listen(seen.append)
-    screen.attach(Tutor())
+    tutor = Tutor()
+    screen.attach(tutor)
     thread, got = ask(screen, QUESTION)
     first = of(seen, "prompt")[-1]["id"]
     screen.answer(first, "??和")
     until(lambda: len(of(seen, "prompt")) == 2)
-    assert of(seen, "tutor")[-1] == {"type": "tutor", "question": "和", "answer": "和 means and."}
+    assert of(seen, "tutor")[-1] == {"type": "tutor", "question": "和", "answer": "和 means and.",
+                                     "words": [{"word": "和", "pinyin": "hé"}]}
+    assert tutor.open == [False]   # no exercise asked here: no hints-only
     screen.answer(of(seen, "prompt")[-1]["id"], ":help")
     until(lambda: len(of(seen, "prompt")) == 3)
     assert of(seen, "help") and any("Telegram" in line for line in of(seen, "help")[-1]["lines"])
@@ -323,6 +330,56 @@ def test_a_question_says_which_names_it_has_and_their_colours():
     asked = next(e for e in events if e["type"] == "question")
     assert asked["names"] == {"安妮": "who0", "李文": "name"}
     tui.SPEAKERS.clear()
+
+
+def test_a_reading_text_starts_its_own_page():
+    screen, events = ws.WebScreen(), []
+    screen.listen(events.append)
+    screen.section("reading")
+    screen.out(Prompt("\n📖  Reading 1/2   4A-L03-T3", data={"item": {"n": 1, "total": 2, "title": "4A-L03-T3", "kind": "text"}}))
+    item = next(e for e in events if e["type"] == "item")
+    assert (item["n"], item["total"], item["title"], item["section"]) == (1, 2, "4A-L03-T3", "reading")
+    heading = [e for e in events if e["type"] == "line" and "Reading 1/2" in "".join(t for _, t in e["spans"])]
+    assert heading and all(e.get("part") == "item" for e in heading)   # drawn as the page's own header
+
+def test_the_tutor_gives_hints_while_an_exercise_waits_for_its_answer():
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    tutor = Tutor()
+    screen.attach(tutor)
+    screen.out(Prompt("q", data={"question": {"kind": "translate", "en": "My leg hurts."}}))
+    screen.ask_tutor("How do I say hurt?")
+    screen.out(Prompt("✅", data={"result": {"verdict": "good"}}))
+    screen.ask_tutor("And leg?")
+    assert tutor.open == [True, False]
+    asked = [e for e in of(seen, "tutor") if e["answer"]]
+    assert asked[0]["hints"] is True and "hints" not in asked[1]
+
+
+
+def test_pause_stops_the_lesson_clock_and_every_tab_hears_it():
+    from lesson_flow import Pacer
+    screen, seen = ws.WebScreen(), []
+    screen.listen(seen.append)
+    screen.pause()                                   # no lesson yet: nothing to pause
+    assert not of(seen, "pause")
+    now = [0.0]
+    pacer = Pacer(clock=lambda: now[0], screen=screen)
+    pacer.start("practice")
+    now[0] += 5
+    screen.pause(auto=True)
+    screen.pause()                                   # already paused
+    pauses = of(seen, "pause")
+    assert len(pauses) == 1 and pauses[0]["paused"] is True and pauses[0]["auto"] is True
+    assert of(seen, "clock")[-1]["running"] is False
+    assert of(screen.listen(lambda e: None), "pause")[-1]["paused"] is True   # a tab that connects now sees it
+    now[0] += 50
+    screen.resume()
+    assert of(seen, "pause")[-1] == {"type": "pause", "paused": False} and of(seen, "clock")[-1]["running"] is True
+    assert pacer.away == {"practice": 50}
+    screen.pause()
+    screen.stop()                                    # Stop on the pause screen
+    assert of(seen, "pause")[-1]["paused"] is False and screen.paused is None
 
 if __name__ == "__main__":
     tests = [(n, fn) for n, fn in sorted(globals().items()) if n.startswith("test_") and callable(fn)]

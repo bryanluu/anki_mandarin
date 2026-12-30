@@ -1,3 +1,4 @@
+import { Key } from './Key'
 import type { LessonState, Question } from '../lesson'
 import { clock, useTicking } from '../ticking'
 import { Ring } from './Stepper'
@@ -58,7 +59,7 @@ export function AnkiStep({ question, time, onAnswer }: Props) {
         </dl>
         {plan.synced && <p className="synced">Synced: ready on your phone</p>}
         <div className="actions">
-          <button className="primary big" onClick={() => onAnswer('')}>Start</button>
+          <button className="primary big" autoFocus data-key="Enter" onClick={() => onAnswer('')}>Start <Key k="Enter" /></button>
         </div>
       </section>
     )
@@ -70,7 +71,7 @@ export function AnkiStep({ question, time, onAnswer }: Props) {
       <ReviewClock key={time?.version ?? 0} minutes={review.minutes} seconds={mine ? time.seconds : 0} running={mine && time.running && !review.paused} />
       <div className="actions centre">
         <button aria-pressed={review.paused} onClick={() => onAnswer(review.paused ? '' : 'p')}>{review.paused ? 'Continue' : 'Pause'}</button>
-        {!review.paused && <button className="primary" onClick={() => onAnswer('')}>Done</button>}
+        {!review.paused && <button className="primary" data-key="Enter" onClick={() => onAnswer('')}>Done <Key k="Enter" /></button>}
       </div>
     </section>
   )

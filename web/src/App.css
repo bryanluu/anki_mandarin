@@ -41,6 +41,22 @@ button:not(:disabled):active { transform: scale(0.97); box-shadow: none; transit
 .row-link:not(:disabled):active, .option:not(:disabled):active, .results-row:not(:disabled):active { transform: none; }
 .option:not(:disabled):active, .results-row:not(:disabled):active { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 button:disabled { opacity: 0.45; cursor: default; }
+/* A key press (keys.tsx) looks like a tap that holds: the button sinks and turns light blue, its key fills. */
+button.pressed:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.12);
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); transition-duration: 60ms; }
+button.primary.pressed:not(:disabled), button.primary:not(:disabled):active { background: color-mix(in srgb, var(--accent) 78%, var(--ink)); }
+.option.pressed .letter { background: var(--accent); color: var(--panel); }
+
+/* A button's key, at its end. Shown with a mouse or trackpad, and on a touch-only device once a key is pressed. */
+kbd.key { display: none; align-items: center; justify-content: center; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem;
+  margin-left: 0.45rem; border-radius: 5px; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+  font: 700 0.75rem ui-monospace, Menlo, monospace; vertical-align: middle; box-sizing: border-box; }
+@media (any-pointer: fine) { kbd.key { display: inline-flex; } }
+:root[data-keyboard] kbd.key, kbd.key.shown { display: inline-flex; }
+.keys-list kbd.key { margin-left: 0; }
+.keys-note { color: var(--muted); font-size: 0.9rem; }
+button.primary kbd.key { border-color: rgb(255 255 255 / 0.7); background: rgb(255 255 255 / 0.16); color: var(--accent-ink); }
+button.pressed kbd.key, button:not(:disabled):active kbd.key { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 button.danger { color: var(--bad); }
 button.big { font-size: 1.15rem; padding: 0.8rem 1.4rem; }
@@ -152,8 +168,6 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 .answered-a.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 .back { margin-top: 0.75rem; }
 .working { color: var(--muted); text-align: center; }
-.stop-lesson { position: fixed; right: 1rem; bottom: 1rem; font-size: 0.9rem; opacity: 0.85; }
-.app.with-tutor .stop-lesson { right: calc(min(380px, 100vw) + 1rem); }
 
 /* the app's line styles (tui.STYLE) */
 .s-title, .s-ask { font-weight: 700; color: var(--accent); }
@@ -278,7 +292,6 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .tutor input { flex: 1; min-width: 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 @media (max-width: 760px) {
   .app.with-tutor { padding-right: 0; }
-  .app.with-tutor .stop-lesson { right: 1rem; }
   /* A small window on the phone: the question stays in sight above it. */
   .tutor { top: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; height: min(46dvh, 26rem); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); }
   .top { gap: 0.25rem; padding: 0.4rem 0.5rem; }
@@ -431,7 +444,13 @@ mark.pattern.negative { background: color-mix(in srgb, #b4532a 14%, transparent)
 /* Lesson text uses the app's own selection (SelectionLookup): no iOS copy menu over the Look up button. */
 .lesson { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .lesson input, .lesson textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-::highlight(pick) { background-color: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; }
+/* The app's own selection: a strong blue with a handle at each end; the looked-up word keeps the blue, without handles. */
+::highlight(pick), ::highlight(looked) { background-color: #b9d3f2; color: inherit; }
+@media (prefers-color-scheme: dark) { ::highlight(pick), ::highlight(looked) { background-color: #2c4a70; } }
+.pick-handle { position: absolute; z-index: 24; width: 3px; margin-left: -1.5px; background: var(--accent); pointer-events: none; }
+.pick-handle::after { content: ''; position: absolute; left: -5px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); }
+.pick-handle.start::after { top: -11px; }
+.pick-handle.end::after { bottom: -11px; }
 .lookup-head .copy { margin-left: auto; }
 @media (max-width: 760px) { .app.with-tutor main { padding-bottom: 52dvh; } }
 
@@ -482,3 +501,74 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 /* What's live: quiet, and never wider than the screen. */
 .footer__live { font-family: ui-monospace, monospace; font-size: 0.75rem; opacity: 0.7; overflow-wrap: anywhere; }
 .footer__live a { color: inherit; }
+
+/* The look-up button: dark, above the selection, pointing down at it. */
+.popover.lookup-ask { background: var(--ink); border-color: var(--ink); border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
+.lookup-ask button { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--bg); min-height: 44px; padding: 0 1rem; }
+.lookup-ask button kbd.key { border-color: rgb(255 255 255 / 0.5); background: rgb(255 255 255 / 0.12); color: inherit; }
+.lookup-ask .popover-arrow { border-color: var(--ink); }
+/* The selected text in the selection's blue, so it's clear where "Look up" ends and the text begins. */
+.lookup-ask .lookup-word { color: #b9d3f2; }
+@media (prefers-color-scheme: dark) { .lookup-ask .lookup-word { color: #2c5f9e; } }
+
+/* The look-up card beside the text (a sheet from the bottom on a phone), never over it. The page makes room. */
+.lookup-side { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); z-index: 11; box-sizing: border-box;
+  background: color-mix(in srgb, var(--bg) 40%, var(--panel)); border-left: 1px solid var(--line); padding: 1.2rem 1.2rem 1rem;
+  display: flex; flex-direction: column; gap: 0.2rem; overflow-y: auto; animation: slide-in var(--calm) var(--ease); }
+body:has(.lookup-side) .app { padding-right: min(380px, 100vw); }
+body:has(.lookup-side) .app.with-tutor { padding-right: 760px; }
+body:has(.app.with-tutor) .lookup-side { right: min(380px, 100vw); }
+.lookup-actions { margin-top: auto; padding-top: 1rem; display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.lookup-banner { margin: 0.8rem 0 0; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--mark-bg); line-height: 1.45; }
+.lookup-banner.lookup-keep { margin-top: 0.8rem; min-height: 44px; }
+.word-icon { flex: none; align-self: center; }
+.word-icon.new { color: #b77900; }
+.word-icon.deck { color: var(--accent); }
+@media (max-width: 760px) {
+  .lookup-side { top: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; max-height: min(50dvh, 26rem); border: 1px solid var(--line);
+    border-radius: 16px; box-shadow: 0 10px 34px rgb(0 0 0 / 0.22); animation-name: slide-up; }
+  body:has(.lookup-side) .app, body:has(.lookup-side) .app.with-tutor { padding-right: 0; }
+  body:has(.lookup-side) .app main { padding-bottom: 52dvh; }
+  body:has(.app.with-tutor) .lookup-side { right: 0.5rem; }
+}
+
+/* An item page (a reading text, a word, a grammar point): its dots, and Previous / Next under it. */
+.item-dots { display: inline-flex; gap: 0.3rem; margin-left: auto; align-self: center; }
+.item-dots span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--line); }
+.item-dots .dot-on { background: var(--accent); }
+.item-dots .dot-seen { background: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.item-page > .transcript { border: none; padding: 0; background: none; box-shadow: none; }
+.item-page .note-card { border: none; padding: 0; margin: 0.4rem 0 0; }
+.item-nav { margin-top: 1rem; }
+/* Examples are white boxes; the note is its own pale yellow panel with a gold bar, its label inside. */
+.example-toggle, .example > .example-zh { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.word-note { padding: 0.7rem 0.9rem; border-radius: 10px; background: #fdf6e0; border-left: 4px solid #c9a227; color: var(--ink); }
+.word-note .label { color: #8a6d0b; }
+@media (prefers-color-scheme: dark) { .word-note { background: #3a3220; } .word-note .label { color: #e0c160; } }
+
+/* The tutor's words (AM-173): chips under its message; one opens the usual look-up card. */
+.bubble.owl p { margin: 0; }
+.tutor-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.6rem; white-space: normal; }
+.word-chip { min-height: 44px; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--accent); background: var(--panel);
+  display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; line-height: 1; }
+.word-chip small { font-size: 0.85rem; font-style: italic; }
+.word-chip[aria-pressed='true'] { background: var(--mark-bg); }
+.tutor-about { flex: 0 1 auto; margin-right: auto; font-size: 0.8rem; color: var(--accent); background: var(--mark-bg); border-radius: 999px; padding: 0.15rem 0.6rem; }
+
+/* Pause (AM-171): the button on the learn-time bar, and the pause screen over the lesson. */
+.pause-toggle { min-width: 7.4rem; justify-content: center; display: inline-flex; align-items: center; gap: 0.5rem; }
+.paused-behind { position: relative; min-height: 26rem; }
+.paused-behind > [inert] { filter: blur(6px); pointer-events: none; user-select: none; }
+.pause-cover { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 2rem;
+  background: color-mix(in srgb, var(--bg) 85%, transparent); border-radius: 14px; animation: pop var(--calm) var(--ease); }
+.pause-card { position: sticky; top: 5rem; background: var(--panel); border: 2px solid var(--ink); border-radius: 16px; padding: 1.6rem 1.9rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.85rem; text-align: center; max-width: 27rem; }
+.pause-card h2 { margin: 0; font-size: 1rem; font-weight: 500; color: var(--muted); }
+.pause-card p { margin: 0; }
+.pause-clock { font-size: 2.75rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.pause-why { display: inline-flex; gap: 0.5rem; align-items: center; font-size: 0.8rem; background: var(--bg); border-radius: 999px; padding: 0.35rem 0.75rem; }
+.pause-why b { font-weight: 600; }
+.pause-card button.big { min-height: 50px; padding: 0 1.9rem; font-size: 1.1rem; }
+.stop-outline { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+@keyframes pop { from { opacity: 0; transform: scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .pause-cover { animation: none; } }

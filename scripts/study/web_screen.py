@@ -24,7 +24,7 @@ import names
 from prompts import ASLEEP, GONE, STOP, Prompt
 from telegram_chat import RULE, choices_for, help_lines
 from tui import Capture, _paint
-from tutor import question
+from tutor import question, still_open
 
 ICONS = {"b": "⏸️", "p": "☕"}   # keys whose button shows an icon (as in Telegram)
 
@@ -104,8 +104,11 @@ class WebScreen:
         self.written = None               # what the page was last told about it
         self.material_lock = threading.Lock()
         self.solution = ""                # the answer to the question asked, for the dictation check; never sent
+        self.exercise_open = False        # a question is waiting for its answer (from its data to its result)
         self.held = None                  # a part set by `drawn` (the Anki plan, the results), until it ends
         self.slips = []                   # dictation slips fixed on the page, for the run's log
+        self.pacer = None                 # the lesson's Pacer (it sets this): Pause stops its clock
+        self.paused = None                # {"auto", "at"} while paused, for a tab that connects then
         self.results_last = True          # the lesson shows the Anki review before the results
 
     # -- events
@@ -133,15 +136,17 @@ class WebScreen:
         self.transcript.append(str(text))
         data = getattr(text, "data", None) or {}
         for kind, value in data.items():   # a question or a result, as values
-            if kind in ("question", "result", "word", "grammar"):
+            if kind in ("question", "result", "word", "grammar", "item"):
                 found = name_styles(value) if kind == "question" else None
                 extra = {"names": found} if found else {}
                 self.emit({**value, **extra, "type": kind, "section": self.key})   # the screen's section, last: it wins
+        self.exercise_open = still_open(text, self.exercise_open)   # hints, not the answer, until its result
         if "check" in data:
             self.solution = data["check"].get("solution") or ""
         if "result" in data:
             self.solution = ""
-        tag = "question" if "question" in data else "result" if "result" in data else data.get("part")
+        tag = ("question" if "question" in data else "result" if "result" in data else "item" if "item" in data
+               else data.get("part"))
         for line in getattr(text, "short", str(text)).split("\n"):
             self.add(line, tag)
 
@@ -261,8 +266,30 @@ class WebScreen:
             self.asking = -1
             self.answers.put(GONE)
 
+    def pause(self, auto=False, ago=0.0):
+        """Pause from the page (auto: it was out of sight for over a minute, `ago` seconds ago): the clocks stop
+        and the time is a break, until resume(). Every tab shows the pause screen."""
+        ago = min(max(0.0, float(ago or 0)), 3600.0)
+        if self.pacer is None or self.paused or not self.pacer.take_break(ago):
+            return
+        self.paused = {"auto": bool(auto), "at": time.time() - ago}
+        self.emit({"type": "pause", "paused": True, **self.paused})
+
+    def resume(self):
+        """Resume on the pause screen (any tab): the clocks run again, and the sleep timer starts afresh."""
+        self.active_at = self.clock()
+        if self.paused is None:
+            return
+        self.paused = None
+        if self.pacer is not None:
+            self.pacer.end_break()
+        self.emit({"type": "pause", "paused": False})
+
     def stop(self):
         """Stop the lesson like :q, now if a question waits, else at the next one."""
+        if self.paused:   # its time is settled as a break when the run is logged
+            self.paused = None
+            self.emit({"type": "pause", "paused": False})
         with self.lock:
             waiting = self.asking not in (None, -1)
             if waiting:
@@ -278,8 +305,9 @@ class WebScreen:
             self.emit({"type": "tutor", "question": asked, "answer": "The tutor is there during a lesson."})
             return
         self.emit({"type": "tutor", "question": asked, "answer": None})      # "thinking..."
-        reply = self.tutor.ask(asked, "\n".join(self.transcript[-30:]), self.key)
-        self.emit({"type": "tutor", "question": asked, "answer": reply})
+        reply = self.tutor.reply(asked, "\n".join(self.transcript[-30:]), self.key, open_question=self.exercise_open)
+        self.emit({"type": "tutor", "question": asked, "answer": reply["answer"], "words": reply["words"],
+                   **({"hints": True} if self.exercise_open else {})})
 
     def use_lookup(self, lookup):
         """The lesson's Lookup: the page looks up what's selected, and its ticks choose the cards to make."""
@@ -322,7 +350,8 @@ class WebScreen:
         self.key, self.emphasis, self.stopping, self.slept, self.tutor = None, None, False, False, None
         self.lookup = None
         self.lines, self.choices, self.transcript = [], [], []
-        self.solution, self.slips = "", []
+        self.solution, self.slips, self.exercise_open = "", [], False
+        self.pacer, self.paused = None, None
         self.material, self.written = None, None
         self.emit({"type": "started"})
 
