@@ -1,0 +1,137 @@
+"""The Notion ticket automation: which ticket a pull request belongs to, and the status it gets."""
+import sys
+import urllib.error
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / ".github" / "scripts"))
+import notion_ticket as nt    # noqa: E402
+
+A, B = "a" * 32, "b" * 32
+LINK = "https://app.notion.com/p/"
+
+# The ticket in the branch name
+assert nt.branch_ticket("AM-174_compound-words") == ("AM-174", 174)
+assert nt.branch_ticket("feature/AM-170_page-per-item") == ("AM-170", 170)
+for other in ("milestone/AM-M11-web-lesson-redesign", "feat/lesson-page", "AM-174", "am-174_words", "x/AM-174_words"):
+    assert nt.branch_ticket(other) is None, other
+
+# The ticket in the description: the "Ticket" line wins over other links
+assert nt.linked_tickets(f"Ticket: [AM-226]({LINK}{A})\n\nAlso see {LINK}{B}") == [A]
+assert nt.linked_tickets(f"- Ticket DF-1: {LINK}{A}?pvs=204") == [A]
+assert nt.linked_tickets(f"See https://www.notion.so/me/Some-title-{A}") == [A]
+assert nt.linked_tickets(f"{LINK}{A} and again {LINK}{A}") == [A]
+assert nt.linked_tickets(f"{LINK}{A} and {LINK}{B}") == [A, B]
+assert nt.linked_tickets(None) == []
+
+
+def pr(ref="AM-1_x", base="main", state="open", merged=False, draft=False, asked=()):
+    return {"head": {"ref": ref}, "base": {"ref": base, "repo": {"default_branch": "main"}}, "state": state,
+            "merged": merged, "draft": draft, "requested_reviewers": [{"login": who} for who in asked]}
+
+
+def review(state, who="bryan"):
+    return {"state": state, "user": {"login": who}}
+
+
+# The status it calls for
+CHANGES = [review("CHANGES_REQUESTED")]
+assert nt.wanted_status(pr(draft=True), [], False) == "In progress"
+assert nt.wanted_status(pr(), [], False) == "In review"
+assert nt.wanted_status(pr(), CHANGES, False) == "In progress"
+assert nt.wanted_status(pr(), CHANGES + [review("COMMENTED")], False) == "In progress"
+assert nt.wanted_status(pr(), CHANGES + [review("APPROVED")], False) == "In review"
+assert nt.wanted_status(pr(asked=["bryan"]), CHANGES, False) == "In review"
+assert nt.wanted_status(pr(state="closed"), [], False) is None
+MERGED = {"state": "closed", "merged": True}
+assert nt.wanted_status(pr(**MERGED), [], False) == "Done"
+assert nt.wanted_status(pr(**MERGED), [], True) == "To roll out"
+assert nt.wanted_status(pr(base="feature/AM-2_y", **MERGED), [], False) == "To roll out"
+assert nt.wanted_status(pr(ref="AM-1_main-into-redesign", **MERGED), [], False) is None
+
+# What is left alone
+assert nt.next_status("To-do", "In review") == "In review"
+assert nt.next_status("In review", "In progress") == "In progress"
+assert nt.next_status("In review", "In review") is None
+assert nt.next_status("Blocked", "In review") is None
+assert nt.next_status("Blocked", "Done") == "Done"
+for finished in nt.FINISHED:
+    for wanted in ("In progress", "In review", "Done", None):
+        assert nt.next_status(finished, wanted) is None
+
+
+# A pretend Notion, to run the rest
+def ticket(page_id, number, status, rollout=False, subs=()):
+    return {"id": page_id, "parent": {"data_source_id": nt.TICKETS}, "subs": subs, "number": number, "properties": {
+        "Status": {"status": {"name": status}}, "Slug": {"formula": {"string": f"AM-{number}"}},
+        "Needs rollout": {"checkbox": rollout}, "Sub-item": {"id": "sub"}}}
+
+
+def block(kind, text, block_id):
+    return {"id": block_id, "type": kind, kind: {"rich_text": [{"plain_text": text, "href": None}]}}
+
+
+class Notion:
+    def __init__(self, *tickets, blocks=()):
+        self.tickets, self.blocks, self.writes = {t["id"]: t for t in tickets}, list(blocks), []
+
+    def __call__(self, method, path, body=None):
+        kind, page_id, *rest = path.split("?")[0].split("/")
+        if method == "POST":
+            wanted = body["filter"]["unique_id"]["equals"]
+            return {"results": [t for t in self.tickets.values() if t["number"] == wanted]}
+        if method == "PATCH":
+            self.writes.append((page_id, body))
+            if kind == "pages":
+                self.tickets[page_id]["properties"]["Status"] = body["properties"]["Status"]
+            else:
+                self.blocks += [block(c["type"], c[c["type"]]["rich_text"][0]["text"]["content"], "new")
+                                for c in body["children"]]
+            return {}
+        if kind == "blocks":
+            return {"results": self.blocks, "has_more": False}
+        if page_id not in self.tickets:
+            raise urllib.error.HTTPError(path, 404, "not found", None, None)
+        if rest:
+            return {"results": [{"relation": {"id": s}} for s in self.tickets[page_id]["subs"]], "has_more": False}
+        return self.tickets[page_id]
+
+
+def problem(*args):
+    try:
+        nt.find_ticket(*args)
+    except nt.Problem as error:
+        return str(error)
+    raise AssertionError(f"found a ticket for {args}")
+
+
+# Finding it: the branch first, then the link, never a guess
+nt.notion = Notion(ticket(A, 239, "To-do"), ticket(B, 5, "To-do"))
+assert nt.find_ticket("AM-5_x", f"Ticket: {LINK}{A}")["id"] == B
+assert nt.find_ticket("AM-226_small-ui-fixes", f"Ticket: [AM-226]({LINK}{A})")["id"] == A    # PR #55
+assert "No ticket is called AM-226" in problem("AM-226_x", "")
+assert "several" in problem("fix/typo", f"{LINK}{A} {LINK}{B}")
+assert "isn't a ticket" in problem("fix/typo", f"Ticket: {LINK}{'c' * 32}")
+assert "the branch says sb-5" in problem("SB-5_x", "").lower()
+nt.notion.tickets[A]["parent"] = {"data_source_id": "another"}
+assert "isn't a ticket" in problem("fix/typo", f"Ticket: {LINK}{A}")
+assert nt.notion.writes == []
+
+# The link goes at the end of its section, once
+URL = "https://github.com/bryanluu/anki_mandarin/pull/5"
+nt.notion = Notion(blocks=[block("heading_2", "Notes / Links", "h"), block("paragraph", URL + "5", "p"),
+                           block("heading_2", "Later", "l")])
+page = ticket(A, 1, "In review")
+nt.add_link(page, URL)
+nt.add_link(page, URL)
+assert len(nt.notion.writes) == 1 and nt.notion.writes[0][1]["after"] == "p"
+nt.notion = Notion()
+nt.add_link(page, URL)
+assert [c["type"] for c in nt.notion.writes[0][1]["children"]] == ["heading_2", "bulleted_list_item"]
+
+# A live feature finishes its merged sub-items only
+nt.notion = Notion(ticket("1", 1, "Done", subs="2345"), ticket("2", 2, "To roll out"), ticket("3", 3, "In review"),
+                   ticket("4", 4, "To roll out", rollout=True), ticket("5", 5, "Won't do"))
+nt.finish_sub_items(nt.notion.tickets["1"])
+assert [nt.status_of(nt.notion.tickets[i]) for i in "2345"] == ["Done", "In review", "To roll out", "Won't do"]
+
+print("ok")
