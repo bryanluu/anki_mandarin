@@ -37,7 +37,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - run: python3 .github/scripts/diagnose.py; python3 .github/scripts/notion_ticket.py
+      - run: python3 .github/scripts/notion_ticket.py
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
