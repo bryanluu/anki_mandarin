@@ -65,7 +65,7 @@ Schema:
 Rules:
 - Always output 4 sections, in order, with text_index 1 to 4.
 - text_type is either "dialogue" or "narrative".
-- scene is the printed sentence that introduces the text, copied exactly. If there is none (most narratives have none), use null.
+- scene is the printed sentence that introduces the text, copied exactly but in Chinese only: drop any English translation printed after it. If there is none (most narratives have none), use null.
 - grammar: name and examples copied as printed (normally 3 examples). type is a short English label. pattern is the fixed pattern. If no grammar block is present for a text, use null.
 - words: every word in the 生词 list, in printed order, with tone marks in the pinyin.
 - pos is a list using ONLY these values: noun, verb, adjective, adverb, conjunction, measure-word, preposition, pronoun, interjection, particle, suffix, number, modal-verb. Use [] if the book prints none.
