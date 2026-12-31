@@ -10,6 +10,9 @@ bring main into a feature.
 Needing a rollout is marked by the "Needs rollout" checkbox on the ticket or the label on the pull request. Either
 one sets the other; to unmark it, remove the label.
 
+Two more labels on an open pull request follow from the rest: 👀 review while it waits for Bryan's review, and the
+size, copied from the ticket's Attention. The merge method is still labelled by hand.
+
 Every run reads the current state from GitHub and Notion, so running it twice is safe. The repo and its logs are
 public: print ticket IDs and statuses only, never names, contents or the tokens. Standard library only.
 """
@@ -19,6 +22,7 @@ import re
 import sys
 import tomllib
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -26,6 +30,8 @@ TICKETS = "7a63e422-3bc6-49b1-b409-ccf5f99151fc"    # the Tickets data source
 ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a missing one counts as unticked
 ROLLOUT_LABEL = "🚀 Needs rollout"
 LIVE_LABEL = "🧪 live"
+REVIEW_LABEL = "👀 review"
+SIZE_LABELS = {"XS": "🪶 XS", "S": "☕ S", "M": "🍱 M", "L": "🎬 L", "XL": "🧳 XL"}    # by the ticket's Attention
 LINKS_HEADING = "Notes / Links"
 EVENTS = tomllib.loads(Path(__file__).with_name("ticket_status.toml").read_text(encoding="utf-8"))["events"]
 BRANCH = re.compile(r"(?:feature/)?([A-Z]{2,}-(\d+))_(.+)")
@@ -90,6 +96,12 @@ def changes_requested(reviews, asked_again):
     return any(state == "CHANGES_REQUESTED" and who not in asked_again for who, state in verdicts.items())
 
 
+def awaits_review(pr, reviews):
+    """Whether the next step is Bryan's review."""
+    asked_again = {user["login"] for user in pr["requested_reviewers"]}
+    return pr["state"] == "open" and not pr["draft"] and not changes_requested(reviews, asked_again)
+
+
 def event_of(pr, reviews, needs_rollout):
     """The event in ticket_status.toml that the pull request's state amounts to, or None."""
     if "_main-into-" in pr["head"]["ref"]:
@@ -99,13 +111,32 @@ def event_of(pr, reviews, needs_rollout):
         return "merged" if into_main and not needs_rollout else "merged_with_a_step_left"
     if pr["state"] == "closed":
         return None
-    asked_again = {user["login"] for user in pr["requested_reviewers"]}
-    return "being_worked_on" if pr["draft"] or changes_requested(reviews, asked_again) else "ready_for_review"
+    return "ready_for_review" if awaits_review(pr, reviews) else "being_worked_on"
 
 
 def next_status(now, event):
     """The status the event moves the ticket to, or None to leave it alone."""
     return EVENTS[event]["to"] if event and now in EVENTS[event]["from"] else None
+
+
+def label_changes(pr, wanted, group):
+    """(labels to add, labels to remove) so that, of the labels in the group, an open pull request has only `wanted`."""
+    if pr["state"] != "open":
+        return set(), set()
+    now = {label["name"] for label in pr["labels"]} & set(group)
+    return wanted - now, now - wanted
+
+
+# --- GitHub ---
+
+def set_labels(pr, wanted, group):
+    add, remove = label_changes(pr, wanted, group)
+    if add:
+        github(f"issues/{pr['number']}/labels", "POST", {"labels": sorted(add)})
+    for label in sorted(remove):
+        github(f"issues/{pr['number']}/labels/{urllib.parse.quote(label)}", "DELETE")
+    if add or remove:
+        print("Labels:", *[f"+{label}" for label in sorted(add)], *[f"-{label}" for label in sorted(remove)])
 
 
 # --- Notion ---
@@ -116,6 +147,11 @@ def status_of(page):
 
 def needs_rollout(page):
     return page["properties"].get(ROLLOUT, {}).get("checkbox", False)
+
+
+def size_of(page):
+    """The label for the ticket's Attention, or None if it has none."""
+    return SIZE_LABELS.get((page["properties"].get("Attention", {}).get("select") or {}).get("name"))
 
 
 def slug_of(page):
@@ -234,11 +270,14 @@ def main():
     number = os.environ["PR_NUMBER"]
     pr = github(f"pulls/{number}")
     reviews = github(f"pulls/{number}/reviews?per_page=100")
+    set_labels(pr, {REVIEW_LABEL} if awaits_review(pr, reviews) else set(), {REVIEW_LABEL})    # even without a ticket
     page = find_ticket(pr["head"]["ref"], pr["body"])
     action, label = os.environ.get("ACTION"), os.environ.get("LABEL")
     rollout = False
     if "_main-into-" not in pr["head"]["ref"]:
         rollout = sync_rollout(pr, page, label_removed=(action, label) == ("unlabeled", ROLLOUT_LABEL))
+        if size_of(page):
+            set_labels(pr, {size_of(page)}, SIZE_LABELS.values())
     status = next_status(status_of(page), event_of(pr, reviews, rollout))
     if status:
         set_status(page, status)

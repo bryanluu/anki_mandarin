@@ -49,6 +49,23 @@ assert nt.event_of(pr(**MERGED), [], True) == "merged_with_a_step_left"
 assert nt.event_of(pr(base="feature/AM-2_y", **MERGED), [], False) == "merged_with_a_step_left"
 assert nt.event_of(pr(ref="AM-1_main-into-redesign", **MERGED), [], False) is None
 
+# The labels it gets. A merged or closed one keeps what it has
+assert nt.awaits_review(pr(), []) and nt.awaits_review(pr(ref="AM-1_main-into-redesign"), [])
+assert not nt.awaits_review(pr(draft=True), []) and not nt.awaits_review(pr(), CHANGES)
+assert not nt.awaits_review(pr(**MERGED), [])
+SIZES = nt.SIZE_LABELS.values()
+for state, has, wanted, changes in (
+        ("open", [], {"🍱 M"}, ({"🍱 M"}, set())), ("open", ["🍱 M", "🔖 squash"], {"🍱 M"}, (set(), set())),
+        ("open", ["☕ S", "🔖 squash"], {"🍱 M"}, ({"🍱 M"}, {"☕ S"})), ("closed", ["☕ S"], {"🍱 M"}, (set(), set()))):
+    assert nt.label_changes({"state": state, "labels": [{"name": name} for name in has]}, wanted, SIZES) == changes
+sent = []
+nt.github = lambda *args: sent.append(args)
+nt.set_labels({"number": 5, "state": "open", "labels": [{"name": "👀 review"}]}, set(), {nt.REVIEW_LABEL})
+assert sent == [("issues/5/labels/%F0%9F%91%80%20review", "DELETE")]
+for attention, label in (({"name": "XS"}, "🪶 XS"), (None, None)):
+    assert nt.size_of({"properties": {"Attention": {"select": attention}}}) == label
+assert nt.size_of({"properties": {}}) is None
+
 # The state machine: only known statuses, and every move it makes
 RULES = tomllib.loads((Path(nt.__file__).parent / "ticket_status.toml").read_text(encoding="utf-8"))
 for name, event in RULES["events"].items():
