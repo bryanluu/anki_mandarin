@@ -16,8 +16,8 @@ on:
         type: number
 
 permissions:
-  contents: read
-  pull-requests: write    # only for the labels
+  contents: write         # GitHub wants this to switch a pull request to a draft and back; nothing is pushed
+  pull-requests: write    # for that, and the labels
 
 jobs:
   update:

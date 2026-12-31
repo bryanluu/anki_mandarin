@@ -14,6 +14,10 @@ Bryan adds 👀 Review Started while he reads a pull request, so agents hold the
 submits a review, or the pull request is merged or closed. An open one also gets a size label, copied from the
 ticket's Attention.
 
+In a chain, where a pull request goes into another one's branch, only the earliest can be ready. The others are made
+drafts, which can't be merged. When the one before is merged, the next is made ready again, but only if it was this
+script that made it a draft: one an agent left as a draft isn't finished.
+
 A branch that has pull requests into it and goes into main is a feature, so it must be called feature/... or the
 merge-commits-only rule on GitHub doesn't cover it. If it isn't, the check fails, after updating the ticket.
 
@@ -35,6 +39,7 @@ ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a
 ROLLOUT_LABEL = "🚀 Needs Rollout"
 LIVE_LABEL = "🧪 Currently Live"
 REVIEWING_LABEL = "👀 Review Started"
+BOT = "github-actions[bot]"    # who this script is on GitHub
 AGENT = "🤖"    # starts everything agents post, as they use Bryan's account
 SIZE_LABELS = {"XS": "🪶 XS", "S": "☕ S", "M": "🍱 M", "L": "🎬 L", "XL": "🧳 XL"}    # by the ticket's Attention
 LINKS_HEADING = "Notes / Links"
@@ -147,15 +152,18 @@ def set_labels(pr, wanted, group):
         print("Labels:", *[f"+{label}" for label in sorted(add)], *[f"-{label}" for label in sorted(remove)])
 
 
+def events_of(pr):
+    """What happened to the pull request, oldest first."""
+    events, page = [], 1
+    while len(events) == 100 * (page - 1):
+        events += github(f"issues/{pr['number']}/events?per_page=100&page={page}")
+        page += 1
+    return events
+
+
 def labelled_at(pr, label):
     """When the label was last added, or "" if that isn't known."""
-    times, page = [""], 1
-    while True:
-        events = github(f"issues/{pr['number']}/events?per_page=100&page={page}")
-        times += [e["created_at"] for e in events if e["event"] == "labeled" and e["label"]["name"] == label]
-        if len(events) < 100:
-            return max(times)
-        page += 1
+    return max([""] + [e["created_at"] for e in events_of(pr) if e["event"] == "labeled" and e["label"]["name"] == label])
 
 
 def finish_reviewing(pr, reviews):
@@ -184,6 +192,42 @@ def feature_of(pr):
         return None
     found = github(f"pulls?state=open&head={owner}:{urllib.parse.quote(branch)}")
     return github(f"pulls/{found[0]['number']}") if found else None
+
+
+def waits_its_turn(pr):
+    """Whether it goes into the branch of another open pull request, rather than into main or a feature."""
+    branch, owner = pr["base"]["ref"], pr["base"]["repo"]["owner"]["login"]
+    if branch == pr["base"]["repo"]["default_branch"] or branch.startswith(FEATURE_PREFIXES):
+        return False
+    return bool(github(f"pulls?state=open&head={owner}:{urllib.parse.quote(branch)}"))
+
+
+def held_by_us(pr):
+    """Whether it is a draft because this script made it one."""
+    if not pr["draft"]:
+        return False
+    drafted = [e for e in events_of(pr) if e["event"] == "convert_to_draft"]
+    return bool(drafted) and (drafted[-1]["actor"] or {}).get("login") == BOT
+
+
+def set_draft(pr, draft):
+    """Make it a draft or ready, and return its new state. Only GitHub's GraphQL API can do this."""
+    change = "convertPullRequestToDraft" if draft else "markPullRequestReadyForReview"
+    query = f"mutation($id: ID!) {{ {change}(input: {{pullRequestId: $id}}) {{ pullRequest {{ isDraft }} }} }}"
+    reply = call("https://api.github.com/graphql", {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"},
+                 "POST", {"query": query, "variables": {"id": pr["node_id"]}})
+    if reply.get("errors"):
+        raise Problem(f"GitHub refused to make #{pr['number']} {'a draft' if draft else 'ready'}: "
+                      f"{reply['errors'][0]['message']}")
+    print(f"#{pr['number']}: {'made a draft, as the one before it is open' if draft else 'ready, as it is its turn'}")
+    return github(f"pulls/{pr['number']}")
+
+
+def next_in_chain(pr):
+    """The pull requests to make ready now that this one is merged. GitHub may or may not have moved them yet."""
+    branches = (pr["head"]["ref"], pr["base"]["ref"])
+    found = {p["number"]: p for b in branches for p in github(f"pulls?state=open&base={urllib.parse.quote(b)}")}
+    return [p for p in found.values() if held_by_us(p) and not waits_its_turn(p)]
 
 
 def check_feature_name(pr):
@@ -339,7 +383,11 @@ def main():
     number = os.environ["PR_NUMBER"]
     pr = github(f"pulls/{number}")
     reviews = github(f"pulls/{number}/reviews?per_page=100")
-    finish_reviewing(pr, reviews)    # first, as it needs no ticket
+    finish_reviewing(pr, reviews)    # this and the chain need no ticket, so they come first
+    if pr["state"] == "open" and not pr["draft"] and waits_its_turn(pr):
+        pr = set_draft(pr, True)
+    elif pr["state"] == "open" and pr["base"]["ref"].startswith(FEATURE_PREFIXES) and held_by_us(pr):
+        pr = set_draft(pr, False)    # its base was changed by hand
     page = find_ticket(pr["head"]["ref"], pr["body"])
     action, label = os.environ.get("ACTION"), os.environ.get("LABEL")
     rollout = False
@@ -357,6 +405,10 @@ def main():
     if feature:
         page = find_ticket(feature["head"]["ref"], feature["body"])
         move_ticket(feature, github(f"pulls/{feature['number']}/reviews?per_page=100"), page, needs_rollout(page))
+    for following in next_in_chain(pr) if pr["merged"] else []:    # changes made here start no run of their own
+        following = set_draft(following, False)
+        page = find_ticket(following["head"]["ref"], following["body"])
+        move_ticket(following, github(f"pulls/{following['number']}/reviews?per_page=100"), page, needs_rollout(page))
     check_feature_name(pr)
 
 
