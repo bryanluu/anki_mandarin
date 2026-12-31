@@ -6,6 +6,7 @@ interface Props {
 const KEYS: [string[], string][] = [
   [['Enter'], 'Go on: Next, Go on, Continue. In a text box, send the answer'],
   [['A', 'D'], 'Choose an option'],
+  [['O'], 'It’s already correct'],
   [['S'], 'Skip the question'],
   [['P'], 'Show or hide the pinyin'],
   [['!'], 'Flag a bad question (not counted)'],

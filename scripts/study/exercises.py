@@ -228,7 +228,7 @@ def reply_items(text_result, count, seed):
     return out
 
 
-CLEAN_SHARE = 0.34  # about one correction question in three shows a sentence that is already right
+CLEAN_SHARE = 0.34  # about one correction question in three shows a sentence that is already correct
 NO_CHANGE = {"ok", "okay", "correct", "fine", "none", "no", "nothing", "-", "0", "对", "没错", "没问题", "没有错"}
 
 
@@ -685,7 +685,7 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                                     f"{graded['judge'].get('reason', '')}")
                         said.append(f"      It was already correct: {item['right']}")
                     elif graded["correct"]:
-                        said.append("   ✅ Correct, nothing needed fixing" + (": the sentence was already right" if not graded.get("claimed_clean") else ""))
+                        said.append("   ✅ Correct, nothing needed fixing" + (": the sentence was already correct" if not graded.get("claimed_clean") else ""))
                     elif item.get("clean"):
                         said.append(f"   ❌ That sentence was already correct, nothing to fix: {item['right']}")
                         if graded["how"] == "judge" and (graded["judge"] or {}).get("reason"):

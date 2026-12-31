@@ -27,7 +27,7 @@ def translate(en, zh, word):
 
 
 def clean_fix(right, word):
-    """A correction question whose sentence was already right (the learner rewrote it anyway)."""
+    """A correction question whose sentence was already correct (the learner rewrote it anyway)."""
     return {"kind": "fix", "word": word, "right": right, "wrong": right, "clean": True, "why": ""}
 
 

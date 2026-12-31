@@ -133,6 +133,26 @@ def runs_with_time(path):
             if run.get("timing", {}).get("seconds") and not run["timing"].get("ignore")]
 
 
+def unfinished(logs, progress):
+    """Is the lesson still in progress: the most recent run that logged its texts — from the latest day's
+    log that has one, any day — and those texts are not all completed yet (progress.json). The lesson a
+    Continue resumes is not tied to a day (find_place reads every log), so this looks at every day, not
+    only today's. The page's Home button reads it: "Continue lesson" or "Start lesson"."""
+    try:
+        done = set(json.loads(Path(progress).read_text(encoding="utf-8")).get("completed", []))
+    except (OSError, ValueError):
+        done = set()
+    for path in sorted(Path(logs).glob("*.json"), reverse=True):
+        try:
+            runs = json.loads(path.read_text(encoding="utf-8")).get("runs", [])
+        except (OSError, ValueError):
+            continue
+        for run in reversed(runs):
+            if run.get("sections"):
+                return not set(run["sections"]) <= done
+    return False
+
+
 def ignorable(logs, day=None):
     """(day, [(run index, started, key, emoji, title, minutes)]): the parts still counted in that day's
     runs, or in the most recent day that has any. (None, []) if there is none."""

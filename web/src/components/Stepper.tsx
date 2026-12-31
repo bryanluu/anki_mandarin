@@ -51,14 +51,16 @@ function LearnTime({ total, section, seconds, running, session, plan, paused, on
           {/* Its space is kept, so nothing moves when the clock stops or starts. */}
           <span className="paused-badge" aria-hidden={running} style={{ visibility: running ? 'hidden' : 'visible' }}>
             <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor" /></svg>
-            Paused
+            Not counting
           </span>
         </span>
       </div>
       {title && plan > 0 && <span className="learn-step">{title} <b>{clock(mine)}</b> of {plan} min</span>}
       {onToggle && (
-        // One width for both labels, so nothing on the bar moves when it changes.
-        <button className="pause-toggle" onClick={onToggle} aria-label={paused ? 'Resume the lesson' : 'Pause the lesson'}>
+        // One width for both labels, so nothing on the bar moves when it changes. Disabled while the clock is
+        // stopped and the lesson isn't paused: there's nothing to pause until Qwen goes on.
+        <button className="pause-toggle" onClick={onToggle} disabled={!running && !paused}
+          aria-label={paused ? 'Resume the lesson' : 'Pause the lesson'}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
             {paused ? <path d="M7 5l12 7-12 7z" fill="currentColor" />
               : <path d="M8 5v14M16 5v14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />}

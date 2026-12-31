@@ -1,5 +1,6 @@
 """Tests for web_server: the API and the WebSocket, with Starlette's test client. No Anki, no Ollama:
 the lesson is a stand-in that asks one question through the same WebScreen."""
+import datetime
 import json
 import sys
 import tempfile
@@ -192,6 +193,22 @@ def test_the_state_says_which_branch_and_commit_are_live():
             assert app.get("/api/state").json()["version"]["branch"] == "main"
         finally:
             srv.services = before
+
+
+def test_the_state_says_whether_today_s_lesson_is_unfinished():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        logs, progress = d / "logs", d / "progress.json"
+        logs.mkdir()
+        (logs / f"{datetime.date.today().isoformat()}.json").write_text(json.dumps({"runs": [{"sections": ["4A-L01-T1"]}]}))
+        saved, srv.services = srv.services, lambda: {"anki": True, "ollama": True}
+        try:
+            app, _ = client(logs, dev=True, progress=progress)
+            assert app.get("/api/state").json()["unfinished"] is True               # begun, not done: "Continue lesson"
+            progress.write_text(json.dumps({"completed": ["4A-L01-T1"]}))
+            assert app.get("/api/state").json()["unfinished"] is False             # done: "Start lesson"
+        finally:
+            srv.services = saved
 
 
 if __name__ == "__main__":
