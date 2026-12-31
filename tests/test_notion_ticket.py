@@ -1,0 +1,223 @@
+"""The Notion ticket automation: which ticket a pull request belongs to, and the status it gets."""
+import os
+import sys
+import tomllib
+import urllib.error
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / ".github" / "scripts"))
+import notion_ticket as nt    # noqa: E402
+
+A, B = "a" * 32, "b" * 32
+LINK = "https://app.notion.com/p/"
+
+# The ticket in the branch name
+assert nt.branch_ticket("AM-174_compound-words") == ("AM-174", 174)
+assert nt.branch_ticket("feature/AM-170_page-per-item") == ("AM-170", 170)
+for other in ("milestone/AM-M11-web-lesson-redesign", "feat/lesson-page", "AM-174", "am-174_words", "x/AM-174_words"):
+    assert nt.branch_ticket(other) is None, other
+
+# The ticket in the description: the "Ticket" line wins over other links
+assert nt.linked_tickets(f"Ticket: [AM-226]({LINK}{A})\n\nAlso see {LINK}{B}") == [A]
+assert nt.linked_tickets(f"- Ticket DF-1: {LINK}{A}?pvs=204") == [A]
+assert nt.linked_tickets(f"See https://www.notion.so/me/Some-title-{A}") == [A]
+assert nt.linked_tickets(f"{LINK}{A} and again {LINK}{A}") == [A]
+assert nt.linked_tickets(f"{LINK}{A} and {LINK}{B}") == [A, B]
+assert nt.linked_tickets(None) == []
+
+
+def pr(ref="AM-1_x", base="main", state="open", merged=False, draft=False, asked=()):
+    return {"head": {"ref": ref}, "base": {"ref": base, "repo": {"default_branch": "main"}}, "state": state,
+            "merged": merged, "draft": draft, "requested_reviewers": [{"login": who} for who in asked]}
+
+
+def review(state, who="bryan"):
+    return {"state": state, "user": {"login": who}}
+
+
+# The event it amounts to
+CHANGES = [review("CHANGES_REQUESTED")]
+assert nt.event_of(pr(draft=True), [], False) == "being_worked_on"
+assert nt.event_of(pr(), [], False) == "ready_for_review"
+assert nt.event_of(pr(), CHANGES, False) == "being_worked_on"
+assert nt.event_of(pr(), CHANGES + [review("COMMENTED")], False) == "being_worked_on"
+assert nt.event_of(pr(), CHANGES + [review("APPROVED")], False) == "ready_for_review"
+assert nt.event_of(pr(asked=["bryan"]), CHANGES, False) == "ready_for_review"
+assert nt.event_of(pr(state="closed"), [], False) is None
+assert nt.event_of(pr(), [], False, open_parts=True) == "being_worked_on"
+assert nt.event_of(pr(**{"state": "closed", "merged": True}), [], False, open_parts=True) == "merged"
+MERGED = {"state": "closed", "merged": True}
+assert nt.event_of(pr(**MERGED), [], False) == "merged"
+assert nt.event_of(pr(**MERGED), [], True) == "merged_with_a_step_left"
+assert nt.event_of(pr(base="feature/AM-2_y", **MERGED), [], False) == "merged_with_a_step_left"
+assert nt.event_of(pr(ref="AM-1_main-into-redesign", **MERGED), [], False) is None
+
+# Its size label
+SIZES = nt.SIZE_LABELS.values()
+for has, wanted, changes in (([], {"🍱 M"}, ({"🍱 M"}, set())), (["🍱 M", "🔖 Squash"], {"🍱 M"}, (set(), set())),
+                             (["☕ S", "🔖 Squash"], {"🍱 M"}, ({"🍱 M"}, {"☕ S"}))):
+    assert nt.label_changes({"labels": [{"name": name} for name in has]}, wanted, SIZES) == changes
+for attention, label in (({"name": "XS"}, "🪶 XS"), (None, None)):
+    assert nt.size_of({"properties": {"Attention": {"select": attention}}}) == label
+assert nt.size_of({"properties": {}}) is None
+
+# 👀 Review Started comes off when Bryan submits a review, or the pull request closes, but not when an agent posts
+BRYAN, BOT = {"login": "bryanluu"}, {"login": "agent"}
+ADDED, BEFORE, AFTER = "2026-12-31T02:00:00Z", "2026-12-31T01:00:00Z", "2026-12-31T03:00:00Z"
+for state, labelled, when, user, body, comments, removed in (
+        ("open", True, AFTER, BRYAN, "Great work", [], True), ("open", True, AFTER, BRYAN, "", ["Why?"], True),
+        ("open", True, BEFORE, BRYAN, "Great work", [], False), ("open", True, AFTER, BOT, "Fine", [], False),
+        ("open", True, AFTER, BRYAN, "", ["🤖 **Claude Code:** Done"], False),
+        ("open", True, AFTER, BRYAN, "🤖 Notes", ["🤖 One"], False),
+        ("closed", True, BEFORE, BRYAN, "", [], True), ("open", False, AFTER, BRYAN, "Great work", [], False)):
+    deleted = []
+
+    def github(path, method="GET", sent=None):
+        if method == "DELETE":
+            deleted.append(path)
+        elif "/events" in path:
+            return [{"event": "labeled", "label": {"name": nt.REVIEWING_LABEL}, "created_at": ADDED},
+                    {"event": "labeled", "label": {"name": "🍱 M"}, "created_at": AFTER},
+                    {"event": "closed", "created_at": AFTER}]
+        return [{"body": text} for text in comments]
+
+    nt.github = github
+    labels = [{"name": nt.REVIEWING_LABEL}] if labelled else []
+    nt.finish_reviewing({"number": 5, "state": state, "labels": labels, "base": {"repo": {"owner": BRYAN}}},
+                        [{"id": 7, "submitted_at": when, "user": user, "body": body}])
+    assert deleted == (["issues/5/labels/%F0%9F%91%80%20Review%20Started"] if removed else []), (state, when, body, comments)
+
+# The state machine: only known statuses, and every move it makes
+RULES = tomllib.loads((Path(nt.__file__).parent / "ticket_status.toml").read_text(encoding="utf-8"))
+for name, event in RULES["events"].items():
+    assert {event["to"], *event["from"]} <= set(RULES["statuses"]), name
+    assert event["to"] not in event["from"], name
+MOVES = {    # being_worked_on, ready_for_review, merged, merged_with_a_step_left, feature_live
+    "Backlog": ("In progress", "In review", "Done", "To roll out", None),
+    "To-do": ("In progress", "In review", "Done", "To roll out", None),
+    "Blocked": (None, None, "Done", "To roll out", None),
+    "In progress": (None, "In review", "Done", "To roll out", None),
+    "In review": ("In progress", None, "Done", "To roll out", None),
+    "To roll out": (None, None, None, None, "Done"),
+    "Done": (None,) * 5,
+    "Won't do": (None,) * 5,
+}
+assert set(MOVES) == set(RULES["statuses"])
+for now, expected in MOVES.items():
+    assert tuple(nt.next_status(now, event) for event in RULES["events"]) == expected, now
+    assert nt.next_status(now, None) is None
+
+
+# A pretend Notion, to run the rest
+def ticket(page_id, number, status, rollout=False, subs=()):
+    return {"id": page_id, "parent": {"data_source_id": nt.TICKETS}, "subs": subs, "number": number, "properties": {
+        "Status": {"status": {"name": status}}, "Slug": {"formula": {"string": f"AM-{number}"}},
+        "Needs rollout": {"checkbox": rollout}, "Sub-item": {"id": "sub"}}}
+
+
+def block(kind, text, block_id):
+    return {"id": block_id, "type": kind, kind: {"rich_text": [{"plain_text": text, "href": None}]}}
+
+
+class Notion:
+    def __init__(self, *tickets, blocks=()):
+        self.tickets, self.blocks, self.writes = {t["id"]: t for t in tickets}, list(blocks), []
+
+    def __call__(self, method, path, body=None):
+        kind, page_id, *rest = path.split("?")[0].split("/")
+        if method == "POST":
+            wanted = body["filter"]["unique_id"]["equals"]
+            return {"results": [t for t in self.tickets.values() if t["number"] == wanted]}
+        if method == "PATCH":
+            self.writes.append((page_id, body))
+            if kind == "pages":
+                self.tickets[page_id]["properties"]["Status"] = body["properties"]["Status"]
+            else:
+                self.blocks += [block(c["type"], c[c["type"]]["rich_text"][0]["text"]["content"], "new")
+                                for c in body["children"]]
+            return {}
+        if kind == "blocks":
+            return {"results": self.blocks, "has_more": False}
+        if page_id not in self.tickets:
+            raise urllib.error.HTTPError(path, 404, "not found", None, None)
+        if rest:
+            return {"results": [{"relation": {"id": s}} for s in self.tickets[page_id]["subs"]], "has_more": False}
+        return self.tickets[page_id]
+
+
+def problem(*args):
+    try:
+        nt.find_ticket(*args)
+    except nt.Problem as error:
+        return str(error)
+    raise AssertionError(f"found a ticket for {args}")
+
+
+# Finding it: the branch first, then the link, never a guess
+nt.notion = Notion(ticket(A, 239, "To-do"), ticket(B, 5, "To-do"))
+assert nt.find_ticket("AM-5_x", f"Ticket: {LINK}{A}")["id"] == B
+assert nt.find_ticket("AM-226_small-ui-fixes", f"Ticket: [AM-226]({LINK}{A})")["id"] == A    # PR #55
+assert "No ticket is called AM-226" in problem("AM-226_x", "")
+assert "several" in problem("fix/typo", f"{LINK}{A} {LINK}{B}")
+assert "isn't a ticket" in problem("fix/typo", f"Ticket: {LINK}{'c' * 32}")
+assert "the branch says sb-5" in problem("SB-5_x", "").lower()
+nt.notion.tickets[A]["parent"] = {"data_source_id": "another"}
+assert "isn't a ticket" in problem("fix/typo", f"Ticket: {LINK}{A}")
+assert nt.notion.writes == []
+
+# The link goes at the end of its section, once
+URL = "https://github.com/bryanluu/anki_mandarin/pull/5"
+nt.notion = Notion(blocks=[block("heading_2", "Notes / Links", "h"), block("paragraph", URL + "5", "p"),
+                           block("heading_2", "Later", "l")])
+page = ticket(A, 1, "In review")
+nt.add_link(page, URL)
+nt.add_link(page, URL)
+assert len(nt.notion.writes) == 1 and nt.notion.writes[0][1]["after"] == "p"
+nt.notion = Notion()
+nt.add_link(page, URL)
+assert [c["type"] for c in nt.notion.writes[0][1]["children"]] == ["heading_2", "bulleted_list_item"]
+
+# A live feature finishes its merged sub-items only
+nt.notion = Notion(ticket("1", 1, "Done", subs="2345"), ticket("2", 2, "To roll out"), ticket("3", 3, "In review"),
+                   ticket("4", 4, "To roll out", rollout=True), ticket("5", 5, "Won't do"))
+nt.finish_sub_items(nt.notion.tickets["1"])
+assert [nt.status_of(nt.notion.tickets[i]) for i in "2345"] == ["Done", "In review", "To roll out", "Won't do"]
+
+# The checkbox and the label set each other; only removing the label unmarks it
+for ticked, labelled, removed, needed, ticket_write, label_write in (
+        (False, False, False, False, 0, 0), (True, True, False, True, 0, 0), (False, True, False, True, 1, 0),
+        (True, False, False, True, 0, 1), (True, False, True, False, 1, 0)):
+    writes, sent = [], []
+    nt.notion = lambda *args: writes.append(args)
+    nt.github = lambda *args: sent.append(args)
+    labels = [{"name": nt.ROLLOUT_LABEL}] if labelled else []
+    page = ticket(A, 1, "In review", rollout=ticked)
+    assert nt.sync_rollout({"number": 5, "labels": labels}, page, removed) is needed
+    assert (len(writes), len(sent)) == (ticket_write, label_write)
+
+# A fix opened into a feature that is in review: the feature is In progress until the fix is merged
+def whole_pr(number, ref, base, state="open", merged=False):
+    return pr(ref, base, state, merged) | {"number": number, "labels": [], "body": "", "html_url": f"{URL}{number}",
+                                           "base": {"ref": base, "repo": {"default_branch": "main", "owner": BRYAN}}}
+
+
+FEATURE = "feature/AM-1_redesign"
+nt.notion = Notion(ticket("1", 1, "In review", subs="2"), ticket("2", 2, "To-do"))
+for state, merged, statuses in (("open", False, ["In progress", "In review"]),
+                                ("closed", True, ["In review", "To roll out"])):
+    prs = {60: whole_pr(60, FEATURE, "main"), 61: whole_pr(61, "AM-2_fix", FEATURE, state, merged)}
+
+    def github(path, method="GET", sent=None):
+        path = path.split("?")
+        if path[0] == "pulls":
+            side, branch = path[1].split("&")[1].split("=")
+            return [p for p in prs.values() if p["state"] == "open" and p[side]["ref"] == branch.split(":")[-1]]
+        return [] if path[0].endswith("/reviews") else prs[int(path[0].split("/")[1])]
+
+    nt.github = github
+    for number in (61, 60):    # the feature's own events agree with the fix's
+        os.environ["PR_NUMBER"] = str(number)
+        nt.main()
+        assert [nt.status_of(nt.notion.tickets[i]) for i in "12"] == statuses, (state, number)
+
+print("ok")

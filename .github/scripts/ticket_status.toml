@@ -1,0 +1,28 @@
+# The status of a Notion ticket, as a state machine: what happens on GitHub moves the ticket from one status to
+# another. notion_ticket.py works out which event applies and makes the move; change the rules here, not there.
+#
+# In a status that isn't in an event's "from", the ticket stays where it is. So its own pull request never moves a
+# ticket that is To roll out, Done or Won't do, and only merging moves a Blocked one.
+
+# Every status, spelled as in Notion.
+statuses = ["Backlog", "To-do", "Blocked", "In progress", "In review", "To roll out", "Done", "Won't do"]
+
+[events.being_worked_on]    # a draft, or a reviewer asked for changes, or a feature with an open pull request into it
+from = ["Backlog", "To-do", "In review"]
+to = "In progress"
+
+[events.ready_for_review]
+from = ["Backlog", "To-do", "In progress"]
+to = "In review"
+
+[events.merged]    # into main, with nothing left to do
+from = ["Backlog", "To-do", "Blocked", "In progress", "In review"]
+to = "Done"
+
+[events.merged_with_a_step_left]    # into main but it needs a rollout, or into a feature branch
+from = ["Backlog", "To-do", "Blocked", "In progress", "In review"]
+to = "To roll out"
+
+[events.feature_live]    # for each sub-item of a feature that is merged into main or labelled 🧪 Currently Live
+from = ["To roll out"]    # one that needs a rollout of its own gets no event
+to = "Done"

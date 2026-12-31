@@ -1,0 +1,47 @@
+# Keeps the Notion ticket of a pull request up to date: its status, and a link to the pull request.
+# It also sets the pull request's size label, and takes 👀 Review Started off once Bryan submits a review.
+# The rules are in .github/scripts/ticket_status.toml, and notion_ticket.py next to it applies them.
+name: Notion ticket
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, review_requested, labeled, unlabeled, closed]
+  pull_request_review:
+    types: [submitted, dismissed]
+  workflow_dispatch:    # by hand, for a pull request that was missed
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: write    # only for the labels
+
+jobs:
+  update:
+    # Forks get no secrets, so there is nothing to run for them. Bryan's own reviews take a label off;
+    # others matter only if they ask for changes. Only two labels change a ticket.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       (github.event_name != 'pull_request_review' || github.event.action == 'dismissed' || github.event.review.state == 'changes_requested' || github.event.review.user.login == github.repository_owner) &&
+       (!github.event.label || contains(fromJSON('["🧪 Currently Live", "🚀 Needs Rollout"]'), github.event.label.name)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run at a time per pull request. Each run reads the current state, so a skipped one loses nothing.
+    concurrency:
+      group: notion-ticket-${{ github.event.pull_request.number || inputs.pr }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: python3 .github/scripts/notion_ticket.py
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
