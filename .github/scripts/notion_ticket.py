@@ -24,6 +24,9 @@ merge-commits-only rule on GitHub doesn't cover it. If it isn't, the check fails
 The ticket's milestone follows it: Doing, from today, once a ticket has started. When all its tickets are finished it
 gets one more, for Bryan to check that the milestone's outcome works. Only Bryan sets a milestone to Done.
 
+A feature merged into main is a release, named after its ticket. The squash leaves one commit on main, so AM-170-work
+marks the last commit of the branch, which keeps its whole history after the branch is deleted. AM-170 marks the squash.
+
 Every run reads the current state from GitHub and Notion, so running it twice is safe. The repo and its logs are
 public: print ticket IDs and statuses only, never names, contents or the tokens. Standard library only.
 """
@@ -251,6 +254,31 @@ def check_feature_name(pr):
                       f"feature/{branch}, or GitHub will allow squashes into it.")
 
 
+def exists(path):
+    try:
+        github(path)
+        return True
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
+
+
+def release(pr, slug):
+    """Tag the merged feature's history and its squash, and make the release. What exists already is left alone."""
+    history = f"{slug}-work"
+    for tag, commit in ((history, pr["head"]["sha"]), (slug, pr["merge_commit_sha"])):
+        if not exists(f"git/ref/tags/{tag}"):
+            github("git/refs", "POST", {"ref": f"refs/tags/{tag}", "sha": commit})
+            print(f"Tagged {tag}")
+    if not exists(f"releases/tags/{slug}"):
+        title = re.sub(r"^:\w+:\s*", "", pr["title"])
+        link = f"[Every commit, from before the squash]({pr['base']['repo']['html_url']}/commits/{history})"
+        github("releases", "POST", {"tag_name": slug, "name": f"{slug}: {title}",
+                                    "body": f"{pr['body'] or ''}\n\n{link} · [Pull request]({pr['html_url']})".strip()})
+        print(f"Released {slug}")
+
+
 # --- Notion ---
 
 def status_of(page):
@@ -461,6 +489,8 @@ def main():
         merged_to_main = pr["merged"] and pr["base"]["ref"] == pr["base"]["repo"]["default_branch"]
         if merged_to_main or (action, label) == ("labeled", LIVE_LABEL):
             finish_sub_items(page)
+        if merged_to_main:
+            release(pr, slug_of(page))
     add_link(page, pr["html_url"])
     feature = feature_of(pr)    # a part that opens or closes can move its feature's ticket too
     if feature:

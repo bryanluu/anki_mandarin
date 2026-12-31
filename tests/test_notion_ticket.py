@@ -362,4 +362,48 @@ hub.prs[80] |= {"state": "closed"}
 run(80)
 assert hub.prs[81]["draft"]
 
+
+# A feature merged into main is tagged and released, once
+class Releases(GitHub):
+    def __init__(self, *prs):
+        super().__init__(*prs)
+        self.tags, self.releases = {}, {}
+
+    def __call__(self, path, method="GET", sent=None):
+        if path == "git/refs":
+            assert sent["ref"] not in self.tags
+            self.tags[sent["ref"]] = sent["sha"]
+        elif path == "releases":
+            assert f"refs/tags/{sent['tag_name']}" in self.tags    # or GitHub would tag the tip of main
+            self.releases[sent["tag_name"]] = sent
+        elif path.startswith(("git/ref/tags/", "releases/tags/")):
+            if path.replace("git/ref/", "refs/") not in self.tags and path.split("/")[-1] not in self.releases:
+                raise urllib.error.HTTPError(path, 404, "not found", None, None)
+        else:
+            return super().__call__(path, method, sent)
+
+
+def merged_pr(ref, base, merged=True):
+    made = whole_pr(90, ref, base, "closed", merged)
+    made["base"]["repo"]["html_url"] = "https://github.com/bryanluu/anki_mandarin"
+    return made | {"title": ":sparkles: Redesign", "body": "- One", "merge_commit_sha": "squash",
+                   "head": {"ref": ref, "sha": "tip"}}
+
+
+BOTH = {"refs/tags/AM-1-work": "tip", "refs/tags/AM-1": "squash"}
+for made, before, tags in (
+        (merged_pr(FEATURE, "main"), {}, BOTH), (merged_pr("AM-1_fix", "main"), {}, {}),
+        (merged_pr("AM-1_fix", "feature/AM-2_y"), {}, {}), (merged_pr(FEATURE, "main", False), {}, {}),
+        (merged_pr(FEATURE, "main"), {"refs/tags/AM-1-work": "older"}, BOTH | {"refs/tags/AM-1-work": "older"})):
+    nt.github = hub = Releases(made)
+    hub.tags = dict(before)
+    nt.notion = Notion(ticket("1", 1, "In review"))
+    for _ in range(2):    # the second time changes nothing
+        run(90)
+    assert hub.tags == tags, made["head"]["ref"]
+    assert list(hub.releases) == (["AM-1"] if tags else [])
+    if tags:
+        assert hub.releases["AM-1"]["name"] == "AM-1: Redesign"
+        assert "/commits/AM-1-work" in hub.releases["AM-1"]["body"]
+
 print("ok")
