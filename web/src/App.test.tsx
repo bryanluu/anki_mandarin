@@ -315,6 +315,7 @@ describe('App', () => {
     expect(sent.filter((m) => m.type === 'answer' && m.id === 21)).toEqual([])      // the lesson waits for Go on
     await user.click(within(end).getByRole('button', { name: /他的个人信息/ }))
     expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
+    expect(document.querySelector('.page-count')).toHaveTextContent('Reading · text 2 of 2')   // the text, not its 1 question
     await user.click(screen.getByRole('button', { name: 'Back to Reading' }))
     await user.click(screen.getByRole('button', { name: 'Go on to New words' }))
     expect(sent.at(-1)).toEqual({ type: 'answer', id: 21, text: '' })
