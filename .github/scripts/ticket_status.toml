@@ -7,7 +7,7 @@
 # Every status, spelled as in Notion.
 statuses = ["Backlog", "To-do", "Blocked", "In progress", "In review", "To roll out", "Done", "Won't do"]
 
-[events.being_worked_on]    # the pull request is a draft, or a reviewer asked for changes
+[events.being_worked_on]    # a draft, or a reviewer asked for changes, or a feature with an open pull request into it
 from = ["Backlog", "To-do", "In review"]
 to = "In progress"
 

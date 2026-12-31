@@ -98,8 +98,10 @@ def changes_requested(reviews, asked_again):
     return any(state == "CHANGES_REQUESTED" and who not in asked_again for who, state in verdicts.items())
 
 
-def event_of(pr, reviews, needs_rollout):
-    """The event in ticket_status.toml that the pull request's state amounts to, or None."""
+def event_of(pr, reviews, needs_rollout, open_parts=False):
+    """The event in ticket_status.toml that the pull request's state amounts to, or None.
+
+    open_parts: whether other pull requests are open into its branch, as with a fix to a feature being tested."""
     if "_main-into-" in pr["head"]["ref"]:
         return None
     if pr["merged"]:
@@ -108,7 +110,8 @@ def event_of(pr, reviews, needs_rollout):
     if pr["state"] == "closed":
         return None
     asked_again = {user["login"] for user in pr["requested_reviewers"]}
-    return "being_worked_on" if pr["draft"] or changes_requested(reviews, asked_again) else "ready_for_review"
+    unfinished = pr["draft"] or open_parts or changes_requested(reviews, asked_again)
+    return "being_worked_on" if unfinished else "ready_for_review"
 
 
 def next_status(now, event):
@@ -162,6 +165,21 @@ def finish_reviewing(pr, reviews):
                    for review in reviews if (review.get("submitted_at") or "") > since)
     if done:
         set_labels(pr, set(), {REVIEWING_LABEL})
+
+
+def has_open_parts(pr):
+    """Whether any pull request is open into this one's branch, if it is a feature."""
+    branch = pr["head"]["ref"]
+    return branch.startswith("feature/") and bool(github(f"pulls?state=open&base={urllib.parse.quote(branch)}"))
+
+
+def feature_of(pr):
+    """The open pull request of the feature that this one goes into, or None."""
+    branch, owner = pr["base"]["ref"], pr["base"]["repo"]["owner"]["login"]
+    if not branch.startswith("feature/"):
+        return None
+    found = github(f"pulls?state=open&head={owner}:{urllib.parse.quote(branch)}")
+    return github(f"pulls/{found[0]['number']}") if found else None
 
 
 # --- Notion ---
@@ -291,6 +309,14 @@ def finish_sub_items(feature):
             print(f"{slug_of(page)}: left as {status_of(page)}")
 
 
+def move_ticket(pr, reviews, page, rollout):
+    status = next_status(status_of(page), event_of(pr, reviews, rollout, has_open_parts(pr)))
+    if status:
+        set_status(page, status)
+    else:
+        print(f"{slug_of(page)}: stays {status_of(page)}")
+
+
 def main():
     number = os.environ["PR_NUMBER"]
     pr = github(f"pulls/{number}")
@@ -303,16 +329,16 @@ def main():
         rollout = sync_rollout(pr, page, label_removed=(action, label) == ("unlabeled", ROLLOUT_LABEL))
         if pr["state"] == "open" and size_of(page):
             set_labels(pr, {size_of(page)}, SIZE_LABELS.values())
-    status = next_status(status_of(page), event_of(pr, reviews, rollout))
-    if status:
-        set_status(page, status)
-    else:
-        print(f"{slug_of(page)}: stays {status_of(page)}")
+    move_ticket(pr, reviews, page, rollout)
     if pr["head"]["ref"].startswith("feature/"):
         merged_to_main = pr["merged"] and pr["base"]["ref"] == pr["base"]["repo"]["default_branch"]
         if merged_to_main or (action, label) == ("labeled", LIVE_LABEL):
             finish_sub_items(page)
     add_link(page, pr["html_url"])
+    feature = feature_of(pr)    # a part that opens or closes can move its feature's ticket too
+    if feature:
+        page = find_ticket(feature["head"]["ref"], feature["body"])
+        move_ticket(feature, github(f"pulls/{feature['number']}/reviews?per_page=100"), page, needs_rollout(page))
 
 
 if __name__ == "__main__":

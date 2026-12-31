@@ -1,4 +1,5 @@
 """The Notion ticket automation: which ticket a pull request belongs to, and the status it gets."""
+import os
 import sys
 import tomllib
 import urllib.error
@@ -43,6 +44,8 @@ assert nt.event_of(pr(), CHANGES + [review("COMMENTED")], False) == "being_worke
 assert nt.event_of(pr(), CHANGES + [review("APPROVED")], False) == "ready_for_review"
 assert nt.event_of(pr(asked=["bryan"]), CHANGES, False) == "ready_for_review"
 assert nt.event_of(pr(state="closed"), [], False) is None
+assert nt.event_of(pr(), [], False, open_parts=True) == "being_worked_on"
+assert nt.event_of(pr(**{"state": "closed", "merged": True}), [], False, open_parts=True) == "merged"
 MERGED = {"state": "closed", "merged": True}
 assert nt.event_of(pr(**MERGED), [], False) == "merged"
 assert nt.event_of(pr(**MERGED), [], True) == "merged_with_a_step_left"
@@ -191,5 +194,30 @@ for ticked, labelled, removed, needed, ticket_write, label_write in (
     page = ticket(A, 1, "In review", rollout=ticked)
     assert nt.sync_rollout({"number": 5, "labels": labels}, page, removed) is needed
     assert (len(writes), len(sent)) == (ticket_write, label_write)
+
+# A fix opened into a feature that is in review: the feature is In progress until the fix is merged
+def whole_pr(number, ref, base, state="open", merged=False):
+    return pr(ref, base, state, merged) | {"number": number, "labels": [], "body": "", "html_url": f"{URL}{number}",
+                                           "base": {"ref": base, "repo": {"default_branch": "main", "owner": BRYAN}}}
+
+
+FEATURE = "feature/AM-1_redesign"
+nt.notion = Notion(ticket("1", 1, "In review", subs="2"), ticket("2", 2, "To-do"))
+for state, merged, statuses in (("open", False, ["In progress", "In review"]),
+                                ("closed", True, ["In review", "To roll out"])):
+    prs = {60: whole_pr(60, FEATURE, "main"), 61: whole_pr(61, "AM-2_fix", FEATURE, state, merged)}
+
+    def github(path, method="GET", sent=None):
+        path = path.split("?")
+        if path[0] == "pulls":
+            side, branch = path[1].split("&")[1].split("=")
+            return [p for p in prs.values() if p["state"] == "open" and p[side]["ref"] == branch.split(":")[-1]]
+        return [] if path[0].endswith("/reviews") else prs[int(path[0].split("/")[1])]
+
+    nt.github = github
+    for number in (61, 60):    # the feature's own events agree with the fix's
+        os.environ["PR_NUMBER"] = str(number)
+        nt.main()
+        assert [nt.status_of(nt.notion.tickets[i]) for i in "12"] == statuses, (state, number)
 
 print("ok")
