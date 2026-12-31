@@ -2206,7 +2206,7 @@
       {
         "text_index": 1,
         "text_type": "dialogue",
-        "scene": "在家里，白家月躺在床上给李文打电话。At home, Bai Jiayue was lying in bed, on the phone with Li Wen.",
+        "scene": "在家里，白家月躺在床上给李文打电话。",
         "grammar": {
           "name": "厉害",
           "type": "Adjective",
@@ -2288,7 +2288,7 @@
       {
         "text_index": 2,
         "text_type": "dialogue",
-        "scene": "在医院大厅，李文帮白家月办理看病手续。In the hospital lobby, Li Wen was helping Bai Jiayue register to see a doctor.",
+        "scene": "在医院大厅，李文帮白家月办理看病手续。",
         "grammar": {
           "name": "(没)有什么(好)×的",
           "type": "Fixed Pattern",
@@ -3506,7 +3506,7 @@
       {
         "text_index": 1,
         "text_type": "dialogue",
-        "scene": "在餐馆里，李文给白家月过生日。At a restaurant, Li Wen was celebrating Bai Jiayue's birthday.",
+        "scene": "在餐馆里，李文给白家月过生日。",
         "grammar": {
           "name": "紧缩复句 “不……也……”",
           "type": "Contracted Complex Sentence",
@@ -3617,7 +3617,7 @@
       {
         "text_index": 2,
         "text_type": "dialogue",
-        "scene": "在家里，王一雪和刘明谈论王一飞和杨同乐的婚姻。At home, Wang Yixue and Liu Ming were talking about Wang Yifei and Yang Tongle's marriage.",
+        "scene": "在家里，王一雪和刘明谈论王一飞和杨同乐的婚姻。",
         "grammar": {
           "name": "转折复句 “尽管……，但是/可是……”",
           "type": "Adversative Complex Sentence",
