@@ -23,6 +23,6 @@ to = "Done"
 from = ["Backlog", "To-do", "Blocked", "In progress", "In review"]
 to = "To roll out"
 
-[events.feature_live]    # for each sub-item of a feature that is merged into main or labelled 🧪 live
+[events.feature_live]    # for each sub-item of a feature that is merged into main or labelled 🧪 Currently Live
 from = ["To roll out"]    # one that needs a rollout of its own gets no event
 to = "Done"

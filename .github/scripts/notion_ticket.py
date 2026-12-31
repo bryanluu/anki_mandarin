@@ -10,9 +10,9 @@ bring main into a feature.
 Needing a rollout is marked by the "Needs rollout" checkbox on the ticket or the label on the pull request. Either
 one sets the other; to unmark it, remove the label.
 
-Bryan adds 👀 reviewing while he reads a pull request, so agents hold their pushes. It comes off by itself once he
-submits a review, or the pull request is merged or closed. An open one also gets a size label, copied from the
-ticket's Attention. The merge method is still labelled by hand.
+Bryan adds 👀 Review started while he reads a pull request, so agents hold their pushes. It comes off by itself once he
+submits a review, or the pull request is merged or closed. An open one also gets a label for how to merge it,
+squash into main and a merge commit into anything else, and one for its size, copied from the ticket's Attention.
 
 Every run reads the current state from GitHub and Notion, so running it twice is safe. The repo and its logs are
 public: print ticket IDs and statuses only, never names, contents or the tokens. Standard library only.
@@ -30,9 +30,10 @@ from pathlib import Path
 TICKETS = "7a63e422-3bc6-49b1-b409-ccf5f99151fc"    # the Tickets data source
 ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a missing one counts as unticked
 ROLLOUT_LABEL = "🚀 Needs rollout"
-LIVE_LABEL = "🧪 live"
-REVIEWING_LABEL = "👀 reviewing"
+LIVE_LABEL = "🧪 Currently Live"
+REVIEWING_LABEL = "👀 Review started"
 AGENT = "🤖"    # starts everything agents post, as they use Bryan's account
+SQUASH_LABEL, MERGE_LABEL = "🔖 Squash", "🔀 Merge commit"
 SIZE_LABELS = {"XS": "🪶 XS", "S": "☕ S", "M": "🍱 M", "L": "🎬 L", "XL": "🧳 XL"}    # by the ticket's Attention
 LINKS_HEADING = "Notes / Links"
 EVENTS = tomllib.loads(Path(__file__).with_name("ticket_status.toml").read_text(encoding="utf-8"))["events"]
@@ -114,6 +115,11 @@ def event_of(pr, reviews, needs_rollout, open_parts=False):
     return "being_worked_on" if unfinished else "ready_for_review"
 
 
+def merge_label(pr):
+    """How to merge it: the rulesets allow only squashes into main, and only merge commits into feature branches."""
+    return SQUASH_LABEL if pr["base"]["ref"] == pr["base"]["repo"]["default_branch"] else MERGE_LABEL
+
+
 def next_status(now, event):
     """The status the event moves the ticket to, or None to leave it alone."""
     return EVENTS[event]["to"] if event and now in EVENTS[event]["from"] else None
@@ -155,7 +161,7 @@ def labelled_at(pr, label):
 
 
 def finish_reviewing(pr, reviews):
-    """Take 👀 reviewing off if the pull request is closed, or Bryan submitted a review after adding it."""
+    """Take 👀 Review started off if the pull request is closed, or Bryan submitted a review after adding it."""
     if REVIEWING_LABEL not in [label["name"] for label in pr["labels"]]:
         return
     done = pr["state"] != "open"
@@ -321,7 +327,9 @@ def main():
     number = os.environ["PR_NUMBER"]
     pr = github(f"pulls/{number}")
     reviews = github(f"pulls/{number}/reviews?per_page=100")
-    finish_reviewing(pr, reviews)    # first, as it needs no ticket
+    finish_reviewing(pr, reviews)    # this and the merge label need no ticket, so they come first
+    if pr["state"] == "open":
+        set_labels(pr, {merge_label(pr)}, {SQUASH_LABEL, MERGE_LABEL})
     page = find_ticket(pr["head"]["ref"], pr["body"])
     action, label = os.environ.get("ACTION"), os.environ.get("LABEL")
     rollout = False

@@ -1,5 +1,5 @@
 # Keeps the Notion ticket of a pull request up to date: its status, and a link to the pull request.
-# It also sets the pull request's size label, and takes 👀 reviewing off once Bryan submits a review.
+# It also sets the pull request's merge and size labels, and takes 👀 Review started off once Bryan submits a review.
 # The rules are in .github/scripts/ticket_status.toml, and notion_ticket.py next to it applies them.
 name: Notion ticket
 
@@ -27,7 +27,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event_name != 'pull_request_review' || github.event.action == 'dismissed' || github.event.review.state == 'changes_requested' || github.event.review.user.login == github.repository_owner) &&
-       (!github.event.label || contains(fromJSON('["🧪 live", "🚀 Needs rollout"]'), github.event.label.name)))
+       (!github.event.label || contains(fromJSON('["🧪 Currently Live", "🚀 Needs rollout"]'), github.event.label.name)))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # One run at a time per pull request. Each run reads the current state, so a skipped one loses nothing.
