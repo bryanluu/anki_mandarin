@@ -227,11 +227,11 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
     </p>
   )
 
-  /** Where a question stands: n/total of its section's questions, or in a section of texts (Reading), which text
-   *  it's on, since each text is its own page and has its own questions. */
+  /** Where a question stands: n/total of its section's questions, or in a section of texts (Reading) both counts,
+   *  since each text is its own page with its own questions: "Reading 1/2, Question 2/2". */
   const count = (p: Page) => {
     const item = ITEMS.includes(shown) ? itemPages(entries).find((q) => q.entries.some((e) => e.kind === 'start' && e.exercise === p.exercise)) : null
-    return item ? `· text ${item.n} of ${item.total}` : `${p.exercise.n}/${p.exercise.total}`
+    return item ? `${item.n}/${item.total}, Question ${p.exercise.n}/${p.exercise.total}` : `${p.exercise.n}/${p.exercise.total}`
   }
   /** One question on its own page: its lines, its card while it's asked, its verdict and Next once judged. */
   const page = (p: Page, n: number, again: boolean) => {

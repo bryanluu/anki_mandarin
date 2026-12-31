@@ -293,29 +293,40 @@ describe('App', () => {
     render(<App backend={backend} />)
     const pause = (id: number, text: string) => ({ ...question, id, section: 'reading', text, choices: [],
       buttons: [{ label: 'continue', send: '', key: 'Enter' }, { label: '⏹ stop', send: ':q', key: ':q' }] }) as ServerEvent
-    const text = (n: number, q: string, verdict: ResultData['verdict'], answer: string) => [
+    const text = (n: number, q: string, verdict: ResultData['verdict'], answer: string, questions = 1) => [
       { type: 'item', section: 'reading', n, total: 2, title: `课文${n}`, kind: 'text' },
-      { type: 'question', section: 'reading', text: null, kind: 'mcq', title: 'Comprehension', n: 1, total: 1, warmup: false, bag: [],
+      { type: 'question', section: 'reading', text: null, kind: 'mcq', title: 'Comprehension', n: 1, total: questions, warmup: false, bag: [],
         q, options: [answer.slice(3), '洗碗的时候'] },
       { ...question, id: n * 10, section: 'reading', text: 'Letter (A-D)', choices: ['A', 'B'] },
       { type: 'answered', id: n * 10, text: 'A' },
       { type: 'result', section: 'reading', verdict, how: 'exact', yours: 'A', answer, better: '', reason: '', why: '', clean: false, claimed_clean: false },
     ] as ServerEvent[]
+    const ask2 = (n: number) => [                                                     // a text's second question
+      { type: 'question', section: 'reading', text: null, kind: 'mcq', title: 'Comprehension', n: 2, total: 2, warmup: false, bag: [],
+        q: '谁给A打电话？', options: ['陌生人', '朋友'] },
+      { ...question, id: n * 10 + 5, section: 'reading', text: 'Letter (A-D)', choices: ['A', 'B'] },
+      { type: 'answered', id: n * 10 + 5, text: 'A' },
+      { type: 'result', section: 'reading', verdict: 'good', how: 'exact', yours: 'A', answer: 'A. 陌生人', better: '', reason: '', why: '',
+        clean: false, claimed_clean: false },
+    ] as ServerEvent[]
     await play({ type: 'started' }, { type: 'section', key: 'reading' }, ...text(1, '乙的手指是怎么受伤的？', 'good', 'A. 切菜的时候'),
       pause(11, 'Press Enter for text 2'))
     await user.click(screen.getByRole('button', { name: /^Text 2/ }))               // between texts: on at once, as before
     expect(sent.at(-1)).toEqual({ type: 'answer', id: 11, text: '' })
-    await play({ type: 'answered', id: 11, text: '' }, ...text(2, '为什么A总接到陌生电话？', 'bad', 'A. 他的个人信息可能被卖了'),
-      pause(21, 'Press Enter for the next section'))
+    await play({ type: 'answered', id: 11, text: '' }, ...text(2, '为什么A总接到陌生电话？', 'bad', 'A. 他的个人信息可能被卖了', 2),
+      ...ask2(2), pause(21, 'Press Enter for the next section'))
     await user.click(screen.getByRole('button', { name: /^Reading summary/ }))     // the last text: its summary first
     const end = screen.getByRole('region', { name: 'Reading done' })
-    expect(end).toHaveTextContent('1 of 2 right')
+    expect(end).toHaveTextContent('2 of 3 right')
     expect(within(end).getByText('切菜的时候')).toBeInTheDocument()                  // the answer, without its letter
     expect(within(end).getByText('他的个人信息…')).toBeInTheDocument()
     expect(sent.filter((m) => m.type === 'answer' && m.id === 21)).toEqual([])      // the lesson waits for Go on
     await user.click(within(end).getByRole('button', { name: /他的个人信息/ }))
     expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
-    expect(document.querySelector('.page-count')).toHaveTextContent('Reading · text 2 of 2')   // the text, not its 1 question
+    expect(document.querySelector('.page-count')).toHaveTextContent('Reading 2/2, Question 1/2')   // its text, then its place in it
+    await user.click(screen.getByRole('button', { name: 'Back to Reading' }))
+    await user.click(within(screen.getByRole('region', { name: 'Reading done' })).getByRole('button', { name: /陌生人/ }))
+    expect(document.querySelector('.page-count')).toHaveTextContent('Reading 2/2, Question 2/2')
     await user.click(screen.getByRole('button', { name: 'Back to Reading' }))
     await user.click(screen.getByRole('button', { name: 'Go on to New words' }))
     expect(sent.at(-1)).toEqual({ type: 'answer', id: 21, text: '' })
