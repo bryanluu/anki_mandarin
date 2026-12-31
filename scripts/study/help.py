@@ -21,7 +21,7 @@ ANSWERING = [
     ("?", "alone, at a blank or after the grammar: show the pinyin"),
     ("?word", "look a word or sentence up, then back to the question"),
     ("word", "at a multiple-choice question or a pause, Chinese alone looks it up"),
-    ("ok", "at a correction question: the sentence is already right (also 对, 没问题)"),
+    ("ok", "at a correction question: the sentence is already correct (also 对, 没问题)"),
     ("!", "flag a bad question; it isn't counted"),
     ("??question", "ask the tutor"),
     (":help", "this page"),

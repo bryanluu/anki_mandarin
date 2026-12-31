@@ -409,7 +409,7 @@ describe('App', () => {
     expect(sent).toContainEqual({ type: 'keep', word: '出行', keep: true })
     await play({ type: 'kept', word: '出行', keep: true })
     expect(within(card).getByRole('checkbox', { name: 'Make a card for it at the end of the lesson' })).toBeChecked()
-    await user.click(within(card).getByRole('button', { name: 'Back to the question' }))
+    await user.click(within(card).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     await play({ type: 'lookup', text: '我想出行', result: { kind: 'phrase', text: '我想出行', translation: 'I want to travel.',
       words: [{ word: '想', pinyin: 'xiǎng', gloss: 'want' }] } })
@@ -687,7 +687,7 @@ describe('App', () => {
 
 
 
-  it('takes O as "It’s already right", when no text box is focused', async () => {
+  it('takes O as "It’s already correct", when no text box is focused', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()
     location.hash = '#lesson'
@@ -701,7 +701,7 @@ describe('App', () => {
     await vi.waitFor(() => expect(sent.filter((m) => m.type === 'answer')).toEqual([{ type: 'answer', id: 1, text: 'ok' }]))
   })
 
-  it('takes ok, or the sentence left as it was, as "already right", and answers a reply in its missing line', async () => {
+  it('takes ok, or the sentence left as it was, as "already correct", and answers a reply in its missing line', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()
     location.hash = '#lesson'

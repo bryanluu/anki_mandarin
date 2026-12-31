@@ -519,7 +519,6 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 body:has(.lookup-side) .app { padding-right: min(380px, 100vw); }
 body:has(.lookup-side) .app.with-tutor { padding-right: 760px; }
 body:has(.app.with-tutor) .lookup-side { right: min(380px, 100vw); }
-.lookup-actions { margin-top: auto; padding-top: 1rem; display: flex; gap: 0.6rem; flex-wrap: wrap; }
 .lookup-banner { margin: 0.8rem 0 0; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--mark-bg); line-height: 1.45; }
 .lookup-banner.lookup-keep { margin-top: 0.8rem; min-height: 44px; }
 .word-icon { flex: none; align-self: center; }

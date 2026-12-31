@@ -12,7 +12,7 @@ const drafts = new Map<string, string[]>()
 
 const CJK = /[\u3400-\u9fff]/
 const TYPED = ['fill', 'cloze', 'reply', 'translate', 'fix']
-/** Typed in a correction: the sentence is already right (exercises.NO_CHANGE). */
+/** Typed in a correction: the sentence is already correct (exercises.NO_CHANGE). */
 const NO_CHANGE = new Set(['ok', 'okay', 'correct', 'fine', 'none', 'no', 'nothing', '-', '0', '对', '没错', '没问题', '没有错'])
 const squash = (s: string) => s.toLowerCase().replace(/[\s\p{P}]/gu, '')
 
@@ -124,7 +124,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
         : kind === 'rearrange' ? 'Use every piece.' : 'Type your answer first.')
       return
     }
-    if (kind === 'fix' && (NO_CHANGE.has(squash(answerText)) || squash(answerText) === squash(start))) return send('ok')   // already right
+    if (kind === 'fix' && (NO_CHANGE.has(squash(answerText)) || squash(answerText) === squash(start))) return send('ok')   // already correct
     if (['reply', 'translate', 'fix'].includes(kind) && !CJK.test(answerText)) return setProblem('Answer in Chinese.')
     setProblem(null)
     if (TYPED.includes(kind) && onDictation) {
@@ -307,7 +307,7 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
       {asking && !waiting && (
         <div className="actions">
           {kind !== 'mcq' && <button className="primary" onClick={check} data-key="Enter">Check <Key k="Enter" /></button>}
-          {kind === 'fix' && <button onClick={() => send('ok')} data-key="O" aria-keyshortcuts="O">It’s already right <Key k="O" /></button>}
+          {kind === 'fix' && <button onClick={() => send('ok')} data-key="O" aria-keyshortcuts="O">It’s already correct <Key k="O" /></button>}
           {kind === 'rearrange' && placed.length > 0 && <button onClick={() => setPlaced([])}>Start again</button>}
           <button onClick={() => send('')} data-key="S" aria-keyshortcuts="S">Skip <Key k="S" /></button>
           <span className="spacer" />
