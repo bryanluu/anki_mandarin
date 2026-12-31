@@ -220,4 +220,192 @@ for state, merged, statuses in (("open", False, ["In progress", "In review"]),
         nt.main()
         assert [nt.status_of(nt.notion.tickets[i]) for i in "12"] == statuses, (state, number)
 
+
+# Milestones: Doing once a ticket starts, and one ticket to check the outcome once all are finished
+class Milestones(Notion):
+    """A pretend Notion with one milestone, "m", that all the tickets are in."""
+
+    def __init__(self, status, start, *tickets):
+        super().__init__(*[self.joined(t, "bryan") for t in tickets])
+        self.milestone = {"id": "m", "properties": {
+            "Status": {"select": status and {"name": status}}, "Start date": {"date": start},
+            "Slug": {"formula": {"string": "AM-M1"}}, "Project": {"relation": [{"id": "p"}]}}}
+
+    @staticmethod
+    def joined(page, creator):
+        page["properties"]["Milestone"] = {"relation": [{"id": "m"}]}
+        return page | {"created_by": {"id": creator}}
+
+    def __call__(self, method, path, body=None):
+        if path == "pages/m":
+            if method == "PATCH":
+                self.milestone["properties"] |= body["properties"]
+            return self.milestone
+        if path == "users/me":
+            return {"id": "integration"}
+        if path == "pages":
+            made = body["properties"]
+            assert made["Milestone"] == {"relation": [{"id": "m"}]} and made["Project"] == {"relation": [{"id": "p"}]}
+            new = ticket(f"n{len(self.tickets)}", 90, made["Status"]["status"]["name"])
+            self.tickets[new["id"]] = self.joined(new, "integration")
+            return new
+        if "relation" in (body or {}).get("filter", {}):    # two pages of results, to test paging
+            found, second = list(self.tickets.values()), "start_cursor" in body
+            return {"results": found[1:] if second else found[:1], "has_more": not second, "next_cursor": "2"}
+        return super().__call__(method, path, body)
+
+
+STARTED_ON = {"start": "2026-12-01"}
+for before, start, statuses, after, checks in (
+        ("To Do", None, ("In progress", "To-do"), "Doing", 0), (None, None, ("In review", "To-do"), "Doing", 0),
+        ("To Do", STARTED_ON, ("In progress", "To-do"), "Doing", 0), ("To Do", None, ("To-do", "To-do"), "To Do", 0),
+        ("To Do", None, ("Won't do", "To-do"), "To Do", 0), ("Doing", STARTED_ON, ("Done", "To roll out"), "Doing", 0),
+        ("Doing", STARTED_ON, ("Done", "Won't do"), "Doing", 1), ("To Do", None, ("Done", "Done"), "Doing", 1),
+        ("Done", STARTED_ON, ("Done", "Done"), "Done", 0), ("Done", STARTED_ON, ("In progress", "Done"), "Done", 0)):
+    nt.notion = Milestones(before, start, ticket("1", 1, statuses[0]), ticket("2", 2, statuses[1]))
+    for _ in range(2):    # the second time changes nothing
+        nt.update_milestone(nt.notion.tickets["1"])
+    now = nt.notion.milestone["properties"]
+    assert (now["Status"]["select"] or {}).get("name") == after, (before, statuses)
+    assert bool(now["Start date"]["date"]) == (after != "To Do") and (not start or now["Start date"]["date"] == start)
+    made = [t for t in nt.notion.tickets.values() if t["created_by"]["id"] == "integration"]
+    assert len(made) == checks, (before, statuses)
+    if made:    # and once Bryan has finished the check, there isn't another
+        made[0]["properties"]["Status"] = {"status": {"name": "Done"}}
+        nt.update_milestone(nt.notion.tickets["1"])
+        assert len(nt.notion.tickets) == 3
+
+# A feature must be named like one. Each case: its pull requests (head, base), the one checked, and whether it fails
+for branches, checked, fails in (
+        ([("AM-9_round-2", "main"), ("AM-10_x", "AM-9_round-2")], 0, True),    # AM-189: seen from the feature
+        ([("AM-9_round-2", "main"), ("AM-10_x", "AM-9_round-2")], 1, True),    # and from the one into it
+        ([("feature/AM-9_y", "main"), ("AM-10_x", "feature/AM-9_y")], 0, False),
+        ([("feature/AM-9_y", "main"), ("AM-10_x", "feature/AM-9_y")], 1, False),
+        ([("AM-10_x", "feature/AM-9_y"), ("AM-11_z", "AM-10_x")], 1, False),    # a chain inside a feature
+        ([("AM-10_x", "main")], 0, False)):
+    prs = [whole_pr(70 + i, head, base) for i, (head, base) in enumerate(branches)]
+
+    def github(path):
+        wanted = dict(part.split("=") for part in path.split("?")[1].split("&"))
+        return [p for p in prs if p["base"]["ref"] == wanted.get("base", p["base"]["ref"])
+                and p["head"]["ref"] == wanted.get("head", p["head"]["ref"]).split(":")[-1]]
+
+    nt.github = github
+    try:
+        nt.check_feature_name(prs[checked])
+        failed = False
+    except nt.Problem as error:
+        failed = "Call it feature/AM-9_round-2" in str(error)
+    assert failed == fails, (branches, checked)
+
+
+# A chain: #81 goes into #80's branch, which goes into a feature
+class GitHub:
+    """A pretend GitHub that keeps pull requests and their draft changes."""
+
+    def __init__(self, *prs):
+        self.prs, self.events = {p["number"]: p | {"node_id": p["number"]} for p in prs}, {p["number"]: [] for p in prs}
+
+    def __call__(self, path, method="GET", sent=None):
+        path, _, query = path.partition("?")
+        kind, *rest = path.split("/")
+        if kind == "issues":
+            return self.events[int(rest[0])] if "page=1" in query else []
+        if rest:
+            return [] if rest[1:] else self.prs[int(rest[0])]
+        wanted = dict(part.split("=") for part in query.split("&"))
+        return [p for p in self.prs.values() if p["state"] == "open"
+                and p["base"]["ref"] == wanted.get("base", p["base"]["ref"])
+                and p["head"]["ref"] == wanted.get("head", p["head"]["ref"]).split(":")[-1]]
+
+    def change(self, number, draft, who):
+        self.prs[number] = self.prs[number] | {"draft": draft}
+        self.events[number].append({"event": "convert_to_draft" if draft else "ready_for_review", "actor": {"login": who}})
+
+    def graphql(self, url, headers, method, body):
+        self.change(body["variables"]["id"], "convertPullRequestToDraft" in body["query"], nt.BOT)
+        return {"data": {}}
+
+
+def run(number):
+    os.environ["PR_NUMBER"] = str(number)
+    nt.main()
+
+
+os.environ["GITHUB_TOKEN"] = "pretend"
+for moved, by_agent in ((False, False), (True, False), (False, True)):    # has GitHub moved #81 yet; did an agent draft it
+    hub = GitHub(whole_pr(80, "AM-2_first", "feature/AM-1_f"), whole_pr(81, "AM-3_second", "AM-2_first"),
+                 whole_pr(82, "AM-4_third", "AM-3_second"))
+    nt.github, nt.call = hub, hub.graphql
+    nt.notion = Notion(ticket("2", 2, "To-do"), ticket("3", 3, "To-do"), ticket("4", 4, "To-do"))
+    for number in (80, 81, 82):
+        run(number)
+    assert [hub.prs[n]["draft"] for n in (80, 81, 82)] == [False, True, True]
+    assert [nt.status_of(nt.notion.tickets[i]) for i in "234"] == ["In review", "In progress", "In progress"]
+    hub.change(81, False, "bryanluu")    # marked ready too early: back to a draft
+    run(81)
+    assert hub.prs[81]["draft"]
+    if by_agent:
+        hub.change(81, False, "bryanluu")
+        hub.change(81, True, "bryanluu")
+    hub.prs[80] |= {"state": "closed", "merged": True}
+    if moved:
+        hub.prs[81]["base"] = hub.prs[80]["base"]
+    run(80)
+    assert [hub.prs[n]["draft"] for n in (81, 82)] == [by_agent, True]
+    assert nt.status_of(nt.notion.tickets["3"]) == ("In progress" if by_agent else "In review")
+
+# Closed without merging: the next one still holds its changes, so it stays a draft
+hub = GitHub(whole_pr(80, "AM-2_first", "feature/AM-1_f"), whole_pr(81, "AM-3_second", "AM-2_first"))
+nt.github, nt.call = hub, hub.graphql
+nt.notion = Notion(ticket("2", 2, "To-do"), ticket("3", 3, "To-do"))
+run(81)
+hub.prs[80] |= {"state": "closed"}
+run(80)
+assert hub.prs[81]["draft"]
+
+
+# A feature merged into main is tagged and released, once
+class Releases(GitHub):
+    def __init__(self, *prs):
+        super().__init__(*prs)
+        self.tags, self.releases = {}, {}
+
+    def __call__(self, path, method="GET", sent=None):
+        if path == "git/refs":
+            assert sent["ref"] not in self.tags
+            self.tags[sent["ref"]] = sent["sha"]
+        elif path == "releases":
+            assert f"refs/tags/{sent['tag_name']}" in self.tags    # or GitHub would tag the tip of main
+            self.releases[sent["tag_name"]] = sent
+        elif path.startswith(("git/ref/tags/", "releases/tags/")):
+            if path.replace("git/ref/", "refs/") not in self.tags and path.split("/")[-1] not in self.releases:
+                raise urllib.error.HTTPError(path, 404, "not found", None, None)
+        else:
+            return super().__call__(path, method, sent)
+
+
+def merged_pr(ref, base, merged=True):
+    made = whole_pr(90, ref, base, "closed", merged)
+    made["base"]["repo"]["html_url"] = "https://github.com/bryanluu/anki_mandarin"
+    return made | {"title": ":sparkles: Redesign", "body": "- One", "merge_commit_sha": "squash",
+                   "head": {"ref": ref, "sha": "tip"}}
+
+
+BOTH = {"refs/tags/AM-1-work": "tip", "refs/tags/AM-1": "squash"}
+for made, before, tags in (
+        (merged_pr(FEATURE, "main"), {}, BOTH), (merged_pr("AM-1_fix", "main"), {}, {}),
+        (merged_pr("AM-1_fix", "feature/AM-2_y"), {}, {}), (merged_pr(FEATURE, "main", False), {}, {}),
+        (merged_pr(FEATURE, "main"), {"refs/tags/AM-1-work": "older"}, BOTH | {"refs/tags/AM-1-work": "older"})):
+    nt.github = hub = Releases(made)
+    hub.tags = dict(before)
+    nt.notion = Notion(ticket("1", 1, "In review"))
+    for _ in range(2):    # the second time changes nothing
+        run(90)
+    assert hub.tags == tags, made["head"]["ref"]
+    assert list(hub.releases) == (["AM-1"] if tags else [])
+    if tags:
+        assert hub.releases["AM-1"]["name"] == "AM-1: Redesign"
+        assert "/commits/AM-1-work" in hub.releases["AM-1"]["body"]
+
 print("ok")

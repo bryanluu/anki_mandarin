@@ -14,6 +14,19 @@ Bryan adds 👀 Review Started while he reads a pull request, so agents hold the
 submits a review, or the pull request is merged or closed. An open one also gets a size label, copied from the
 ticket's Attention.
 
+In a chain, where a pull request goes into another one's branch, only the earliest can be ready. The others are made
+drafts, which can't be merged. When the one before is merged, the next is made ready again, but only if it was this
+script that made it a draft: one an agent left as a draft isn't finished.
+
+A branch that has pull requests into it and goes into main is a feature, so it must be called feature/... or the
+merge-commits-only rule on GitHub doesn't cover it. If it isn't, the check fails, after updating the ticket.
+
+The ticket's milestone follows it: Doing, from today, once a ticket has started. When all its tickets are finished it
+gets one more, for Bryan to check that the milestone's outcome works. Only Bryan sets a milestone to Done.
+
+A feature merged into main is a release, named after its ticket. The squash leaves one commit on main, so AM-170-work
+marks the last commit of the branch, which keeps its whole history after the branch is deleted. AM-170 marks the squash.
+
 Every run reads the current state from GitHub and Notion, so running it twice is safe. The repo and its logs are
 public: print ticket IDs and statuses only, never names, contents or the tokens. Standard library only.
 """
@@ -25,17 +38,23 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 TICKETS = "7a63e422-3bc6-49b1-b409-ccf5f99151fc"    # the Tickets data source
+STARTED = ("In progress", "In review", "To roll out", "Done")
+FINISHED = ("Done", "Won't do")
+CHECK_TITLE = "Check that the milestone's outcome works"
 ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a missing one counts as unticked
 ROLLOUT_LABEL = "🚀 Needs Rollout"
 LIVE_LABEL = "🧪 Currently Live"
 REVIEWING_LABEL = "👀 Review Started"
+BOT = "github-actions[bot]"    # who this script is on GitHub
 AGENT = "🤖"    # starts everything agents post, as they use Bryan's account
 SIZE_LABELS = {"XS": "🪶 XS", "S": "☕ S", "M": "🍱 M", "L": "🎬 L", "XL": "🧳 XL"}    # by the ticket's Attention
 LINKS_HEADING = "Notes / Links"
 EVENTS = tomllib.loads(Path(__file__).with_name("ticket_status.toml").read_text(encoding="utf-8"))["events"]
+FEATURE_PREFIXES = ("feature/", "milestone/")    # the names GitHub's merge-commits-only rule covers
 BRANCH = re.compile(r"(?:feature/)?([A-Z]{2,}-(\d+))_(.+)")
 NOTION_LINK = re.compile(r"https://(?:app\.notion\.com|(?:www\.)?notion\.so)/[^\s)>\]?#]*?([0-9a-f]{32})(?![0-9a-f])")
 
@@ -143,15 +162,18 @@ def set_labels(pr, wanted, group):
         print("Labels:", *[f"+{label}" for label in sorted(add)], *[f"-{label}" for label in sorted(remove)])
 
 
+def events_of(pr):
+    """What happened to the pull request, oldest first."""
+    events, page = [], 1
+    while len(events) == 100 * (page - 1):
+        events += github(f"issues/{pr['number']}/events?per_page=100&page={page}")
+        page += 1
+    return events
+
+
 def labelled_at(pr, label):
     """When the label was last added, or "" if that isn't known."""
-    times, page = [""], 1
-    while True:
-        events = github(f"issues/{pr['number']}/events?per_page=100&page={page}")
-        times += [e["created_at"] for e in events if e["event"] == "labeled" and e["label"]["name"] == label]
-        if len(events) < 100:
-            return max(times)
-        page += 1
+    return max([""] + [e["created_at"] for e in events_of(pr) if e["event"] == "labeled" and e["label"]["name"] == label])
 
 
 def finish_reviewing(pr, reviews):
@@ -182,6 +204,81 @@ def feature_of(pr):
     return github(f"pulls/{found[0]['number']}") if found else None
 
 
+def waits_its_turn(pr):
+    """Whether it goes into the branch of another open pull request, rather than into main or a feature."""
+    branch, owner = pr["base"]["ref"], pr["base"]["repo"]["owner"]["login"]
+    if branch == pr["base"]["repo"]["default_branch"] or branch.startswith(FEATURE_PREFIXES):
+        return False
+    return bool(github(f"pulls?state=open&head={owner}:{urllib.parse.quote(branch)}"))
+
+
+def held_by_us(pr):
+    """Whether it is a draft because this script made it one."""
+    if not pr["draft"]:
+        return False
+    drafted = [e for e in events_of(pr) if e["event"] == "convert_to_draft"]
+    return bool(drafted) and (drafted[-1]["actor"] or {}).get("login") == BOT
+
+
+def set_draft(pr, draft):
+    """Make it a draft or ready, and return its new state. Only GitHub's GraphQL API can do this."""
+    change = "convertPullRequestToDraft" if draft else "markPullRequestReadyForReview"
+    query = f"mutation($id: ID!) {{ {change}(input: {{pullRequestId: $id}}) {{ pullRequest {{ isDraft }} }} }}"
+    reply = call("https://api.github.com/graphql", {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"},
+                 "POST", {"query": query, "variables": {"id": pr["node_id"]}})
+    if reply.get("errors"):
+        raise Problem(f"GitHub refused to make #{pr['number']} {'a draft' if draft else 'ready'}: "
+                      f"{reply['errors'][0]['message']}")
+    print(f"#{pr['number']}: {'made a draft, as the one before it is open' if draft else 'ready, as it is its turn'}")
+    return github(f"pulls/{pr['number']}")
+
+
+def next_in_chain(pr):
+    """The pull requests to make ready now that this one is merged. GitHub may or may not have moved them yet."""
+    branches = (pr["head"]["ref"], pr["base"]["ref"])
+    found = {p["number"]: p for b in branches for p in github(f"pulls?state=open&base={urllib.parse.quote(b)}")}
+    return [p for p in found.values() if held_by_us(p) and not waits_its_turn(p)]
+
+
+def check_feature_name(pr):
+    """Raise Problem if this pull request shows that a branch is a feature without being named like one."""
+    main_branch = pr["base"]["repo"]["default_branch"]
+    into_main = pr["base"]["ref"] == main_branch
+    branch = pr["head" if into_main else "base"]["ref"]    # the one that could be a feature
+    if pr["state"] != "open" or branch.startswith(FEATURE_PREFIXES):
+        return
+    quoted, owner = urllib.parse.quote(branch), pr["base"]["repo"]["owner"]["login"]
+    other_side = f"base={quoted}" if into_main else f"head={owner}:{quoted}&base={urllib.parse.quote(main_branch)}"
+    if github(f"pulls?state=open&{other_side}"):
+        raise Problem(f"{branch} goes into {main_branch} and has pull requests into it, so it's a feature. Call it "
+                      f"feature/{branch}, or GitHub will allow squashes into it.")
+
+
+def exists(path):
+    try:
+        github(path)
+        return True
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return False
+        raise
+
+
+def release(pr, slug):
+    """Tag the merged feature's history and its squash, and make the release. What exists already is left alone."""
+    history = f"{slug}-work"
+    for tag, commit in ((history, pr["head"]["sha"]), (slug, pr["merge_commit_sha"])):
+        if not exists(f"git/ref/tags/{tag}"):
+            github("git/refs", "POST", {"ref": f"refs/tags/{tag}", "sha": commit})
+            print(f"Tagged {tag}")
+    if not exists(f"releases/tags/{slug}"):
+        title = re.sub(r"^:\w+:\s*", "", pr["title"])
+        link = f"[Every commit, from before the squash]({pr['base']['repo']['html_url']}/commits/{history})"
+        github("releases", "POST", {"tag_name": slug, "name": f"{slug}: {title}",
+                                    "body": f"{pr['body'] or ''}\n\n{link} · [Pull request]({pr['html_url']})".strip()})
+        print(f"Released {slug}")
+
+
 # --- Notion ---
 
 def status_of(page):
@@ -205,6 +302,59 @@ def set_status(page, status):
     before = status_of(page)
     notion("PATCH", f"pages/{page['id']}", {"properties": {"Status": {"status": {"name": status}}}})
     print(f"{slug_of(page)}: {before} -> {status}")
+
+
+def start_milestone(milestone):
+    """To Do -> Doing, from today unless it already has a start date."""
+    changes = {"Status": {"select": {"name": "Doing"}}}
+    if not milestone["properties"]["Start date"]["date"]:
+        changes["Start date"] = {"date": {"start": datetime.now(timezone.utc).date().isoformat()}}
+    notion("PATCH", f"pages/{milestone['id']}", {"properties": changes})
+    print(f"{slug_of(milestone)}: To Do -> Doing")
+
+
+def ask_for_check(milestone):
+    """If every ticket of the milestone is finished, give it one for Bryan to check the outcome, once.
+
+    These are the only tickets this integration makes, so one it created is the check, whatever it's called now."""
+    tickets, cursor = [], {}
+    while cursor is not None:
+        reply = notion("POST", f"data_sources/{TICKETS}/query",
+                       {"filter": {"property": "Milestone", "relation": {"contains": milestone["id"]}}, **cursor})
+        tickets += reply["results"]
+        cursor = {"start_cursor": reply["next_cursor"]} if reply["has_more"] else None
+    if any(status_of(t) not in FINISHED for t in tickets):
+        return
+    us = notion("GET", "users/me")["id"]
+    if any(t["created_by"]["id"] == us for t in tickets):
+        return
+    steps = ["Every other ticket in this milestone is finished. Try its demoable outcome, on the milestone's page.",
+             "If it works, set the milestone and this ticket to Done. If not, add a ticket for what's missing."]
+    notion("POST", "pages", {
+        "parent": {"type": "data_source_id", "data_source_id": TICKETS},
+        "properties": {"Name": {"title": [{"text": {"content": CHECK_TITLE}}]},
+                       "Status": {"status": {"name": "To-do"}}, "Lane": {"select": {"name": "🧑🏻‍💻 Bryan"}},
+                       "Priority": {"select": {"name": "P1"}}, "Attention": {"select": {"name": "S"}},
+                       "Milestone": {"relation": [{"id": milestone["id"]}]},
+                       "Project": {"relation": [{"id": p["id"]} for p in milestone["properties"]["Project"]["relation"]]}},
+        "children": [{"type": "paragraph", "paragraph": {"rich_text": [{"text": {"content": step}}]}} for step in steps]})
+    print(f"{slug_of(milestone)}: every ticket is finished; added one to check the outcome")
+
+
+def update_milestone(page):
+    """Bring the milestone of a ticket up to date, after the ticket has moved."""
+    for link in page["properties"].get("Milestone", {}).get("relation", []):
+        try:
+            milestone = notion("GET", f"pages/{link['id']}")
+        except urllib.error.HTTPError:
+            raise Problem("Notion can't show this check the Milestones database. On Milestones, open ••• → "
+                          "Connections and add the integration.") from None
+        status = status_of(notion("GET", f"pages/{page['id']}"))    # it may have moved since it was read
+        now = (milestone["properties"]["Status"]["select"] or {}).get("name")
+        if now in (None, "To Do") and status in STARTED:
+            start_milestone(milestone)
+        if now != "Done" and status in FINISHED:
+            ask_for_check(milestone)
 
 
 def sync_rollout(pr, page, label_removed):
@@ -307,6 +457,7 @@ def finish_sub_items(feature):
             set_status(page, status)
         else:
             print(f"{slug_of(page)}: left as {status_of(page)}")
+        update_milestone(page)
 
 
 def move_ticket(pr, reviews, page, rollout):
@@ -315,13 +466,18 @@ def move_ticket(pr, reviews, page, rollout):
         set_status(page, status)
     else:
         print(f"{slug_of(page)}: stays {status_of(page)}")
+    update_milestone(page)
 
 
 def main():
     number = os.environ["PR_NUMBER"]
     pr = github(f"pulls/{number}")
     reviews = github(f"pulls/{number}/reviews?per_page=100")
-    finish_reviewing(pr, reviews)    # first, as it needs no ticket
+    finish_reviewing(pr, reviews)    # this and the chain need no ticket, so they come first
+    if pr["state"] == "open" and not pr["draft"] and waits_its_turn(pr):
+        pr = set_draft(pr, True)
+    elif pr["state"] == "open" and pr["base"]["ref"].startswith(FEATURE_PREFIXES) and held_by_us(pr):
+        pr = set_draft(pr, False)    # its base was changed by hand
     page = find_ticket(pr["head"]["ref"], pr["body"])
     action, label = os.environ.get("ACTION"), os.environ.get("LABEL")
     rollout = False
@@ -334,11 +490,18 @@ def main():
         merged_to_main = pr["merged"] and pr["base"]["ref"] == pr["base"]["repo"]["default_branch"]
         if merged_to_main or (action, label) == ("labeled", LIVE_LABEL):
             finish_sub_items(page)
+        if merged_to_main:
+            release(pr, slug_of(page))
     add_link(page, pr["html_url"])
     feature = feature_of(pr)    # a part that opens or closes can move its feature's ticket too
     if feature:
         page = find_ticket(feature["head"]["ref"], feature["body"])
         move_ticket(feature, github(f"pulls/{feature['number']}/reviews?per_page=100"), page, needs_rollout(page))
+    for following in next_in_chain(pr) if pr["merged"] else []:    # changes made here start no run of their own
+        following = set_draft(following, False)
+        page = find_ticket(following["head"]["ref"], following["body"])
+        move_ticket(following, github(f"pulls/{following['number']}/reviews?per_page=100"), page, needs_rollout(page))
+    check_feature_name(pr)
 
 
 if __name__ == "__main__":
