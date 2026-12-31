@@ -1,5 +1,5 @@
 # Keeps the Notion ticket of a pull request up to date: its status, and a link to the pull request.
-# The rules are at the top of .github/scripts/notion_ticket.py.
+# The rules are in .github/scripts/ticket_status.toml, and notion_ticket.py next to it applies them.
 name: Notion ticket
 
 on:

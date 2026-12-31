@@ -3,19 +3,12 @@
 Which ticket: the ID that starts the branch name (AM-174_words or feature/AM-170_words). If no ticket has that
 ID, the ticket linked in the description. If that finds none, or several, nothing changes and the check fails.
 
-Its status:
-  draft, or changes requested              In progress
-  ready for review                         In review
-  merged into main                         Done, or To roll out if it needs a rollout
-  merged into a feature branch             To roll out, until the feature is live
-  feature merged into main, or 🧪 live     its sub-items that are To roll out become Done, unless they need one
-  closed without merging                   no change
+Its status: the rules are the state machine in ticket_status.toml. This script works out which event applies and
+makes the move. Closing without merging is no event, and neither are AM-170_main-into-words branches, which only
+bring main into a feature.
 
 Needing a rollout is marked by the "Needs rollout" checkbox on the ticket or the label on the pull request. Either
 one sets the other; to unmark it, remove the label.
-
-A ticket that is To roll out, Done or Won't do is never moved by its own pull request, and a Blocked one only
-by merging. AM-170_main-into-words branches only bring main into a feature, so they change no status.
 
 Every run reads the current state from GitHub and Notion, so running it twice is safe. The repo and its logs are
 public: print ticket IDs and statuses only, never names, contents or the tokens. Standard library only.
@@ -24,15 +17,17 @@ import json
 import os
 import re
 import sys
+import tomllib
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 TICKETS = "7a63e422-3bc6-49b1-b409-ccf5f99151fc"    # the Tickets data source
 ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a missing one counts as unticked
 ROLLOUT_LABEL = "🚀 Needs rollout"
 LIVE_LABEL = "🧪 live"
 LINKS_HEADING = "Notes / Links"
-FINISHED = {"To roll out", "Done", "Won't do"}
+EVENTS = tomllib.loads(Path(__file__).with_name("ticket_status.toml").read_text(encoding="utf-8"))["events"]
 BRANCH = re.compile(r"(?:feature/)?([A-Z]{2,}-(\d+))_(.+)")
 NOTION_LINK = re.compile(r"https://(?:app\.notion\.com|(?:www\.)?notion\.so)/[^\s)>\]?#]*?([0-9a-f]{32})(?![0-9a-f])")
 
@@ -95,26 +90,22 @@ def changes_requested(reviews, asked_again):
     return any(state == "CHANGES_REQUESTED" and who not in asked_again for who, state in verdicts.items())
 
 
-def wanted_status(pr, reviews, needs_rollout):
-    """The status the pull request calls for, or None for no change."""
+def event_of(pr, reviews, needs_rollout):
+    """The event in ticket_status.toml that the pull request's state amounts to, or None."""
     if "_main-into-" in pr["head"]["ref"]:
         return None
     if pr["merged"]:
         into_main = pr["base"]["ref"] == pr["base"]["repo"]["default_branch"]
-        return "Done" if into_main and not needs_rollout else "To roll out"
+        return "merged" if into_main and not needs_rollout else "merged_with_a_step_left"
     if pr["state"] == "closed":
         return None
     asked_again = {user["login"] for user in pr["requested_reviewers"]}
-    return "In progress" if pr["draft"] or changes_requested(reviews, asked_again) else "In review"
+    return "being_worked_on" if pr["draft"] or changes_requested(reviews, asked_again) else "ready_for_review"
 
 
-def next_status(now, wanted):
-    """The status to set, or None to leave the ticket alone."""
-    if wanted in (None, now) or now in FINISHED:
-        return None
-    if now == "Blocked" and wanted not in FINISHED:
-        return None
-    return wanted
+def next_status(now, event):
+    """The status the event moves the ticket to, or None to leave it alone."""
+    return EVENTS[event]["to"] if event and now in EVENTS[event]["from"] else None
 
 
 # --- Notion ---
@@ -232,9 +223,10 @@ def finish_sub_items(feature):
     prop = feature["properties"]["Sub-item"]["id"]
     for item in list(pages_of(f"pages/{feature['id']}/properties/{prop}")):
         page = notion("GET", f"pages/{item['relation']['id']}")
-        if status_of(page) == "To roll out" and not needs_rollout(page):
-            set_status(page, "Done")
-        elif status_of(page) not in ("Done", "Won't do"):
+        status = next_status(status_of(page), None if needs_rollout(page) else "feature_live")
+        if status:
+            set_status(page, status)
+        else:
             print(f"{slug_of(page)}: left as {status_of(page)}")
 
 
@@ -247,7 +239,7 @@ def main():
     rollout = False
     if "_main-into-" not in pr["head"]["ref"]:
         rollout = sync_rollout(pr, page, label_removed=(action, label) == ("unlabeled", ROLLOUT_LABEL))
-    status = next_status(status_of(page), wanted_status(pr, reviews, rollout))
+    status = next_status(status_of(page), event_of(pr, reviews, rollout))
     if status:
         set_status(page, status)
     else:

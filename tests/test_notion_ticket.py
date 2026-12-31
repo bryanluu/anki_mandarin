@@ -1,5 +1,6 @@
 """The Notion ticket automation: which ticket a pull request belongs to, and the status it gets."""
 import sys
+import tomllib
 import urllib.error
 from pathlib import Path
 
@@ -33,30 +34,40 @@ def review(state, who="bryan"):
     return {"state": state, "user": {"login": who}}
 
 
-# The status it calls for
+# The event it amounts to
 CHANGES = [review("CHANGES_REQUESTED")]
-assert nt.wanted_status(pr(draft=True), [], False) == "In progress"
-assert nt.wanted_status(pr(), [], False) == "In review"
-assert nt.wanted_status(pr(), CHANGES, False) == "In progress"
-assert nt.wanted_status(pr(), CHANGES + [review("COMMENTED")], False) == "In progress"
-assert nt.wanted_status(pr(), CHANGES + [review("APPROVED")], False) == "In review"
-assert nt.wanted_status(pr(asked=["bryan"]), CHANGES, False) == "In review"
-assert nt.wanted_status(pr(state="closed"), [], False) is None
+assert nt.event_of(pr(draft=True), [], False) == "being_worked_on"
+assert nt.event_of(pr(), [], False) == "ready_for_review"
+assert nt.event_of(pr(), CHANGES, False) == "being_worked_on"
+assert nt.event_of(pr(), CHANGES + [review("COMMENTED")], False) == "being_worked_on"
+assert nt.event_of(pr(), CHANGES + [review("APPROVED")], False) == "ready_for_review"
+assert nt.event_of(pr(asked=["bryan"]), CHANGES, False) == "ready_for_review"
+assert nt.event_of(pr(state="closed"), [], False) is None
 MERGED = {"state": "closed", "merged": True}
-assert nt.wanted_status(pr(**MERGED), [], False) == "Done"
-assert nt.wanted_status(pr(**MERGED), [], True) == "To roll out"
-assert nt.wanted_status(pr(base="feature/AM-2_y", **MERGED), [], False) == "To roll out"
-assert nt.wanted_status(pr(ref="AM-1_main-into-redesign", **MERGED), [], False) is None
+assert nt.event_of(pr(**MERGED), [], False) == "merged"
+assert nt.event_of(pr(**MERGED), [], True) == "merged_with_a_step_left"
+assert nt.event_of(pr(base="feature/AM-2_y", **MERGED), [], False) == "merged_with_a_step_left"
+assert nt.event_of(pr(ref="AM-1_main-into-redesign", **MERGED), [], False) is None
 
-# What is left alone
-assert nt.next_status("To-do", "In review") == "In review"
-assert nt.next_status("In review", "In progress") == "In progress"
-assert nt.next_status("In review", "In review") is None
-assert nt.next_status("Blocked", "In review") is None
-assert nt.next_status("Blocked", "Done") == "Done"
-for finished in nt.FINISHED:
-    for wanted in ("In progress", "In review", "Done", None):
-        assert nt.next_status(finished, wanted) is None
+# The state machine: only known statuses, and every move it makes
+RULES = tomllib.loads((Path(nt.__file__).parent / "ticket_status.toml").read_text(encoding="utf-8"))
+for name, event in RULES["events"].items():
+    assert {event["to"], *event["from"]} <= set(RULES["statuses"]), name
+    assert event["to"] not in event["from"], name
+MOVES = {    # being_worked_on, ready_for_review, merged, merged_with_a_step_left, feature_live
+    "Backlog": ("In progress", "In review", "Done", "To roll out", None),
+    "To-do": ("In progress", "In review", "Done", "To roll out", None),
+    "Blocked": (None, None, "Done", "To roll out", None),
+    "In progress": (None, "In review", "Done", "To roll out", None),
+    "In review": ("In progress", None, "Done", "To roll out", None),
+    "To roll out": (None, None, None, None, "Done"),
+    "Done": (None,) * 5,
+    "Won't do": (None,) * 5,
+}
+assert set(MOVES) == set(RULES["statuses"])
+for now, expected in MOVES.items():
+    assert tuple(nt.next_status(now, event) for event in RULES["events"]) == expected, now
+    assert nt.next_status(now, None) is None
 
 
 # A pretend Notion, to run the rest
