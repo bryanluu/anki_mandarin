@@ -14,6 +14,9 @@ Bryan adds 👀 Review Started while he reads a pull request, so agents hold the
 submits a review, or the pull request is merged or closed. An open one also gets a size label, copied from the
 ticket's Attention.
 
+A branch that has pull requests into it and goes into main is a feature, so it must be called feature/... or the
+merge-commits-only rule on GitHub doesn't cover it. If it isn't, the check fails, after updating the ticket.
+
 Every run reads the current state from GitHub and Notion, so running it twice is safe. The repo and its logs are
 public: print ticket IDs and statuses only, never names, contents or the tokens. Standard library only.
 """
@@ -36,6 +39,7 @@ AGENT = "🤖"    # starts everything agents post, as they use Bryan's account
 SIZE_LABELS = {"XS": "🪶 XS", "S": "☕ S", "M": "🍱 M", "L": "🎬 L", "XL": "🧳 XL"}    # by the ticket's Attention
 LINKS_HEADING = "Notes / Links"
 EVENTS = tomllib.loads(Path(__file__).with_name("ticket_status.toml").read_text(encoding="utf-8"))["events"]
+FEATURE_PREFIXES = ("feature/", "milestone/")    # the names GitHub's merge-commits-only rule covers
 BRANCH = re.compile(r"(?:feature/)?([A-Z]{2,}-(\d+))_(.+)")
 NOTION_LINK = re.compile(r"https://(?:app\.notion\.com|(?:www\.)?notion\.so)/[^\s)>\]?#]*?([0-9a-f]{32})(?![0-9a-f])")
 
@@ -180,6 +184,20 @@ def feature_of(pr):
         return None
     found = github(f"pulls?state=open&head={owner}:{urllib.parse.quote(branch)}")
     return github(f"pulls/{found[0]['number']}") if found else None
+
+
+def check_feature_name(pr):
+    """Raise Problem if this pull request shows that a branch is a feature without being named like one."""
+    main_branch = pr["base"]["repo"]["default_branch"]
+    into_main = pr["base"]["ref"] == main_branch
+    branch = pr["head" if into_main else "base"]["ref"]    # the one that could be a feature
+    if pr["state"] != "open" or branch.startswith(FEATURE_PREFIXES):
+        return
+    quoted, owner = urllib.parse.quote(branch), pr["base"]["repo"]["owner"]["login"]
+    other_side = f"base={quoted}" if into_main else f"head={owner}:{quoted}&base={urllib.parse.quote(main_branch)}"
+    if github(f"pulls?state=open&{other_side}"):
+        raise Problem(f"{branch} goes into {main_branch} and has pull requests into it, so it's a feature. Call it "
+                      f"feature/{branch}, or GitHub will allow squashes into it.")
 
 
 # --- Notion ---
@@ -339,6 +357,7 @@ def main():
     if feature:
         page = find_ticket(feature["head"]["ref"], feature["body"])
         move_ticket(feature, github(f"pulls/{feature['number']}/reviews?per_page=100"), page, needs_rollout(page))
+    check_feature_name(pr)
 
 
 if __name__ == "__main__":

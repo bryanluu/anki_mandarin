@@ -220,4 +220,27 @@ for state, merged, statuses in (("open", False, ["In progress", "In review"]),
         nt.main()
         assert [nt.status_of(nt.notion.tickets[i]) for i in "12"] == statuses, (state, number)
 
+# A feature must be named like one. Each case: its pull requests (head, base), the one checked, and whether it fails
+for branches, checked, fails in (
+        ([("AM-9_round-2", "main"), ("AM-10_x", "AM-9_round-2")], 0, True),    # AM-189: seen from the feature
+        ([("AM-9_round-2", "main"), ("AM-10_x", "AM-9_round-2")], 1, True),    # and from the one into it
+        ([("feature/AM-9_y", "main"), ("AM-10_x", "feature/AM-9_y")], 0, False),
+        ([("feature/AM-9_y", "main"), ("AM-10_x", "feature/AM-9_y")], 1, False),
+        ([("AM-10_x", "feature/AM-9_y"), ("AM-11_z", "AM-10_x")], 1, False),    # a chain inside a feature
+        ([("AM-10_x", "main")], 0, False)):
+    prs = [whole_pr(70 + i, head, base) for i, (head, base) in enumerate(branches)]
+
+    def github(path):
+        wanted = dict(part.split("=") for part in path.split("?")[1].split("&"))
+        return [p for p in prs if p["base"]["ref"] == wanted.get("base", p["base"]["ref"])
+                and p["head"]["ref"] == wanted.get("head", p["head"]["ref"]).split(":")[-1]]
+
+    nt.github = github
+    try:
+        nt.check_feature_name(prs[checked])
+        failed = False
+    except nt.Problem as error:
+        failed = "Call it feature/AM-9_round-2" in str(error)
+    assert failed == fails, (branches, checked)
+
 print("ok")
