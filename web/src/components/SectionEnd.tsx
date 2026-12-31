@@ -5,14 +5,16 @@ import { VERDICT_LABELS } from '../verdicts'
 import { VerdictIcon } from './VerdictIcon'
 
 /** The word a question practised, to tell the rows apart: its word, or — when it has none (a rearrangement's
- *  pieces are the question) — the answer's first characters. */
+ *  pieces, a comprehension question's choices) — the answer's first characters. */
 function word(page: Page): string {
   const { exercise, result } = page
   if (exercise.word) return exercise.word
   if (!result?.data.answer) return ''
   if (exercise.kind === 'fill' || exercise.kind === 'cloze') return result.data.answer
-  const chars = [...result.data.answer]
-  return chars.length > 6 ? `${chars.slice(0, 6).join('')}…` : result.data.answer
+  // A choice's answer is "A. 切菜的时候": its letter says nothing on its own.
+  const answer = exercise.kind === 'mcq' ? result.data.answer.replace(/^[A-D]\.\s*/, '') : result.data.answer
+  const chars = [...answer]
+  return chars.length > 6 ? `${chars.slice(0, 6).join('')}…` : answer
 }
 
 const minutes = (seconds: number) => (seconds >= 60 ? `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s` : `${Math.round(seconds)} s`)

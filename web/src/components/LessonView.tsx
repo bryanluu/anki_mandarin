@@ -59,6 +59,8 @@ function WritingProgress({ job, version }: { job: Job | undefined; version: numb
 
 /** The line a question starts with: "✏️ 1/7 · Fill in the blank". */
 const TITLE = /^\s*\S+ \d+\/\d+ · /
+// Sections of item pages that ask questions too (Reading's comprehension): they end at a summary like the paged ones.
+const SUMMED = ['reading']
 
 const PLACE = 'lesson-place'
 function readPlace(lesson: string): { turned: Record<string, number>; released: string[] } | null {
@@ -89,6 +91,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   // The item page looked at in a reading, words or grammar section; none: the latest, where the lesson is.
   const [itemAt, setItemAt] = useState<Record<string, number | null>>({})
   const [released, setReleased] = useState<string[]>([])
+  // A section of item pages with questions (Reading) ends at a summary too: the one open, if any.
+  const [ending, setEnding] = useState<string | null>(null)
   // Kept for the tab by lesson (its first line names the day and texts), so a reload comes back to the same page.
   const first = state.entries.intro?.find((e) => e.kind === 'line' && text(e).trim())
   const lesson = first?.kind === 'line' ? text(first) : ''
@@ -125,6 +129,13 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   const entries = state.entries[shown] ?? []
   const paged = PAGED.includes(shown) && pages(entries).length > 0
   const following = shown === current
+  // Where the lesson is: a paged section waiting at its end, or the step running. Back buttons go there.
+  const here = held ?? current
+  const hereTitle = SECTIONS.find((s) => s.key === here)?.title ?? 'the lesson'
+  const backHere = () => {
+    setLook(null)
+    setPicked(null)
+  }
   // The exercise being asked draws its choices, pieces or blanks in its card; afterwards they're back in place.
   const live = state.current && following ? state.from : Infinity
   const end = useRef<HTMLDivElement>(null)
@@ -232,7 +243,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
         {p.result && (
           <div className="actions">
             {again
-              ? <button className="primary" autoFocus data-key="Enter" onClick={() => setLook(null)}>Back to the end of {SECTIONS.find((s) => s.key === shown)?.title} <Key k="Enter" /></button>
+              ? <button className="primary" autoFocus data-key="Enter" onClick={backHere}>Back to {hereTitle} <Key k="Enter" /></button>
               : <button className="primary" autoFocus data-key="Enter" onClick={() => setTurned((t) => ({ ...t, [shown]: n + 1 }))}>
                   {p.exercise.n < p.exercise.total ? 'Next question' : 'Next'} <Key k="Enter" />
                 </button>}
@@ -259,6 +270,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
     const nextLabel = (q: ItemPage) => (shown === 'reading' ? `Text ${q.n}` : shown === 'words' ? `Next word: ${q.title}` : `Next: ${q.title}`)
     // The lesson's own "Press Enter to go on" is the Next button of the latest page, in the same row as Previous.
     const pause = latest && asking && !isAnki(asking) ? pauseLabel(asking.text) : null
+    // The last text's Go on opens the section's summary first, when it asked questions.
+    const sums = k === last && p.n >= p.total && SUMMED.includes(shown) && pages(entries).length > 0
     return (
       <section key={`${shown}-${k}`} className="page-card item-page turn" aria-label={`${title}, ${what}`}>
         <header className="page-head">
@@ -284,8 +297,8 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
                 <button key={b.key} onClick={() => onAnswer(asking.id, b.send)}>{b.label.replace(/^\p{L}/u, (c) => c.toUpperCase())}</button>
               ))}
               <button className="primary" autoFocus data-key="Enter" lang="zh"
-              onClick={() => { setItemAt((a) => ({ ...a, [shown]: null })); onAnswer(asking.id, '') }}>
-                {pause} → <Key k="Enter" />
+              onClick={() => { setItemAt((a) => ({ ...a, [shown]: null })); if (sums) setEnding(shown); else onAnswer(asking.id, '') }}>
+                {sums ? `${title} summary` : pause} → <Key k="Enter" />
               </button>
             </>
           )}
@@ -295,8 +308,20 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   }
 
   const items = ITEMS.includes(shown) ? itemPages(entries) : []
+  const after = state.ended ? null : state.section !== shown ? state.section : SECTIONS[SECTIONS.findIndex((s) => s.key === shown) + 1]?.key ?? null
+  const summary = (list: Page[], onGoOn: () => void) => (
+    <SectionEnd section={shown} pages={list} seconds={state.times[shown]} next={after}
+      onOpen={(n) => setLook({ section: shown, page: n })} onGoOn={onGoOn} />
+  )
   let view
-  if (items.length) {
+  if (items.length && ending === shown && following) {
+    const list = pages(entries)
+    if (look?.section === shown && list[look.page]) view = page(list[look.page], look.page, true)
+    else view = summary(list, () => {
+      if (asking && pauseLabel(asking.text)) onAnswer(asking.id, '')
+      setEnding(null)
+    })
+  } else if (items.length) {
     view = itemPage(items)
   } else if (paged) {
     const list = pages(entries)
@@ -305,16 +330,11 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
     if (look?.section === shown && list[look.page]) view = page(list[look.page], look.page, true)
     else if (at < list.length) view = page(list[at], at, false)
     else if (finished)
-      view = (
-        <SectionEnd section={shown} pages={list} seconds={state.times[shown]}
-          next={state.ended ? null : state.section !== shown ? state.section : SECTIONS[SECTIONS.findIndex((s) => s.key === shown) + 1]?.key ?? null}
-          onOpen={(n) => setLook({ section: shown, page: n })}
-          onGoOn={() => {
-            if (pause && asking) onAnswer(asking.id, '')
-            setReleased((r) => [...r, shown])
-            setPicked(null)
-          }} />
-      )
+      view = summary(list, () => {
+        if (pause && asking) onAnswer(asking.id, '')
+        setReleased((r) => [...r, shown])
+        setPicked(null)
+      })
     else view = working
   } else {
     // Blank lines alone don't make a transcript worth a box.
@@ -375,9 +395,9 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
         </div>
       )}
 
-      {picked !== null && picked !== state.section && !state.ended && (
-        <button className="back" onClick={() => open(state.section ?? 'intro')}>
-          Back to {SECTIONS.find((s) => s.key === state.section)?.title ?? 'the lesson'}
+      {picked !== null && picked !== here && !state.ended && (
+        <button className="back" onClick={backHere}>
+          Back to {hereTitle}
         </button>
       )}
 
