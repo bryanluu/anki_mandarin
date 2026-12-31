@@ -226,26 +226,28 @@ class Milestones(Notion):
     """A pretend Notion with one milestone, "m", that all the tickets are in."""
 
     def __init__(self, status, start, *tickets):
-        super().__init__(*[self.joined(t, f"Ticket {t['number']}") for t in tickets])
+        super().__init__(*[self.joined(t, "bryan") for t in tickets])
         self.milestone = {"id": "m", "properties": {
             "Status": {"select": status and {"name": status}}, "Start date": {"date": start},
             "Slug": {"formula": {"string": "AM-M1"}}, "Project": {"relation": [{"id": "p"}]}}}
 
     @staticmethod
-    def joined(page, title):
-        page["properties"] |= {"Milestone": {"relation": [{"id": "m"}]}, "Name": {"title": [{"plain_text": title}]}}
-        return page
+    def joined(page, creator):
+        page["properties"]["Milestone"] = {"relation": [{"id": "m"}]}
+        return page | {"created_by": {"id": creator}}
 
     def __call__(self, method, path, body=None):
         if path == "pages/m":
             if method == "PATCH":
                 self.milestone["properties"] |= body["properties"]
             return self.milestone
+        if path == "users/me":
+            return {"id": "integration"}
         if path == "pages":
             made = body["properties"]
             assert made["Milestone"] == {"relation": [{"id": "m"}]} and made["Project"] == {"relation": [{"id": "p"}]}
             new = ticket(f"n{len(self.tickets)}", 90, made["Status"]["status"]["name"])
-            self.tickets[new["id"]] = self.joined(new, made["Name"]["title"][0]["text"]["content"])
+            self.tickets[new["id"]] = self.joined(new, "integration")
             return new
         if "relation" in (body or {}).get("filter", {}):    # two pages of results, to test paging
             found, second = list(self.tickets.values()), "start_cursor" in body
@@ -266,7 +268,7 @@ for before, start, statuses, after, checks in (
     now = nt.notion.milestone["properties"]
     assert (now["Status"]["select"] or {}).get("name") == after, (before, statuses)
     assert bool(now["Start date"]["date"]) == (after != "To Do") and (not start or now["Start date"]["date"] == start)
-    made = [t for t in nt.notion.tickets.values() if nt.title_of(t) == nt.CHECK_TITLE]
+    made = [t for t in nt.notion.tickets.values() if t["created_by"]["id"] == "integration"]
     assert len(made) == checks, (before, statuses)
     if made:    # and once Bryan has finished the check, there isn't another
         made[0]["properties"]["Status"] = {"status": {"name": "Done"}}

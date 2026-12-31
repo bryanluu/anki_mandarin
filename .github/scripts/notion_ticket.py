@@ -41,7 +41,7 @@ from pathlib import Path
 TICKETS = "7a63e422-3bc6-49b1-b409-ccf5f99151fc"    # the Tickets data source
 STARTED = ("In progress", "In review", "To roll out", "Done")
 FINISHED = ("Done", "Won't do")
-CHECK_TITLE = "Check that the milestone's outcome works"    # also how an existing check is recognised
+CHECK_TITLE = "Check that the milestone's outcome works"
 ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a missing one counts as unticked
 ROLLOUT_LABEL = "🚀 Needs Rollout"
 LIVE_LABEL = "🧪 Currently Live"
@@ -276,10 +276,6 @@ def set_status(page, status):
     print(f"{slug_of(page)}: {before} -> {status}")
 
 
-def title_of(page):
-    return "".join(part["plain_text"] for part in page["properties"]["Name"]["title"])
-
-
 def start_milestone(milestone):
     """To Do -> Doing, from today unless it already has a start date."""
     changes = {"Status": {"select": {"name": "Doing"}}}
@@ -290,14 +286,19 @@ def start_milestone(milestone):
 
 
 def ask_for_check(milestone):
-    """If every ticket of the milestone is finished, give it one for Bryan to check the outcome, once."""
+    """If every ticket of the milestone is finished, give it one for Bryan to check the outcome, once.
+
+    These are the only tickets this integration makes, so one it created is the check, whatever it's called now."""
     tickets, cursor = [], {}
     while cursor is not None:
         reply = notion("POST", f"data_sources/{TICKETS}/query",
                        {"filter": {"property": "Milestone", "relation": {"contains": milestone["id"]}}, **cursor})
         tickets += reply["results"]
         cursor = {"start_cursor": reply["next_cursor"]} if reply["has_more"] else None
-    if any(status_of(t) not in FINISHED or title_of(t) == CHECK_TITLE for t in tickets):
+    if any(status_of(t) not in FINISHED for t in tickets):
+        return
+    us = notion("GET", "users/me")["id"]
+    if any(t["created_by"]["id"] == us for t in tickets):
         return
     steps = ["Every other ticket in this milestone is finished. Try its demoable outcome, on the milestone's page.",
              "If it works, set the milestone and this ticket to Done. If not, add a ticket for what's missing."]
