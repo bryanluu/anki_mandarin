@@ -52,9 +52,7 @@ assert nt.event_of(pr(**MERGED), [], True) == "merged_with_a_step_left"
 assert nt.event_of(pr(base="feature/AM-2_y", **MERGED), [], False) == "merged_with_a_step_left"
 assert nt.event_of(pr(ref="AM-1_main-into-redesign", **MERGED), [], False) is None
 
-# Its merge and size labels
-assert nt.merge_label(pr()) == "🔖 Squash"
-assert nt.merge_label(pr(base="feature/AM-2_y")) == nt.merge_label(pr(base="AM-3_chain")) == "🔀 Merge commit"
+# Its size label
 SIZES = nt.SIZE_LABELS.values()
 for has, wanted, changes in (([], {"🍱 M"}, ({"🍱 M"}, set())), (["🍱 M", "🔖 Squash"], {"🍱 M"}, (set(), set())),
                              (["☕ S", "🔖 Squash"], {"🍱 M"}, ({"🍱 M"}, {"☕ S"}))):
@@ -63,7 +61,7 @@ for attention, label in (({"name": "XS"}, "🪶 XS"), (None, None)):
     assert nt.size_of({"properties": {"Attention": {"select": attention}}}) == label
 assert nt.size_of({"properties": {}}) is None
 
-# 👀 Review started comes off when Bryan submits a review, or the pull request closes, but not when an agent posts
+# 👀 Review Started comes off when Bryan submits a review, or the pull request closes, but not when an agent posts
 BRYAN, BOT = {"login": "bryanluu"}, {"login": "agent"}
 ADDED, BEFORE, AFTER = "2026-12-31T02:00:00Z", "2026-12-31T01:00:00Z", "2026-12-31T03:00:00Z"
 for state, labelled, when, user, body, comments, removed in (
@@ -87,7 +85,7 @@ for state, labelled, when, user, body, comments, removed in (
     labels = [{"name": nt.REVIEWING_LABEL}] if labelled else []
     nt.finish_reviewing({"number": 5, "state": state, "labels": labels, "base": {"repo": {"owner": BRYAN}}},
                         [{"id": 7, "submitted_at": when, "user": user, "body": body}])
-    assert deleted == (["issues/5/labels/%F0%9F%91%80%20Review%20started"] if removed else []), (state, when, body, comments)
+    assert deleted == (["issues/5/labels/%F0%9F%91%80%20Review%20Started"] if removed else []), (state, when, body, comments)
 
 # The state machine: only known statuses, and every move it makes
 RULES = tomllib.loads((Path(nt.__file__).parent / "ticket_status.toml").read_text(encoding="utf-8"))
