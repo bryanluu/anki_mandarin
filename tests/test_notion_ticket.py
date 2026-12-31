@@ -243,4 +243,70 @@ for branches, checked, fails in (
         failed = "Call it feature/AM-9_round-2" in str(error)
     assert failed == fails, (branches, checked)
 
+
+# A chain: #81 goes into #80's branch, which goes into a feature
+class GitHub:
+    """A pretend GitHub that keeps pull requests and their draft changes."""
+
+    def __init__(self, *prs):
+        self.prs, self.events = {p["number"]: p | {"node_id": p["number"]} for p in prs}, {p["number"]: [] for p in prs}
+
+    def __call__(self, path, method="GET", sent=None):
+        path, _, query = path.partition("?")
+        kind, *rest = path.split("/")
+        if kind == "issues":
+            return self.events[int(rest[0])] if "page=1" in query else []
+        if rest:
+            return [] if rest[1:] else self.prs[int(rest[0])]
+        wanted = dict(part.split("=") for part in query.split("&"))
+        return [p for p in self.prs.values() if p["state"] == "open"
+                and p["base"]["ref"] == wanted.get("base", p["base"]["ref"])
+                and p["head"]["ref"] == wanted.get("head", p["head"]["ref"]).split(":")[-1]]
+
+    def change(self, number, draft, who):
+        self.prs[number] = self.prs[number] | {"draft": draft}
+        self.events[number].append({"event": "convert_to_draft" if draft else "ready_for_review", "actor": {"login": who}})
+
+    def graphql(self, url, headers, method, body):
+        self.change(body["variables"]["id"], "convertPullRequestToDraft" in body["query"], nt.BOT)
+        return {"data": {}}
+
+
+def run(number):
+    os.environ["PR_NUMBER"] = str(number)
+    nt.main()
+
+
+os.environ["GITHUB_TOKEN"] = "pretend"
+for moved, by_agent in ((False, False), (True, False), (False, True)):    # has GitHub moved #81 yet; did an agent draft it
+    hub = GitHub(whole_pr(80, "AM-2_first", "feature/AM-1_f"), whole_pr(81, "AM-3_second", "AM-2_first"),
+                 whole_pr(82, "AM-4_third", "AM-3_second"))
+    nt.github, nt.call = hub, hub.graphql
+    nt.notion = Notion(ticket("2", 2, "To-do"), ticket("3", 3, "To-do"), ticket("4", 4, "To-do"))
+    for number in (80, 81, 82):
+        run(number)
+    assert [hub.prs[n]["draft"] for n in (80, 81, 82)] == [False, True, True]
+    assert [nt.status_of(nt.notion.tickets[i]) for i in "234"] == ["In review", "In progress", "In progress"]
+    hub.change(81, False, "bryanluu")    # marked ready too early: back to a draft
+    run(81)
+    assert hub.prs[81]["draft"]
+    if by_agent:
+        hub.change(81, False, "bryanluu")
+        hub.change(81, True, "bryanluu")
+    hub.prs[80] |= {"state": "closed", "merged": True}
+    if moved:
+        hub.prs[81]["base"] = hub.prs[80]["base"]
+    run(80)
+    assert [hub.prs[n]["draft"] for n in (81, 82)] == [by_agent, True]
+    assert nt.status_of(nt.notion.tickets["3"]) == ("In progress" if by_agent else "In review")
+
+# Closed without merging: the next one still holds its changes, so it stays a draft
+hub = GitHub(whole_pr(80, "AM-2_first", "feature/AM-1_f"), whole_pr(81, "AM-3_second", "AM-2_first"))
+nt.github, nt.call = hub, hub.graphql
+nt.notion = Notion(ticket("2", 2, "To-do"), ticket("3", 3, "To-do"))
+run(81)
+hub.prs[80] |= {"state": "closed"}
+run(80)
+assert hub.prs[81]["draft"]
+
 print("ok")
