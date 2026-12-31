@@ -220,6 +220,59 @@ for state, merged, statuses in (("open", False, ["In progress", "In review"]),
         nt.main()
         assert [nt.status_of(nt.notion.tickets[i]) for i in "12"] == statuses, (state, number)
 
+
+# Milestones: Doing once a ticket starts, and one ticket to check the outcome once all are finished
+class Milestones(Notion):
+    """A pretend Notion with one milestone, "m", that all the tickets are in."""
+
+    def __init__(self, status, start, *tickets):
+        super().__init__(*[self.joined(t, f"Ticket {t['number']}") for t in tickets])
+        self.milestone = {"id": "m", "properties": {
+            "Status": {"select": status and {"name": status}}, "Start date": {"date": start},
+            "Slug": {"formula": {"string": "AM-M1"}}, "Project": {"relation": [{"id": "p"}]}}}
+
+    @staticmethod
+    def joined(page, title):
+        page["properties"] |= {"Milestone": {"relation": [{"id": "m"}]}, "Name": {"title": [{"plain_text": title}]}}
+        return page
+
+    def __call__(self, method, path, body=None):
+        if path == "pages/m":
+            if method == "PATCH":
+                self.milestone["properties"] |= body["properties"]
+            return self.milestone
+        if path == "pages":
+            made = body["properties"]
+            assert made["Milestone"] == {"relation": [{"id": "m"}]} and made["Project"] == {"relation": [{"id": "p"}]}
+            new = ticket(f"n{len(self.tickets)}", 90, made["Status"]["status"]["name"])
+            self.tickets[new["id"]] = self.joined(new, made["Name"]["title"][0]["text"]["content"])
+            return new
+        if "relation" in (body or {}).get("filter", {}):    # two pages of results, to test paging
+            found, second = list(self.tickets.values()), "start_cursor" in body
+            return {"results": found[1:] if second else found[:1], "has_more": not second, "next_cursor": "2"}
+        return super().__call__(method, path, body)
+
+
+STARTED_ON = {"start": "2026-12-01"}
+for before, start, statuses, after, checks in (
+        ("To Do", None, ("In progress", "To-do"), "Doing", 0), (None, None, ("In review", "To-do"), "Doing", 0),
+        ("To Do", STARTED_ON, ("In progress", "To-do"), "Doing", 0), ("To Do", None, ("To-do", "To-do"), "To Do", 0),
+        ("To Do", None, ("Won't do", "To-do"), "To Do", 0), ("Doing", STARTED_ON, ("Done", "To roll out"), "Doing", 0),
+        ("Doing", STARTED_ON, ("Done", "Won't do"), "Doing", 1), ("To Do", None, ("Done", "Done"), "Doing", 1),
+        ("Done", STARTED_ON, ("Done", "Done"), "Done", 0), ("Done", STARTED_ON, ("In progress", "Done"), "Done", 0)):
+    nt.notion = Milestones(before, start, ticket("1", 1, statuses[0]), ticket("2", 2, statuses[1]))
+    for _ in range(2):    # the second time changes nothing
+        nt.update_milestone(nt.notion.tickets["1"])
+    now = nt.notion.milestone["properties"]
+    assert (now["Status"]["select"] or {}).get("name") == after, (before, statuses)
+    assert bool(now["Start date"]["date"]) == (after != "To Do") and (not start or now["Start date"]["date"] == start)
+    made = [t for t in nt.notion.tickets.values() if nt.title_of(t) == nt.CHECK_TITLE]
+    assert len(made) == checks, (before, statuses)
+    if made:    # and once Bryan has finished the check, there isn't another
+        made[0]["properties"]["Status"] = {"status": {"name": "Done"}}
+        nt.update_milestone(nt.notion.tickets["1"])
+        assert len(nt.notion.tickets) == 3
+
 # A feature must be named like one. Each case: its pull requests (head, base), the one checked, and whether it fails
 for branches, checked, fails in (
         ([("AM-9_round-2", "main"), ("AM-10_x", "AM-9_round-2")], 0, True),    # AM-189: seen from the feature

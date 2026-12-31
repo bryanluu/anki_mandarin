@@ -1,4 +1,5 @@
 # Keeps the Notion ticket of a pull request up to date: its status, and a link to the pull request.
+# The ticket's milestone follows it.
 # It also sets the pull request's size label, and takes 👀 Review Started off once Bryan submits a review.
 # The rules are in .github/scripts/ticket_status.toml, and notion_ticket.py next to it applies them.
 name: Notion ticket
