@@ -49,12 +49,21 @@ def test_unfinished_is_what_the_home_button_reads():
     with folder() as d:
         d = Path(d)
         progress = d / "progress.json"
-        assert not r.unfinished(d, progress, DAY)                       # no lesson that day: "Start lesson"
+        assert not r.unfinished(d, progress)                       # no lesson yet: "Start lesson"
         (d / f"{DAY}.json").write_text(json.dumps({"runs": [{"sections": TEXTS}]}))
-        assert r.unfinished(d, progress, DAY)                             # begun, not done: "Continue lesson"
+        assert r.unfinished(d, progress)                             # begun, not done: "Continue lesson"
         progress.write_text(json.dumps({"completed": TEXTS}))
-        assert not r.unfinished(d, progress, DAY)                           # done: the button starts the next lesson
-        assert not r.unfinished(d, progress, "2026-12-19")                   # another day: nothing begun yet
+        assert not r.unfinished(d, progress)                           # done: the button starts the next lesson
+
+
+def test_an_unfinished_lesson_from_yesterday_is_unfinished_with_no_log_today():
+    import datetime
+    with folder() as d:
+        d = Path(d)
+        progress = d / "progress.json"
+        yesterday = datetime.date.today() - datetime.timedelta(days=1)
+        (d / f"{yesterday}.json").write_text(json.dumps({"runs": [{"sections": TEXTS}]}))
+        assert r.unfinished(d, progress)                                  # today has no log: the lesson will in fact continue
 
 
 def test_every_stop_continues_at_the_right_place_until_the_lesson_is_done():

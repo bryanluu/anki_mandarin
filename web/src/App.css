@@ -356,7 +356,6 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .lookup-card { width: min(360px, calc(100vw - 16px)); padding: 0.9rem 1rem 1rem; }
 .lookup-head { display: flex; align-items: baseline; gap: 0.6rem; }
 .lookup-title { font-size: 1.8rem; font-weight: 700; line-height: 1.2; }
-.lookup-head .close { margin-left: auto; align-self: center; }
 .lookup-meaning { margin: 0.5rem 0 0; font-size: 1.05rem; line-height: 1.5; }
 .lookup-example { margin: 0.6rem 0 0; padding: 0.5rem 0.7rem; border-radius: 10px; background: var(--bg); line-height: 1.5; }
 .lookup-example .muted, .lookup-words .muted { color: var(--muted); }
