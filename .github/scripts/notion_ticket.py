@@ -21,6 +21,9 @@ script that made it a draft: one an agent left as a draft isn't finished.
 A branch that has pull requests into it and goes into main is a feature, so it must be called feature/... or the
 merge-commits-only rule on GitHub doesn't cover it. If it isn't, the check fails, after updating the ticket.
 
+The ticket's milestone follows it: Doing, from today, once a ticket has started. When all its tickets are finished it
+gets one more, for Bryan to check that the milestone's outcome works. Only Bryan sets a milestone to Done.
+
 Every run reads the current state from GitHub and Notion, so running it twice is safe. The repo and its logs are
 public: print ticket IDs and statuses only, never names, contents or the tokens. Standard library only.
 """
@@ -32,9 +35,13 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 TICKETS = "7a63e422-3bc6-49b1-b409-ccf5f99151fc"    # the Tickets data source
+STARTED = ("In progress", "In review", "To roll out", "Done")
+FINISHED = ("Done", "Won't do")
+CHECK_TITLE = "Check that the milestone's outcome works"
 ROLLOUT = "Needs rollout"                          # the checkbox on a ticket; a missing one counts as unticked
 ROLLOUT_LABEL = "🚀 Needs Rollout"
 LIVE_LABEL = "🧪 Currently Live"
@@ -269,6 +276,59 @@ def set_status(page, status):
     print(f"{slug_of(page)}: {before} -> {status}")
 
 
+def start_milestone(milestone):
+    """To Do -> Doing, from today unless it already has a start date."""
+    changes = {"Status": {"select": {"name": "Doing"}}}
+    if not milestone["properties"]["Start date"]["date"]:
+        changes["Start date"] = {"date": {"start": datetime.now(timezone.utc).date().isoformat()}}
+    notion("PATCH", f"pages/{milestone['id']}", {"properties": changes})
+    print(f"{slug_of(milestone)}: To Do -> Doing")
+
+
+def ask_for_check(milestone):
+    """If every ticket of the milestone is finished, give it one for Bryan to check the outcome, once.
+
+    These are the only tickets this integration makes, so one it created is the check, whatever it's called now."""
+    tickets, cursor = [], {}
+    while cursor is not None:
+        reply = notion("POST", f"data_sources/{TICKETS}/query",
+                       {"filter": {"property": "Milestone", "relation": {"contains": milestone["id"]}}, **cursor})
+        tickets += reply["results"]
+        cursor = {"start_cursor": reply["next_cursor"]} if reply["has_more"] else None
+    if any(status_of(t) not in FINISHED for t in tickets):
+        return
+    us = notion("GET", "users/me")["id"]
+    if any(t["created_by"]["id"] == us for t in tickets):
+        return
+    steps = ["Every other ticket in this milestone is finished. Try its demoable outcome, on the milestone's page.",
+             "If it works, set the milestone and this ticket to Done. If not, add a ticket for what's missing."]
+    notion("POST", "pages", {
+        "parent": {"type": "data_source_id", "data_source_id": TICKETS},
+        "properties": {"Name": {"title": [{"text": {"content": CHECK_TITLE}}]},
+                       "Status": {"status": {"name": "To-do"}}, "Lane": {"select": {"name": "🧑🏻‍💻 Bryan"}},
+                       "Priority": {"select": {"name": "P1"}}, "Attention": {"select": {"name": "S"}},
+                       "Milestone": {"relation": [{"id": milestone["id"]}]},
+                       "Project": {"relation": [{"id": p["id"]} for p in milestone["properties"]["Project"]["relation"]]}},
+        "children": [{"type": "paragraph", "paragraph": {"rich_text": [{"text": {"content": step}}]}} for step in steps]})
+    print(f"{slug_of(milestone)}: every ticket is finished; added one to check the outcome")
+
+
+def update_milestone(page):
+    """Bring the milestone of a ticket up to date, after the ticket has moved."""
+    for link in page["properties"].get("Milestone", {}).get("relation", []):
+        try:
+            milestone = notion("GET", f"pages/{link['id']}")
+        except urllib.error.HTTPError:
+            raise Problem("Notion can't show this check the Milestones database. On Milestones, open ••• → "
+                          "Connections and add the integration.") from None
+        status = status_of(notion("GET", f"pages/{page['id']}"))    # it may have moved since it was read
+        now = (milestone["properties"]["Status"]["select"] or {}).get("name")
+        if now in (None, "To Do") and status in STARTED:
+            start_milestone(milestone)
+        if now != "Done" and status in FINISHED:
+            ask_for_check(milestone)
+
+
 def sync_rollout(pr, page, label_removed):
     """Make the ticket's checkbox and the pull request's label agree. Returns whether a rollout is needed."""
     ticked = needs_rollout(page)
@@ -369,6 +429,7 @@ def finish_sub_items(feature):
             set_status(page, status)
         else:
             print(f"{slug_of(page)}: left as {status_of(page)}")
+        update_milestone(page)
 
 
 def move_ticket(pr, reviews, page, rollout):
@@ -377,6 +438,7 @@ def move_ticket(pr, reviews, page, rollout):
         set_status(page, status)
     else:
         print(f"{slug_of(page)}: stays {status_of(page)}")
+    update_milestone(page)
 
 
 def main():
