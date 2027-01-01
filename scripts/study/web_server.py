@@ -234,6 +234,8 @@ def build_app(lessons=None, logs=LOGS, progress=PROGRESS, dist=DIST, dev=False, 
 
         for event in screen.listen(listener):
             outbox.put_nowait(event)
+        # The end of the replay: the page swaps in what it rebuilt, and sets its clocks by the server's time.
+        outbox.put_nowait({"type": "replayed", "now": screen.clock()})
 
         async def send():
             while True:

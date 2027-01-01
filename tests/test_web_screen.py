@@ -286,9 +286,9 @@ def test_dictation_slips_against_the_solution_or_the_word_list_and_fixes_are_kep
 
 
 def test_the_learn_time_clock():
-    screen, seen = ws.WebScreen(), []
-    screen.listen(seen.append)
     now = [100.0]
+    screen, seen = ws.WebScreen(clock=lambda: now[0]), []
+    screen.listen(seen.append)
     pacer = f.Pacer(clock=lambda: now[0], screen=screen)
     pacer.earlier = 600
     pacer.start("reading")
@@ -299,6 +299,7 @@ def test_the_learn_time_clock():
     pacer.start("words")
     clocks = [(e["total"], e["key"], e["seconds"], e["running"]) for e in of(seen, "clock")]
     assert clocks == [(600, "reading", 0, True), (630, None, 0, False), (630, "reading", 30, True), (645, "words", 0, True)]
+    assert [e["at"] for e in of(seen, "clock")] == [100.0, 130.0, 130.0, 145.0]   # the server's time: the page counts from it
 
 
 def test_lines_drawn_from_data_are_tagged_and_the_rest_are_not():
