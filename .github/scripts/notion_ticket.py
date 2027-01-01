@@ -18,6 +18,9 @@ In a chain, where a pull request goes into another one's branch, only the earlie
 drafts, which can't be merged. When the one before is merged, the next is made ready again, but only if it was this
 script that made it a draft: one an agent left as a draft isn't finished.
 
+Bryan is assigned to every open pull request, so they're all in one list. His review is requested when it's his turn:
+once it's ready, and again once his last review is dealt with. GitHub takes the request off when he reviews.
+
 A branch that has pull requests into it and goes into main is a feature, so it must be called feature/... or the
 merge-commits-only rule on GitHub doesn't cover it. If it isn't, the check fails, after updating the ticket.
 
@@ -144,6 +147,25 @@ def by_bryan(review, comments, owner):
     return (review["user"] or {}).get("login") == owner and not any(text.startswith(AGENT) for text in texts)
 
 
+def bryans_turn(pr, reviews, threads):
+    """Whether a ready pull request needs Bryan's review: he hasn't given one, or his last one is dealt with.
+
+    It is once no open thread ends with his words, and something was pushed or answered since. Approved is final."""
+    owner = pr["base"]["repo"]["owner"]["login"]
+    his = [review for review in reviews if review["state"] != "PENDING" and by_bryan(review, [], owner)]
+    if not his:
+        return True
+    last, ends = his[-1], [(t["isResolved"], t["comments"]["nodes"][-1]) for t in threads if t["comments"]["nodes"]]
+
+    def from_bryan(comment):
+        return (comment["author"] or {}).get("login") == owner and not comment["body"].startswith(AGENT)
+
+    if last["state"] == "APPROVED" or any(from_bryan(end) for resolved, end in ends if not resolved):
+        return False
+    answered = any(end["createdAt"] > last["submitted_at"] for _, end in ends if not from_bryan(end))
+    return answered or last["commit_id"] != pr["head"]["sha"]
+
+
 def label_changes(pr, wanted, group):
     """(labels to add, labels to remove) so that, of the labels in the group, the pull request has only `wanted`."""
     now = {label["name"] for label in pr["labels"]} & set(group)
@@ -220,15 +242,45 @@ def held_by_us(pr):
     return bool(drafted) and (drafted[-1]["actor"] or {}).get("login") == BOT
 
 
+def graphql(query, variables, doing):
+    """For what only GitHub's GraphQL API can do. `doing` is for the message if it's refused."""
+    reply = call("https://api.github.com/graphql", {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"},
+                 "POST", {"query": query, "variables": variables})
+    if reply.get("errors"):
+        raise Problem(f"GitHub refused to {doing}: {reply['errors'][0]['message']}")
+    return reply["data"]
+
+
+def threads_of(pr):
+    """The newest 100 review threads, each with its last comment."""
+    query = """query($id: ID!) { node(id: $id) { ... on PullRequest { reviewThreads(last: 100) { nodes {
+        isResolved comments(last: 1) { nodes { author { login } body createdAt } } } } } } }"""
+    return graphql(query, {"id": pr["node_id"]}, f"show the threads of #{pr['number']}")["node"]["reviewThreads"]["nodes"]
+
+
+def ask_bryan(pr, reviews):
+    """Assign Bryan, and request his review if it's his turn. Returns the pull request with the request on it."""
+    owner, number = pr["base"]["repo"]["owner"]["login"], pr["number"]
+    if pr["state"] != "open":
+        return pr
+    if owner not in [user["login"] for user in pr["assignees"]]:
+        github(f"issues/{number}/assignees", "POST", {"assignees": [owner]})
+        print(f"#{number}: assigned Bryan")
+    # GitHub refuses a review request to the author
+    if pr["draft"] or pr["user"]["login"] == owner or owner in [user["login"] for user in pr["requested_reviewers"]]:
+        return pr
+    if has_open_parts(pr) or not bryans_turn(pr, reviews, threads_of(pr) if reviews else []):
+        return pr
+    github(f"pulls/{number}/requested_reviewers", "POST", {"reviewers": [owner]})
+    print(f"#{number}: requested Bryan's review")
+    return pr | {"requested_reviewers": [*pr["requested_reviewers"], {"login": owner}]}
+
+
 def set_draft(pr, draft):
-    """Make it a draft or ready, and return its new state. Only GitHub's GraphQL API can do this."""
+    """Make it a draft or ready, and return its new state."""
     change = "convertPullRequestToDraft" if draft else "markPullRequestReadyForReview"
     query = f"mutation($id: ID!) {{ {change}(input: {{pullRequestId: $id}}) {{ pullRequest {{ isDraft }} }} }}"
-    reply = call("https://api.github.com/graphql", {"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"},
-                 "POST", {"query": query, "variables": {"id": pr["node_id"]}})
-    if reply.get("errors"):
-        raise Problem(f"GitHub refused to make #{pr['number']} {'a draft' if draft else 'ready'}: "
-                      f"{reply['errors'][0]['message']}")
+    graphql(query, {"id": pr["node_id"]}, f"make #{pr['number']} {'a draft' if draft else 'ready'}")
     print(f"#{pr['number']}: {'made a draft, as the one before it is open' if draft else 'ready, as it is its turn'}")
     return github(f"pulls/{pr['number']}")
 
@@ -473,11 +525,12 @@ def main():
     number = os.environ["PR_NUMBER"]
     pr = github(f"pulls/{number}")
     reviews = github(f"pulls/{number}/reviews?per_page=100")
-    finish_reviewing(pr, reviews)    # this and the chain need no ticket, so they come first
+    finish_reviewing(pr, reviews)    # what needs no ticket comes first
     if pr["state"] == "open" and not pr["draft"] and waits_its_turn(pr):
         pr = set_draft(pr, True)
     elif pr["state"] == "open" and pr["base"]["ref"].startswith(FEATURE_PREFIXES) and held_by_us(pr):
         pr = set_draft(pr, False)    # its base was changed by hand
+    pr = ask_bryan(pr, reviews)
     page = find_ticket(pr["head"]["ref"], pr["body"])
     action, label = os.environ.get("ACTION"), os.environ.get("LABEL")
     rollout = False
@@ -495,12 +548,15 @@ def main():
     add_link(page, pr["html_url"])
     feature = feature_of(pr)    # a part that opens or closes can move its feature's ticket too
     if feature:
+        feature_reviews = github(f"pulls/{feature['number']}/reviews?per_page=100")
+        feature = ask_bryan(feature, feature_reviews)
         page = find_ticket(feature["head"]["ref"], feature["body"])
-        move_ticket(feature, github(f"pulls/{feature['number']}/reviews?per_page=100"), page, needs_rollout(page))
+        move_ticket(feature, feature_reviews, page, needs_rollout(page))
     for following in next_in_chain(pr) if pr["merged"] else []:    # changes made here start no run of their own
-        following = set_draft(following, False)
+        following_reviews = github(f"pulls/{following['number']}/reviews?per_page=100")
+        following = ask_bryan(set_draft(following, False), following_reviews)
         page = find_ticket(following["head"]["ref"], following["body"])
-        move_ticket(following, github(f"pulls/{following['number']}/reviews?per_page=100"), page, needs_rollout(page))
+        move_ticket(following, following_reviews, page, needs_rollout(page))
     check_feature_name(pr)
 
 
