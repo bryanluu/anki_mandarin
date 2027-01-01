@@ -40,18 +40,30 @@ export default function App({ backend }: { backend: Backend }) {
 
   // One connection for the page's whole life. The cleanup function React keeps from the effect closes
   // it when the app goes away (and in development, when StrictMode mounts the app twice on purpose).
+  // On each (re)connection the server replays the lesson: the page builds it on the side and swaps it in at
+  // `replayed`, which also sets the clocks by the server's time.
   useEffect(
     () =>
       backend.connect(
-        dispatch,
+        (event) => dispatch(event.type === 'replayed' ? { ...event, received: Date.now() } : event),
         () => {
           setConnected(true)
-          dispatch({ type: 'reset' }) // the server replays the lesson next
+          dispatch({ type: 'reset' })
         },
         () => setConnected(false),
       ),
     [backend],
   )
+  // "Reconnecting…" only after a second without the server, so a quick reconnect shows nothing.
+  const [reconnecting, setReconnecting] = useState(false)
+  useEffect(() => {
+    if (connected) return
+    const timer = setTimeout(() => setReconnecting(true), 1000)
+    return () => {
+      clearTimeout(timer)
+      setReconnecting(false)
+    }
+  }, [connected])
 
   const refresh = useCallback(() => {
     backend.status().then(setStatus).catch(() => setStatus(null))
@@ -127,7 +139,6 @@ export default function App({ backend }: { backend: Backend }) {
           and grades the answers; here, answers are only checked against the expected text.
         </p>
       )}
-      {!connected && <p className="banner" role="alert">Reconnecting to the computer…</p>}
       {problem && <p className="banner" role="alert">{problem}</p>}
       {/* key: a new <main> for each page, so its fade-in plays when the page changes. */}
       <main key={page} className="page">
@@ -146,6 +157,7 @@ export default function App({ backend }: { backend: Backend }) {
             onKeep={(word, keep) => backend.send({ type: 'keep', word, keep })}
             onDictation={(text) => backend.send({ type: 'dictation', text, answer: true })}
             onSlip={(typed, picked) => backend.send({ type: 'slip', typed, picked })}
+            connected={connected}
           />
         )}
         {page === 'history' && <History backend={backend} />}
@@ -158,6 +170,10 @@ export default function App({ backend }: { backend: Backend }) {
           onLookup={page === 'lesson' && running ? (word) => backend.send({ type: 'lookup', text: word }) : undefined} />
       )}
       {helpOpen && <HelpSheet onClose={() => setHelpOpen(false)} />}
+      {/* Fixed at the bottom: it takes no space, so nothing on the page moves when it comes or goes. */}
+      {reconnecting && (
+        <p className="reconnecting" role="status"><span className="spinner small" aria-hidden="true" /> Reconnecting…</p>
+      )}
     </div>
   )
 }

@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react'
 
-/** Out of sight this long, a lesson pauses by itself. */
-export const AWAY_MS = 60_000
-
-/** Pause the lesson by itself once the page has been out of sight for over a minute. A hidden page's timers
- *  may never run (an iPad puts it to sleep), so coming back after longer pauses too, dated back to when the page
- *  was hidden: `onPause(ago)`, in seconds. `active`: a lesson is running and isn't paused. */
+/** Pause the lesson by itself as soon as the page is hidden (another app, the screen locked). The pause goes
+ *  out at once: a hidden iPad page may not run again until it's back, and the message may be lost as it goes
+ *  to sleep. So if the lesson still isn't paused on return, it's sent again, dated back to when the page was
+ *  hidden: `onPause(ago)`, in seconds. `active`: a lesson is running, isn't paused, and may pause. A page that
+ *  is already hidden when it becomes active (resumed from another device) leaves it be. */
 export function useAutoPause(active: boolean, onPause: (ago: number) => void) {
   const pause = useRef(onPause)
   useEffect(() => {
@@ -13,28 +12,17 @@ export function useAutoPause(active: boolean, onPause: (ago: number) => void) {
   })
   useEffect(() => {
     if (!active) return
-    let hiddenAt: number | null = document.hidden ? Date.now() : null
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const fire = () => {
-      if (hiddenAt === null) return
-      pause.current((Date.now() - hiddenAt) / 1000)
-      hiddenAt = null
-    }
+    let hiddenAt: number | null = null
     const changed = () => {
-      clearTimeout(timer)
       if (document.hidden) {
         hiddenAt = Date.now()
-        timer = setTimeout(fire, AWAY_MS)
-      } else if (hiddenAt !== null && Date.now() - hiddenAt > AWAY_MS) {
-        fire()
-      } else {
+        pause.current(0)
+      } else if (hiddenAt !== null) {
+        pause.current((Date.now() - hiddenAt) / 1000)   // still not paused: the first one was lost
         hiddenAt = null
       }
     }
     document.addEventListener('visibilitychange', changed)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', changed)
-    }
+    return () => document.removeEventListener('visibilitychange', changed)
   }, [active])
 }

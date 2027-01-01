@@ -105,13 +105,18 @@ export interface LessonState {
   /** An answer this tab sent too late (another tab answered first). */
   late: boolean
   /** The learn-time clock as last sent; `version` changes with each, so the page knows when to count from. */
-  clock: { total: number; key: string | null; seconds: number; running: boolean; version: number } | null
+  clock: { total: number; key: string | null; seconds: number; running: boolean; at?: number; version: number } | null
   /** On a break: paused by you or while the page was out of sight (`auto`), since `at` (Unix seconds). */
   paused: { auto: boolean; at: number } | null
   /** The last dictation check. */
   dictation: { text: string; slips: Slip[]; n: number } | null
   /** Seconds that count in each section, as last sent. */
   times: Record<string, number>
+  /** The server's clock minus this device's, in seconds (from `replayed`): clocks count from the server's `at`. */
+  skew: number
+  /** Reconnected: the lesson as the server replays it, built on the side and swapped in whole at `replayed`,
+   *  so the page never shows an empty lesson in between. */
+  replay: LessonState | null
 }
 
 export const empty: LessonState = {
@@ -141,6 +146,8 @@ export const empty: LessonState = {
   paused: null,
   dictation: null,
   times: {},
+  skew: 0,
+  replay: null,
 }
 
 /** A key that can be pressed (Enter, y, ?, :q...), as opposed to a pattern to type (A-D, 1 3, word). */
@@ -163,15 +170,25 @@ function settle(entries: Record<string, Entry[]>, id: number, change: Partial<Qu
   return out
 }
 
-/** A server event, or `reset`: the page reconnected and the server is about to replay the lesson. */
-export type Action = ServerEvent | { type: 'reset' }
+/** A server event, or `reset`: the page reconnected and the server is about to replay the lesson. `replayed`
+ *  carries when it came (`received`, this device's milliseconds), so the reducer reads no clock itself. */
+export type Action = Exclude<ServerEvent, { type: 'replayed' }> | { type: 'replayed'; now: number; received: number } | { type: 'reset' }
 
 export function reduce(state: LessonState, event: Action): LessonState {
+  // While the server replays, its events build the lesson on the side; the page keeps showing the old one.
+  if (event.type === 'reset') return { ...state, replay: { ...empty, skew: state.skew } }
+  if (event.type === 'replayed') {
+    const skew = event.now - event.received / 1000
+    return state.replay ? { ...state.replay, skew, replay: null } : { ...state, skew }
+  }
+  if (state.replay) return { ...state, replay: step(state.replay, event) }
+  return step(state, event)
+}
+
+function step(state: LessonState, event: Exclude<Action, { type: 'reset' | 'replayed' }>): LessonState {
   switch (event.type) {
-    case 'reset':
-      return empty
     case 'started':
-      return { ...empty, started: true, tutor: state.tutor }
+      return { ...empty, started: true, tutor: state.tutor, skew: state.skew }
     case 'plan':
       return { ...state, plan: event.minutes, session: event.session }
     case 'section':

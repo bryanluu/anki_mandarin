@@ -132,6 +132,7 @@ export function demo(events: Recorded[] = recorded.events as Recorded[]): Backen
     connect(onEvent, onOpen) {
       onOpen()
       shown.forEach(onEvent)
+      onEvent({ type: 'replayed', now: Date.now() / 1000 })
       listeners.push(onEvent)
       return () => {
         listeners = listeners.filter((l) => l !== onEvent)

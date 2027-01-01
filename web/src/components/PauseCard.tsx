@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { clock, useTicking } from '../ticking'
 import { Key } from './Key'
 
 interface Props {
-  /** Paused by itself, while the page was out of sight. */
+  /** Paused by itself, when the page was hidden. */
   auto: boolean
-  /** When the break began, Unix seconds. */
+  /** When the break began, the server's Unix seconds, and its clock minus this device's. */
   at: number
+  skew: number
   onResume: () => void
   onStop: () => void
 }
 
 /** The pause screen: over the lesson (no peeking during a break), with the break's clock, Resume, and Stop. */
-export function PauseCard({ auto, at, onResume, onStop }: Props) {
-  const [since] = useState(() => Math.max(0, Date.now() / 1000 - at))   // when it opened; it counts on from there
-  const seconds = useTicking(since, true)
+export function PauseCard({ auto, at, skew, onResume, onStop }: Props) {
+  const seconds = useTicking({ seconds: 0, running: true, at, skew })
   const resume = useRef<HTMLButtonElement>(null)
   useEffect(() => resume.current?.focus(), [])   // out of the lesson behind it, so Enter resumes
   return (
@@ -28,7 +28,7 @@ export function PauseCard({ auto, at, onResume, onStop }: Props) {
               <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
               <path d="M12 7v5l3 2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            <b>Why:</b> out of sight for over a minute.
+            <b>Why:</b> you left the page.
           </p>
         )}
         <p>Clocks stopped. This counts as a break.</p>
