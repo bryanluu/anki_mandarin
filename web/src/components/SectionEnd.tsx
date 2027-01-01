@@ -40,7 +40,9 @@ function score(pages: Page[]) {
 /** The end of a section: how it went, a row per question that opens it, and a button to go on. Shown after the
  *  last question too, so its verdict is seen before moving on. */
 export function SectionEnd({ section, pages, seconds, next, onOpen, onGoOn, texts }: Props) {
-  const title = SECTIONS.find((s) => s.key === section)?.title ?? 'Section'
+  const name = SECTIONS.find((s) => s.key === section)?.title ?? 'Section'
+  // "Readings done" when there were several texts; the score beside it then needs no name of its own.
+  const title = texts?.length && texts[0].total > 1 ? `${name}s` : name
   const { right, judged } = score(pages)
   const flagged = pages.filter((p) => p.result?.data.verdict === 'flagged').length
   // Texts done (every question answered) out of all the texts: "Readings: 2/2 complete".
@@ -64,7 +66,7 @@ export function SectionEnd({ section, pages, seconds, next, onOpen, onGoOn, text
     <section className="section-end turn" aria-label={`${title} done`}>
       <div className="end-head">
         <h2>{title} done</h2>
-        <span className="end-score">{texts?.length ? `${title}s: ${done}/${texts[0].total} complete` : `${right} of ${judged} right`}</span>
+        <span className="end-score">{texts?.length ? `${done}/${texts[0].total} complete` : `${right} of ${judged} right`}</span>
         {flagged > 0 && <span className="end-flagged">{flagged} flagged</span>}
         {seconds !== undefined && <span className="end-time">{minutes(seconds)}</span>}
       </div>
@@ -73,7 +75,7 @@ export function SectionEnd({ section, pages, seconds, next, onOpen, onGoOn, text
           // Each text's line carries its score (right out of its questions), its questions under it.
           ? texts.filter((t) => t.pages.length).map((t) => [
               <li key={`text-${t.n}`} className="end-group">
-                <span className="row-kind">{title} {t.n}</span>
+                <span className="row-kind">{name} {t.n}</span>
                 <span className="end-group-score">{score(t.pages).right}/{score(t.pages).judged}</span>
               </li>,
               ...t.pages.map(row),

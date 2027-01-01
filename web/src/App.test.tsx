@@ -316,8 +316,8 @@ describe('App', () => {
     await play({ type: 'answered', id: 11, text: '' }, ...text(2, '为什么A总接到陌生电话？', 'bad', 'A. 他的个人信息可能被卖了', 2),
       ...ask2(2), pause(21, 'Press Enter for the next section'))
     await user.click(screen.getByRole('button', { name: /^Reading summary/ }))     // the last text: its summary first
-    const end = screen.getByRole('region', { name: 'Reading done' })
-    expect(within(end).getByText('Readings: 2/2 complete')).toBeInTheDocument()
+    const end = screen.getByRole('region', { name: 'Readings done' })
+    expect(within(end).getByText('2/2 complete')).toBeInTheDocument()                     // the heading names them
     const lines = within(end).getAllByRole('listitem').map((li) => li.textContent)
     expect(lines[0]).toBe('Reading 11/1')                                             // each text's line, its score
     expect(lines[2]).toBe('Reading 21/2')
@@ -328,7 +328,7 @@ describe('App', () => {
     expect(screen.getByRole('img', { name: 'Wrong' })).toBeInTheDocument()
     expect(document.querySelector('.page-count')).toHaveTextContent('Reading 2/2, Question 1/2')   // its text, then its place in it
     await user.click(screen.getByRole('button', { name: 'Back to Reading' }))
-    await user.click(within(screen.getByRole('region', { name: 'Reading done' })).getByRole('button', { name: /陌生人/ }))
+    await user.click(within(screen.getByRole('region', { name: 'Readings done' })).getByRole('button', { name: /陌生人/ }))
     expect(document.querySelector('.page-count')).toHaveTextContent('Reading 2/2, Question 2/2')
     await user.click(screen.getByRole('button', { name: 'Back to Reading' }))
     await user.click(screen.getByRole('button', { name: 'Go on to New words' }))
