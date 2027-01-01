@@ -152,6 +152,9 @@ button.icon[aria-pressed='true'] { background: var(--mark-bg); }
 @media (hover: hover) { .row-link:not(:disabled):hover { background: var(--mark-bg); transform: none; box-shadow: none; } }
 .row-link:not(:disabled):active { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
 .row-kind { flex: 1; }
+/* A text's own line in Reading's summary: its name and score, its questions below. */
+.end-group { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.6rem 0.35rem; font-weight: 700; }
+.end-group-score { color: var(--good); padding-right: 1.6rem; }
 .row-word { color: var(--muted); }
 .chevron path { fill: none; stroke: var(--muted); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .row-link:hover .chevron { transform: translateX(2px); } }
