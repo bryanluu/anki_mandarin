@@ -317,7 +317,7 @@ describe('App', () => {
       ...ask2(2), pause(21, 'Press Enter for the next section'))
     await user.click(screen.getByRole('button', { name: /^Reading summary/ }))     // the last text: its summary first
     const end = screen.getByRole('region', { name: 'Reading done' })
-    expect(end).toHaveTextContent('2 of 3 right')
+    expect(end).toHaveTextContent('Reading 1: 1/1, 2: 1/2')                           // each text's score
     expect(within(end).getByText('切菜的时候')).toBeInTheDocument()                  // the answer, without its letter
     expect(within(end).getByText('他的个人信息…')).toBeInTheDocument()
     expect(sent.filter((m) => m.type === 'answer' && m.id === 21)).toEqual([])      // the lesson waits for Go on

@@ -317,7 +317,9 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   const after = state.ended ? null : state.section !== shown ? state.section : SECTIONS[SECTIONS.findIndex((s) => s.key === shown) + 1]?.key ?? null
   const summary = (list: Page[], onGoOn: () => void) => (
     <SectionEnd section={shown} pages={list} seconds={state.times[shown]} next={after}
-      onOpen={(n) => setLook({ section: shown, page: n })} onGoOn={onGoOn} />
+      onOpen={(n) => setLook({ section: shown, page: n })} onGoOn={onGoOn}
+      texts={ITEMS.includes(shown) ? itemPages(entries).map((q) => ({
+        n: q.n, pages: list.filter((p) => q.entries.some((e) => e.kind === 'start' && e.exercise === p.exercise)) })) : undefined} />
   )
   let view
   if (items.length && ending === shown && following) {

@@ -27,21 +27,30 @@ interface Props {
   next: string | null
   onOpen: (page: number) => void
   onGoOn: () => void
+  /** A section of texts (Reading): its questions by text, scored text by text instead of all together. */
+  texts?: { n: number; pages: Page[] }[]
+}
+
+/** Right out of judged: a flagged question isn't counted either way. */
+function score(pages: Page[]) {
+  const judged = pages.filter((p) => p.result && p.result.data.verdict !== 'flagged')
+  return { right: judged.filter((p) => ['good', 'slip'].includes(p.result!.data.verdict)).length, judged: judged.length }
 }
 
 /** The end of a section: how it went, a row per question that opens it, and a button to go on. Shown after the
  *  last question too, so its verdict is seen before moving on. */
-export function SectionEnd({ section, pages, seconds, next, onOpen, onGoOn }: Props) {
+export function SectionEnd({ section, pages, seconds, next, onOpen, onGoOn, texts }: Props) {
   const title = SECTIONS.find((s) => s.key === section)?.title ?? 'Section'
-  const judged = pages.filter((p) => p.result && p.result.data.verdict !== 'flagged')
-  const right = judged.filter((p) => ['good', 'slip'].includes(p.result!.data.verdict)).length
-  const flagged = pages.length - judged.length
+  const { right, judged } = score(pages)
+  const flagged = pages.filter((p) => p.result?.data.verdict === 'flagged').length
+  // "Reading 1: 1/2, 2: 2/2": each text's right answers out of its questions.
+  const byText = texts?.filter((t) => t.pages.length).map((t) => `${t.n}: ${score(t.pages).right}/${score(t.pages).judged}`).join(', ')
   const to = SECTIONS.find((s) => s.key === next)?.title
   return (
     <section className="section-end turn" aria-label={`${title} done`}>
       <div className="end-head">
         <h2>{title} done</h2>
-        <span className="end-score">{right} of {judged.length} right</span>
+        <span className="end-score">{byText ? `${title} ${byText}` : `${right} of ${judged} right`}</span>
         {flagged > 0 && <span className="end-flagged">{flagged} flagged</span>}
         {seconds !== undefined && <span className="end-time">{minutes(seconds)}</span>}
       </div>
