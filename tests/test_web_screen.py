@@ -127,6 +127,20 @@ def test_the_sleep_timer_notice_and_stop_the_lesson():
     assert got == [":q"] and screen.slept and pacer.asleep
 
 
+def test_a_tap_with_no_notice_resets_the_timer_quietly():
+    now = [100.0]
+    screen, seen = ws.WebScreen(clock=lambda: now[0]), []
+    screen.listen(seen.append)
+    now[0] = 400.0
+    screen.here()                           # turning a word page: the sleep timer hears of it
+    assert screen.active_at == 400.0
+    assert of(seen, "notice") == []         # and nothing is kept for it
+    screen.notice("⏰ Still there?")
+    screen.here()
+    screen.here()
+    assert [e["text"] for e in of(seen, "notice")] == ["⏰ Still there?", None]
+
+
 def test_asleep_from_the_timer_ends_the_question():
     screen = ws.WebScreen()
     thread, got = ask(screen, QUESTION)

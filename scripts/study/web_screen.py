@@ -99,6 +99,7 @@ class WebScreen:
         self.stopping = False             # /stop while the lesson is busy: the next question stops it
         self.slept = False
         self.active_at = clock()          # your last answer, click or "I'm here": the sleep timer watches it
+        self.noticing = False             # "Still there?" shows
         self.lock = threading.Lock()
         self.material = None              # the Generation writing the lesson in the background
         self.written = None               # what the page was last told about it
@@ -190,6 +191,7 @@ class WebScreen:
             if answer in (ASLEEP, GONE):
                 self.slept = True
                 self.emit({"type": "answered", "id": asked, "text": None})
+                self.noticing = False
                 self.emit({"type": "notice", "text": None})
                 return answer
             self.emit({"type": "answered", "id": asked, "text": answer})
@@ -242,6 +244,7 @@ class WebScreen:
 
     def notice(self, text):
         """The sleep timer's warning: the page shows it with "I'm here" and "Stop the lesson"."""
+        self.noticing = bool(text)
         self.emit({"type": "notice", "text": text})
 
     # -- what the browser sends (the server calls these)
@@ -256,12 +259,16 @@ class WebScreen:
         return True
 
     def here(self):
-        """"I'm here" on the sleep timer's notice (or any sign of you)."""
+        """"I'm here" on the sleep timer's notice, or any tap or key on the page (at most every 30 s). Only
+        a notice that shows is taken away, so the kept events don't fill up with taps."""
         self.active_at = self.clock()
-        self.emit({"type": "notice", "text": None})
+        if self.noticing:
+            self.noticing = False
+            self.emit({"type": "notice", "text": None})
 
     def gone(self):
         """"Stop the lesson" on the notice: stops like the sleep timer, and the wait is a break."""
+        self.noticing = False
         self.emit({"type": "notice", "text": None})
         if self.asking not in (None, -1):
             self.asking = -1
