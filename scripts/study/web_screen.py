@@ -204,7 +204,8 @@ class WebScreen:
     def learn_time(self, total, key, seconds, running):
         """The learn-time clock (lesson_flow.Pacer.tell): seconds that count today and in this section. The page
         counts on from there while it runs."""
-        self.emit({"type": "clock", "total": total, "key": key, "seconds": seconds, "running": running})
+        self.emit({"type": "clock", "total": total, "key": key, "seconds": seconds, "running": running,
+                   "at": self.clock()})
 
     def plan(self, minutes, session_minutes):
         self.emit({"type": "plan", "minutes": dict(minutes), "session": session_minutes})
@@ -267,7 +268,7 @@ class WebScreen:
             self.answers.put(GONE)
 
     def pause(self, auto=False, ago=0.0):
-        """Pause from the page (auto: it was out of sight for over a minute, `ago` seconds ago): the clocks stop
+        """Pause from the page (auto: the page was hidden, `ago` seconds ago): the clocks stop
         and the time is a break, until resume(). Every tab shows the pause screen."""
         ago = min(max(0.0, float(ago or 0)), 3600.0)
         if self.pacer is None or self.paused or not self.pacer.take_break(ago):
