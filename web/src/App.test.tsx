@@ -249,6 +249,29 @@ describe('App', () => {
     expect(screen.getByText('适应').tagName).toBe('RT')                                  // as ruby, so yours keeps to the line
   })
 
+  it('marks the differences in the sentence you kept when a correction is answered "ok"', async () => {
+    const { backend, sent, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'fix', title: 'Correct the sentence', n: 1, total: 1, warmup: false, bag: [],
+        sentence: '我花了两个月才适应到这里的生活。', en: 'It took me two months to get used to life here.', word: '适应' } as ServerEvent,
+      { ...question, id: 1, section: 'practice', text: 'The corrected sentence', choices: [], buttons: [] } as ServerEvent)
+    await user.click(screen.getByRole('button', { name: /already correct/i }))
+    expect(sent.at(-1)).toEqual({ type: 'answer', id: 1, text: 'ok' })
+    // AM-268: the backend sends the shown sentence as your answer, not the word "ok", so the page diffs it
+    await play({ type: 'answered', id: 1, text: 'ok' },
+      { type: 'result', section: 'practice', verdict: 'bad', how: 'exact', yours: '我花了两个月才适应到这里的生活。',
+        answer: '我花了两个月才适应这里的生活。', better: '', reason: '', why: '适应 takes its object directly, without 到.',
+        clean: false, claimed_clean: true } as ServerEvent)
+    const answer = screen.getByText('Answer').nextSibling as HTMLElement
+    expect(within(answer).getByText('到').tagName).toBe('MARK')                        // what your sentence has extra
+    const solution = screen.getByText('Solution').nextSibling as HTMLElement
+    expect(solution).toHaveTextContent('我花了两个月才适应这里的生活。')
+    expect(within(solution).queryByText('到', { selector: 'mark' })).toBeNull()         // nothing missing from it
+  })
+
   it('turns one question page at a time and ends a section on a page you leave yourself', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()

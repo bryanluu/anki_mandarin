@@ -75,6 +75,18 @@ def test_ok_on_a_sentence_with_a_mistake_is_wrong_and_explained():
     assert FIX["right"] in text and FIX["why"] in text and got["missed"] == ["适应"]
 
 
+def test_ok_keeps_the_shown_sentence_as_your_answer_not_the_word_ok():
+    # AM-268: answering a correction with "ok" keeps the sentence shown as your answer, so the
+    # web page can diff it against the solution; the log still records that you said "ok".
+    for clean, shown in ((True, FIX["right"]), (False, FIX["wrong"])):
+        item = dict(FIX, clean=clean)
+        got, _ = ask(item, "ok")
+        assert got["response"] == "ok"                        # the log keeps what you said
+        rd = e.result_data(item, "ok", got)
+        assert rd["claimed_clean"] and rd["yours"] == shown     # your answer is the sentence, not "ok"
+        assert rd["answer"] == FIX["right"]
+
+
 def test_a_real_correction_still_works_and_other_kinds_still_skip_on_enter():
     got, text = ask(dict(FIX, clean=False), FIX["right"])
     assert got["correct"] and got["how"] == "exact"

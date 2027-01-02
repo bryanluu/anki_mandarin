@@ -244,6 +244,11 @@ def claims_no_mistake(response):
     return squash(response) in {squash(x) for x in NO_CHANGE}  # Enter is always "skip", so it is not here
 
 
+def shown_sentence(item):
+    """The sentence a correction question shows: the clean one, or the one with the mistake."""
+    return item["right"] if item.get("clean") else item["wrong"]
+
+
 def text_items(text_result):
     """The items that come with the readings: comprehension questions and the retell cloze."""
     items, texts = [], (text_result or {}).get("items", [])
@@ -359,7 +364,7 @@ def prompt_lines(item, pinyin=False):
     if k == "translate":
         bag = bag_line(item)
         return [item["en"], *bag], f"Chinese sentence, using {item['word']}" if item.get("word") else "Chinese sentence"
-    shown = item["right"] if item.get("clean") else item["wrong"]
+    shown = shown_sentence(item)
     meaning = [f"({item['en']})"] if item.get("en") else []
     return [shown, *meaning, Prompt("(it may have one mistake: rewrite the whole sentence correctly, or type ok if it is already correct)",
                           "(it may have one mistake)")], \
@@ -555,7 +560,7 @@ def question_data(item, n, total):
     elif k == "translate":
         data.update(en=item["en"], word=item.get("word", ""))
     else:
-        shown = item["right"] if item.get("clean") else item["wrong"]
+        shown = shown_sentence(item)
         data.update(sentence=shown, en=item.get("en", ""), word=required_word(item) or "")
     return data
 
@@ -566,7 +571,7 @@ def required_word(item):
     if item["kind"] == "translate":
         return item.get("word")
     if item["kind"] == "fix":
-        shown = item["right"] if item.get("clean") else item["wrong"]
+        shown = shown_sentence(item)
         return item.get("word") if item.get("word") and item["word"] in shown else None
     return None
 
@@ -592,6 +597,8 @@ def result_data(item, response, graded):
     yours = response.strip()
     if item["kind"] == "rearrange" and yours:
         yours = parse_order(yours, item["shuffled"]) or yours
+    if item["kind"] == "fix" and graded.get("claimed_clean"):
+        yours = shown_sentence(item)   # answering "ok" keeps the shown sentence as your answer, not the word "ok"
     answer = item["right"] if item["kind"] == "fix" else graded["expected"]
     better = judge.get("better") or ""
     return {"verdict": verdict, "how": how, "yours": yours, "answer": answer,
