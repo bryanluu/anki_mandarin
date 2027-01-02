@@ -141,7 +141,7 @@ export default function App({ backend }: { backend: Backend }) {
       )}
       {problem && <p className="banner" role="alert">{problem}</p>}
       {/* key: a new <main> for each page, so its fade-in plays when the page changes. */}
-      {/* While reconnecting, the page behind the pill is blurred and can't be used, as behind the pause screen. */}
+      {/* While reconnecting, the page behind the pill is greyed and can't be used, as behind the pause screen. */}
       <main key={page} className={reconnecting ? 'page offline-behind' : 'page'} inert={reconnecting}>
         {page === 'home' && <Home status={status} last={last} demo={backend.demo} onStart={start} onOpenLesson={() => go('lesson')} />}
         {page === 'lesson' && (
@@ -172,6 +172,7 @@ export default function App({ backend }: { backend: Backend }) {
       )}
       {helpOpen && <HelpSheet onClose={() => setHelpOpen(false)} />}
       {/* Fixed at the bottom: it takes no space, so nothing on the page moves when it comes or goes. */}
+      {reconnecting && <div className="reconnect-bar" aria-hidden="true" />}
       {reconnecting && (
         <p className="reconnecting" role="status"><span className="spinner small" aria-hidden="true" /> Reconnecting…</p>
       )}
