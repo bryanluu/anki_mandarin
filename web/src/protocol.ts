@@ -217,7 +217,7 @@ export type ClientMessage =
   | { type: 'here' }
   | { type: 'gone' }
   | { type: 'stop' }
-  /** Pause the lesson: `auto` when the page was out of sight, which began `ago` seconds ago. */
+  /** Pause the lesson: `auto` when the page was hidden, which began `ago` seconds ago. */
   | { type: 'pause'; auto?: boolean; ago?: number }
   | { type: 'resume' }
   | { type: 'tutor'; question: string }

@@ -3,7 +3,7 @@ import { clock, useTicking } from '../ticking'
 import { Key } from './Key'
 
 interface Props {
-  /** Paused by itself, while the page was out of sight. */
+  /** Paused by itself, when the page was hidden. */
   auto: boolean
   /** When the break began, the server's Unix seconds, and its clock minus this device's. */
   at: number
@@ -28,7 +28,7 @@ export function PauseCard({ auto, at, skew, onResume, onStop }: Props) {
               <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
               <path d="M12 7v5l3 2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            <b>Why:</b> out of sight for over a minute.
+            <b>Why:</b> you left the page.
           </p>
         )}
         <p>Clocks stopped. This counts as a break.</p>

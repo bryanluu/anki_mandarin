@@ -4,8 +4,8 @@ import type { ClientMessage, Run, ServerEvent, Status } from './protocol'
 
 export interface Backend {
   demo: boolean
-  /** Listen for events. `onOpen` runs on every (re)connection, before the server replays the lesson.
-   *  Returns a function that disconnects. */
+  /** Listen for events. `onOpen` runs on every (re)connection, before the server replays the lesson, which
+   *  ends with a `replayed` event. Returns a function that disconnects. */
   connect(onEvent: (event: ServerEvent) => void, onOpen: () => void, onClose: () => void): () => void
   send(message: ClientMessage): void
   status(): Promise<Status>
@@ -32,7 +32,12 @@ const post = (path: string, body: unknown = {}) =>
 
 export function live(): Backend {
   let socket: WebSocket | null = null
-  const waiting: string[] = []
+  // Sent while the socket was down (an iPad asleep), with when: a pause dated back (`ago`) is dated back
+  // further by the time it waited.
+  const waiting: { message: ClientMessage; at: number }[] = []
+  const flush = (m: { message: ClientMessage; at: number }) =>
+    JSON.stringify(m.message.type === 'pause' && m.message.ago !== undefined
+      ? { ...m.message, ago: m.message.ago + Math.round((Date.now() - m.at) / 1000) } : m.message)
   return {
     demo: false,
     connect(onEvent, onOpen, onClose) {
@@ -44,7 +49,7 @@ export function live(): Backend {
         socket.onopen = () => {
           wait = 500
           onOpen()
-          for (const m of waiting.splice(0)) socket?.send(m)   // sent while the socket was down (an iPad asleep)
+          for (const m of waiting.splice(0)) socket?.send(flush(m))
         }
         socket.onmessage = (message) => onEvent(JSON.parse(message.data))
         socket.onclose = () => {
@@ -60,7 +65,7 @@ export function live(): Backend {
     },
     send(message) {
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
-      else waiting.push(JSON.stringify(message))
+      else waiting.push({ message, at: Date.now() })
     },
     status: () => fetch('/api/state').then((r) => r.json()),
     history: () => fetch('/api/history').then((r) => r.json()),

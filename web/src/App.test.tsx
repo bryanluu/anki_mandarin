@@ -676,31 +676,38 @@ describe('App', () => {
     await play({ type: 'pause', paused: false })
     expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull()
     await play({ type: 'pause', paused: true, auto: true, at: Date.now() / 1000 - 90 })
-    expect(screen.getByRole('dialog', { name: 'Paused' })).toHaveTextContent('Why: out of sight for over a minute.')
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toHaveTextContent('Why: you left the page.')
     await user.click(screen.getByRole('button', { name: 'Stop the lesson' }))
     expect(sent.at(-1)).toEqual({ type: 'stop' })
   })
 
-  it('pauses by itself after a minute out of sight, also when the hidden page could not count', async () => {
+  it('pauses as soon as the page is hidden, and again on return if that was lost; not in the Anki review', async () => {
     const { backend, sent, play } = fake()
     location.hash = '#lesson'
     render(<App backend={backend} />)
     await play({ type: 'started' }, { type: 'section', key: 'reading' },
       { type: 'clock', total: 0, key: 'reading', seconds: 0, running: true })
-    const hidden = (yes: boolean) => {
+    const hidden = (yes: boolean) => act(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => yes })
       document.dispatchEvent(new Event('visibilitychange'))
-    }
+    })
+    const pauses = () => sent.filter((m) => m.type === 'pause')
     const now = vi.spyOn(Date, 'now')
     now.mockReturnValue(1_000_000)
-    hidden(true)
-    now.mockReturnValue(1_030_000)
-    hidden(false)                                                                       // back after 30 s: no pause
-    expect(sent.filter((m) => m.type === 'pause')).toEqual([])
-    hidden(true)
-    now.mockReturnValue(1_130_000)                                                      // asleep 100 s, no timer ran
-    hidden(false)
-    expect(sent.filter((m) => m.type === 'pause')).toEqual([{ type: 'pause', auto: true, ago: 100 }])
+    await hidden(true)
+    expect(pauses()).toEqual([{ type: 'pause', auto: true, ago: 0 }])                   // at once
+    now.mockReturnValue(1_100_000)                                                      // asleep 100 s; the server never heard
+    await hidden(false)
+    expect(pauses().at(-1)).toEqual({ type: 'pause', auto: true, ago: 100 })
+    await play({ type: 'pause', paused: true, auto: true, at: 1000 }, { type: 'pause', paused: false })
+    sent.length = 0
+    await play({ type: 'section', key: 'anki' }, { type: 'clock', total: 60, key: 'anki', seconds: 0, running: true },
+      { type: 'prompt', id: 3, section: 'anki', text: 'Press Enter when you have finished the review', actions: [], buttons: [], choices: [],
+        data: { review: { minutes: 25, paused: false } } })
+    await hidden(true)                                                                  // off to the Anki app
+    await hidden(false)
+    expect(pauses()).toEqual([])
+    expect(screen.getByText('Counting while you review in Anki')).toBeInTheDocument()
     now.mockRestore()
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
   })

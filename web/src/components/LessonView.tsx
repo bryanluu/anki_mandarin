@@ -141,9 +141,11 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   // The exercise being asked draws its choices, pieces or blanks in its card; afterwards they're back in place.
   const live = state.current && following ? state.from : Infinity
   const end = useRef<HTMLDivElement>(null)
-  // A break: Pause, or out of sight for over a minute. Stop lives on the pause screen.
+  // A break: Pause, or leaving the page. Stop lives on the pause screen. Not during the Anki review, which
+  // counts from Start to Done while you're in the Anki app.
   const paused = state.paused && !state.ended ? state.paused : null
-  useAutoPause(state.started && !!state.clock && !state.ended && !paused, (ago) => onPause(true, ago))
+  const reviewing = !!state.asking?.data?.review
+  useAutoPause(state.started && !!state.clock && !state.ended && !paused && !reviewing, (ago) => onPause(true, ago))
 
   useEffect(() => {
     if (following && !paged && picked === null) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
