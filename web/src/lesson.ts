@@ -114,6 +114,9 @@ export interface LessonState {
   times: Record<string, number>
   /** The server's clock minus this device's, in seconds (from `replayed`): clocks count from the server's `at`. */
   skew: number
+  /** Reconnected: the lesson as the server replays it, built on the side and swapped in whole at `replayed`,
+   *  so the page never shows an empty lesson in between. */
+  replay: LessonState | null
 }
 
 export const empty: LessonState = {
@@ -144,6 +147,7 @@ export const empty: LessonState = {
   dictation: null,
   times: {},
   skew: 0,
+  replay: null,
 }
 
 /** A key that can be pressed (Enter, y, ?, :q...), as opposed to a pattern to type (A-D, 1 3, word). */
@@ -171,8 +175,13 @@ function settle(entries: Record<string, Entry[]>, id: number, change: Partial<Qu
 export type Action = Exclude<ServerEvent, { type: 'replayed' }> | { type: 'replayed'; now: number; received: number } | { type: 'reset' }
 
 export function reduce(state: LessonState, event: Action): LessonState {
-  if (event.type === 'reset') return { ...empty, skew: state.skew }
-  if (event.type === 'replayed') return { ...state, skew: event.now - event.received / 1000 }
+  // While the server replays, its events build the lesson on the side; the page keeps showing the old one.
+  if (event.type === 'reset') return { ...state, replay: { ...empty, skew: state.skew } }
+  if (event.type === 'replayed') {
+    const skew = event.now - event.received / 1000
+    return state.replay ? { ...state.replay, skew, replay: null } : { ...state, skew }
+  }
+  if (state.replay) return { ...state, replay: step(state.replay, event) }
   return step(state, event)
 }
 

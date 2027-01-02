@@ -482,6 +482,15 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 .review-time b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .review-time span { font-size: 0.8rem; color: var(--muted); }
 .review-clock.over .review-time b { color: #8a6500; }
+/* Reconnecting (AM-289, Bryan's pick B): a pale veil over the whole page, a card in the middle. Fixed, so nothing
+   on the page moves when it comes or goes; the page under it is inert. */
+.reconnecting { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; padding: 1rem;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); animation: popover-in var(--calm) var(--ease); }
+.reconnecting-card { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; max-width: 21rem; text-align: center;
+  padding: 1.1rem 1.4rem; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.reconnecting-card .spinner { width: 1.3rem; height: 1.3rem; }
+.reconnecting-card b { font-size: 1.05rem; }
+.reconnecting-card span:last-child { font-size: 0.9rem; color: var(--muted); }
 
 /* Results: a row per step, a bar with one segment per question. */
 .results { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; margin-bottom: 0.8rem; }

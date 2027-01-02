@@ -705,14 +705,16 @@ describe('App', () => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
   })
 
-  it('counts the clocks from the server\'s time', async () => {
+  it('counts the clocks from the server\'s time, stops them while disconnected, and replays without emptying', async () => {
     let emit: (e: ServerEvent) => void = () => {}
     let open = () => {}
+    let close = () => {}
     const { backend } = fake()
     const server = () => Date.now() / 1000 + 50                                          // its clock is 50 s ahead
-    backend.connect = (onEvent, onOpen) => {
+    backend.connect = (onEvent, onOpen, onClose) => {
       emit = onEvent
       open = onOpen
+      close = onClose
       onOpen()
       onEvent({ type: 'replayed', now: server() })
       return () => {}
@@ -728,10 +730,26 @@ describe('App', () => {
       expect(learn()).toBe('2:10')                                                       // sent 30 s ago: 100 + 30
       act(() => void vi.advanceTimersByTime(1000))
       expect(learn()).toBe('2:11')
-      act(() => void vi.advanceTimersByTime(8000))                                       // the page was asleep...
-      act(() => open())                                                                  // ...and reconnects: the server replays
-      act(() => [...lesson(server() - 40), { type: 'replayed', now: server() } as ServerEvent].forEach(emit))
+
+      act(() => close())
+      act(() => void vi.advanceTimersByTime(500))
+      expect(document.querySelector('.reconnecting')).toBeNull()                         // nothing for a quick reconnect
+      act(() => void vi.advanceTimersByTime(2000))
+      expect(document.querySelector('.reconnecting-card')).toHaveTextContent('Reconnecting…Your answers and your place are kept.')  // fixed: takes no space
+      expect(document.querySelector('main')).toHaveAttribute('inert')                    // behind the veil, nothing can be used
+      expect(learn()).toBe('2:11')                                                       // stood still
+      expect(document.querySelector('.learn-time')).toHaveClass('paused')
+
+      act(() => open())                                                                  // back: the server replays
+      for (const event of lesson(server() - 40)) {
+        act(() => emit(event))
+        expect(screen.queryByText('No lesson is running.')).toBeNull()                   // never empty in between
+        expect(learn()).toBe('2:11')
+      }
+      act(() => emit({ type: 'replayed', now: server() }))
       act(() => void vi.advanceTimersByTime(0))
+      expect(document.querySelector('.reconnecting')).toBeNull()
+      expect(document.querySelector('main')).not.toHaveAttribute('inert')
       expect(learn()).toBe('2:20')                                                       // the real time at once
     } finally {
       vi.useRealTimers()

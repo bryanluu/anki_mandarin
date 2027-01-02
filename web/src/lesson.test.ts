@@ -46,17 +46,29 @@ describe('reduce', () => {
     expect(state.tutor).toEqual([{ question: '和?', answer: 'and' }])
   })
 
-  it('starts afresh on reset and on a new lesson, keeping the tutor chat for a new lesson', () => {
+  it('starts afresh on a new lesson, keeping the tutor chat', () => {
     const before = run({ type: 'tutor', question: 'q', answer: 'a' }, { type: 'line', section: 'intro', spans: [] })
     expect(reduce(before, { type: 'started' }).entries).toEqual({})
     expect(reduce(before, { type: 'started' }).tutor).toHaveLength(1)
-    expect(reduce(before, { type: 'reset' })).toEqual(empty)
   })
 
-  it('takes the server\'s clock from replayed, and keeps it on reset', () => {
-    const state = reduce(empty, { type: 'replayed', now: 1_000_100, received: 1_000_000_000 })
+  it('rebuilds a replayed lesson on the side and swaps it in whole at replayed, the look-up keeping its number', () => {
+    const lesson: Action[] = [{ type: 'started' }, { type: 'section', key: 'reading' },
+      { type: 'line', section: 'reading', spans: [['', '你好']] }, { type: 'lookup', text: '出行', result: null },
+      { type: 'lookup', text: '出行', result: { kind: 'none', text: '出行', note: '' } }]
+    const before = run(...lesson)
+    let state = reduce(before, { type: 'reset' })
+    expect({ ...state, replay: null }).toEqual(before)                                   // the old lesson still shows
+    for (const e of lesson) {
+      state = reduce(state, e)
+      expect(state.started).toBe(true)
+      expect(state.entries).toEqual(before.entries)
+    }
+    state = reduce(state, { type: 'replayed', now: 1_000_100, received: 1_000_000_000 })
+    expect(state.replay).toBeNull()
+    expect(state.lookup).toEqual(before.lookup)
     expect(state.skew).toBe(100)                                                         // the server is 100 s ahead
-    expect(reduce(state, { type: 'reset' }).skew).toBe(100)
+    expect(reduce(empty, { type: 'replayed', now: 5, received: 5000 })).toEqual(empty)   // nothing to swap
   })
 
   it('clears the question and notices at the end', () => {

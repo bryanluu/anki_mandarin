@@ -31,6 +31,8 @@ interface ClockProps {
   /** When the server sent them (its Unix seconds), and its clock minus this device's. */
   at?: number
   skew: number
+  /** The page can't reach the server: the clocks stand still, grey, until it's back. */
+  offline: boolean
   session: number
   plan: number
   /** On a break: the button reads Resume. */
@@ -41,12 +43,12 @@ interface ClockProps {
 
 /** Learn time: the minutes that count, of the session's, and this step's of its plan. Paused while Qwen writes,
  *  during a break and between steps. */
-function LearnTime({ total, section, seconds, running, at, skew, session, plan, paused, onToggle }: ClockProps) {
-  const all = useTicking({ seconds: total, running, at, skew })
-  const mine = useTicking({ seconds, running, at, skew })
+function LearnTime({ total, section, seconds, running, at, skew, offline, session, plan, paused, onToggle }: ClockProps) {
+  const all = useTicking({ seconds: total, running, at, skew, held: offline })
+  const mine = useTicking({ seconds, running, at, skew, held: offline })
   const title = SECTIONS.find((s) => s.key === section)?.title
   return (
-    <div className={`learn-time ${running ? '' : 'paused'}`}>
+    <div className={`learn-time ${running && !offline ? '' : 'paused'}`}>
       <Ring size={44} width={6} part={all / (session * 60 || 1)} className="big" label={`${clock(all)} of ${session} minutes`} />
       <div className="learn-total">
         <span className="learn-label">Learn time</span>
@@ -87,11 +89,13 @@ interface Props {
   /** Pause or resume the lesson (none: nothing to pause). */
   onPause?: () => void
   onResume?: () => void
+  /** Whether the page can reach the server. */
+  connected: boolean
 }
 
 /** The lesson's steps in order: done ones ticked, the current one with its ring, the ones to come greyed out
  *  until Qwen has written them. Done steps open for looking back. Then the learn-time clock. */
-export function Stepper({ state, shown, locked, unwritten, writing, onOpen, onPause, onResume }: Props) {
+export function Stepper({ state, shown, locked, unwritten, writing, onOpen, onPause, onResume, connected }: Props) {
   const steps = SECTIONS.filter((s) => state.plan[s.key] > 0 || state.entries[s.key]?.length || s.key === state.section || (s.key === 'finish' && s.key in state.plan))
   const at = steps.findIndex((s) => s.key === state.section)
   const c = state.clock
@@ -125,7 +129,7 @@ export function Stepper({ state, shown, locked, unwritten, writing, onOpen, onPa
       </nav>
       {c && (
         <LearnTime key={c.version} total={c.total} section={c.key} seconds={c.seconds} running={c.running && !state.ended}
-          at={c.at} skew={state.skew}
+          at={c.at} skew={state.skew} offline={!connected}
           session={state.session || 55} plan={c.key ? state.plan[c.key] ?? 0 : 0} paused={!!state.paused}
           onToggle={state.ended ? undefined : state.paused ? onResume : onPause} />
       )}

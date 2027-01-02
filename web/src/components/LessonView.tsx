@@ -32,6 +32,8 @@ interface Props {
   onKeep: (word: string, keep: boolean) => void
   onDictation: (text: string) => void
   onSlip: (typed: string, picked: string) => void
+  /** Whether the page can reach the server: its clocks stand still while it can't. */
+  connected?: boolean
 }
 
 function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
@@ -72,7 +74,7 @@ function readPlace(lesson: string): { turned: Record<string, number>; released: 
   }
 }
 
-export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, onResume, onStart, onLookup, onKeep, onDictation, onSlip }: Props) {
+export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, onResume, onStart, onLookup, onKeep, onDictation, onSlip, connected = true }: Props) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const looking = state.started && !state.ended // look-up works during a lesson
@@ -379,7 +381,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
       )}
       <Stepper state={state} shown={shown} unwritten={unwritten} writing={(k) => job(k)?.state === 'writing'}
         locked={(k) => k !== state.section && (!state.entries[k]?.length || unwritten(k))} onOpen={open}
-        onPause={() => onPause(false, 0)} onResume={onResume} />
+        onPause={() => onPause(false, 0)} onResume={onResume} connected={connected} />
 
       {state.notice && (
         <div className="banner notice" role="alert">
