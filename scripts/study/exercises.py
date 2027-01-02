@@ -460,6 +460,32 @@ def parse_verdict(data):
     return None
 
 
+def explain_prompt(item, wrong):
+    lines = "\n".join(f'{n}. The learner wrote "{w["yours"]}" where the retell has "{w["answer"]}".' for n, w in enumerate(wrong, 1))
+    return f"""You help a Mandarin learner (HSK 4) who filled in the blanks of a short retell of a text they read.
+The retell, with the right words: {item.get("text", "")}
+The learner's wrong blanks:
+{lines}
+For each wrong blank, write ONE short English sentence of at most 20 words: what the learner's word means, and what the retell says there instead. Example: "填 means "to fill in"; the column is about her family (家庭)." You may quote Chinese words; never explain in Chinese.
+Reply with ONLY a JSON object: {{"reasons": ["...", "..."]}}, one string per wrong blank, in the same order."""
+
+
+def explain_blanks(item, given, wrong, llm):
+    """Why each wrong blank of a retell cloze is wrong: [{"blank", "yours", "answer", "reason"}], one Qwen call.
+    Blanks left empty have nothing to explain. If Qwen fails, [] (the marking stands without reasons)."""
+    entries = [{"blank": i + 1, "yours": given[i], "answer": item["blanks"][i]["answer"]} for i in wrong if i < len(given)]
+    if not entries:
+        return []
+    try:
+        data = llm(explain_prompt(item, entries))
+    except Exception:   # noqa: BLE001 (any failure only costs the reasons)
+        return []
+    reasons = data.get("reasons") if isinstance(data, dict) else None
+    if not isinstance(reasons, list) or len(reasons) != len(entries) or not all(isinstance(r, str) and r.strip() for r in reasons):
+        return []
+    return [e | {"reason": r.strip()} for e, r in zip(entries, reasons)]
+
+
 JUDGE_TEMPERATURE = 0.1  # low, so the same answer gets the same verdict from run to run
 
 
@@ -484,8 +510,9 @@ def grade(item, response, llm=None):
         return result
     if k == "cloze":
         given = response.replace("，", " ").replace(",", " ").split()
-        wrong = [b["answer"] for i, b in enumerate(item["blanks"]) if i >= len(given) or squash(given[i]) != squash(b["answer"])]
-        result.update(correct=not wrong, missed=wrong)
+        wrong = [i for i, b in enumerate(item["blanks"]) if i >= len(given) or squash(given[i]) != squash(b["answer"])]
+        result.update(correct=not wrong, missed=[item["blanks"][i]["answer"] for i in wrong],
+                      reasons=explain_blanks(item, given, wrong, llm))
         return result
     answer = parse_order(response, item["shuffled"]) if k == "rearrange" else response
     if answer is None:
@@ -605,7 +632,8 @@ def result_data(item, response, graded):
             "better": "" if squash(better) == squash(answer) else better, "reason": judge.get("reason") or "",
             "why": item.get("why", "") if item["kind"] == "fix" and not item.get("clean") else "",
             "clean": bool(item.get("clean")), "claimed_clean": bool(graded.get("claimed_clean")),
-            "measure": measure_slip(yours, better or answer) if verdict in ("slip", "bad") else ""}
+            "measure": measure_slip(yours, better or answer) if verdict in ("slip", "bad") else "",
+            "reasons": graded.get("reasons") or []}
 
 
 def needs_more(item, response):
@@ -720,6 +748,8 @@ def ask_items(items, run, log_path, date, llm=generate_json, inp=input, out=prin
                             said.append(f"      More natural: {graded['judge']['better']}")
                     if graded["how"] == "judge_failed":
                         said.append("   ⚠️ Qwen could not judge this one, counted as wrong (see the log).")
+                    for r in graded.get("reasons") or []:
+                        said.append(f"   🧐 {r['yours']} → {r['answer']}: {r['reason']}")
                 if item["kind"] == "fix" and not graded["correct"] and not item.get("clean") and not graded.get("claimed_clean"):
                     said.append(f"   💡 {item['why']}")
             out(Prompt(said[0], data={"result": result_data(item, response, graded)}))

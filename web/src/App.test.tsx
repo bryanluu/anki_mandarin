@@ -464,6 +464,24 @@ describe('App', () => {
       { type: 'answer', id: 3, text: '?' }, { type: 'answer', id: 4, text: '适应 气候' }])
   })
 
+  it('lists why each wrong blank of a retell cloze is wrong, under the sentence', async () => {
+    const { backend, play } = fake()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'cloze', title: 'Retell cloze', n: 1, total: 1, warmup: false, bag: [],
+        parts: ['李娜以前是一名', '，后来为了照顾', '，她辞职了。'], pinyin: ['hù shi', 'jiā tíng'] },
+      { ...question, id: 1, section: 'practice', text: 'Answer', choices: [] } as ServerEvent,
+      { type: 'answered', id: 1, text: '医生 填' },
+      { type: 'result', section: 'practice', verdict: 'bad', how: 'exact', yours: '医生 填', answer: '护士 家庭', better: '', reason: '', why: '',
+        clean: false, claimed_clean: false, reasons: [
+          { blank: 1, yours: '医生', answer: '护士', reason: 'The text says Li Na was a nurse.' },
+          { blank: 2, yours: '填', answer: '家庭', reason: '填 means to fill in; she looked after her family.' }] } as ServerEvent)
+    const rows = within(document.querySelector('.blank-reasons') as HTMLElement).getAllByRole('listitem')
+    expect(rows.map((li) => li.textContent)).toEqual(['医生 → 护士The text says Li Na was a nurse.', '填 → 家庭填 means to fill in; she looked after her family.'])
+    expect(within(rows[0]).getByText('医生').tagName).toBe('S')                      // yours crossed out, the text's word after it
+  })
+
   it('draws a new word and a grammar note as cards, the English of an example shown when tapped', async () => {
     const { backend, play } = fake()
     const user = userEvent.setup()

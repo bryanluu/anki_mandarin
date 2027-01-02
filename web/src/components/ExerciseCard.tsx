@@ -330,6 +330,16 @@ export function ExerciseCard({ exercise, question, result, draft: place = '', di
           )}
           {result.clean && <p className="note">{result.verdict === 'good' ? 'Right: it was already correct.' : 'It was already correct.'}</p>}
           {why && <p className="why">{why}</p>}
+          {!!result.reasons?.length && (
+            <ul className="blank-reasons">
+              {result.reasons.map((r) => (
+                <li key={r.blank}>
+                  <span className="blank-swap" lang="zh"><s className="bad">{r.yours}</s> → <b className="good">{r.answer}</b></span>
+                  <span>{r.reason}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {result.how === 'judge_failed' && <p className="note">Qwen couldn’t mark this one, so it counts as wrong.</p>}
           {result.measure && onAddWord && (
             <div className="measure">

@@ -117,6 +117,32 @@ def test_parse_order():
     assert e.parse_order("我在厨房", sh) == "我在厨房"
 
 
+def test_cloze_explains_each_wrong_blank():
+    item = {"kind": "cloze", "text": "李娜以前是一名护士，后来为了照顾家庭，她辞职了。",
+            "blanks": [{"answer": "护士"}, {"answer": "家庭"}, {"answer": "辞职"}]}
+    prompts = []
+
+    def llm(prompt):
+        prompts.append(prompt)
+        return {"reasons": ["Li Na was a nurse.", "填 means to fill in."]}
+
+    def boom(_):
+        raise AssertionError("llm must not be called")
+
+    g = e.grade(item, "医生 填 辞职", llm)
+    assert not g["correct"] and g["how"] == "exact" and g["missed"] == ["护士", "家庭"]   # marked by exact match, as before
+    assert g["reasons"] == [{"blank": 1, "yours": "医生", "answer": "护士", "reason": "Li Na was a nurse."},
+                            {"blank": 2, "yours": "填", "answer": "家庭", "reason": "填 means to fill in."}]
+    assert len(prompts) == 1 and item["text"] in prompts[0] and '"医生"' in prompts[0] and "辞职\"" not in prompts[0]
+    assert e.result_data(item, "医生 填 辞职", g)["reasons"] == g["reasons"]
+    assert e.grade(item, "护士 家庭 辞职", boom)["reasons"] == []                      # all right: no call
+    g = e.grade(item, "医生", lambda p: {"reasons": ["Li Na was a nurse."]})         # blanks left empty: nothing to explain
+    assert [r["blank"] for r in g["reasons"]] == [1] and g["missed"] == ["护士", "家庭", "辞职"]
+    assert e.grade(item, "医生 填 辞职", lambda p: {"reasons": ["one only"]})["reasons"] == []   # wrong count: none
+    assert e.grade(item, "医生 填 辞职", lambda p: {"reasons": ["ok", "说明"], "x": 1})["reasons"][1]["reason"] == "说明"
+    assert e.grade(item, "医生 填 辞职", lambda p: "not json")["reasons"] == []
+
+
 def test_shuffle_never_returns_the_original_order():
     chunks = ["我", "每天", "在", "厨房", "练习"]
     assert e.shuffle_chunks(chunks, "x") != chunks and sorted(e.shuffle_chunks(chunks, "x")) == sorted(chunks)
@@ -129,8 +155,8 @@ def test_grade_exact_paths_need_no_llm():
     assert e.grade(mcq, " c ", boom)["correct"] and not e.grade(mcq, "A", boom)["correct"]
     cloze = {"kind": "cloze", "blanks": [{"answer": "材料"}, {"answer": "练习"}]}
     assert e.grade(cloze, "材料 练习", boom)["correct"]
-    g = e.grade(cloze, "材料，错", boom)
-    assert not g["correct"] and g["missed"] == ["练习"]
+    g = e.grade(cloze, "材料，错", boom)   # a wrong blank asks Qwen why; a failed call keeps the marking, without reasons
+    assert not g["correct"] and g["missed"] == ["练习"] and g["reasons"] == []
     fill = dict(FILL["items"][0], kind="fill", pinyin="x")
     assert e.grade(fill, "材料", boom)["correct"]
     g = e.grade(fill, "练习", boom)
@@ -264,6 +290,20 @@ def test_a_translation_without_its_word_or_in_no_chinese_is_asked_again():
     assert "Enter to skip" in prompts[2] and run["items"][0]["correct"] and run["items"][0]["response"] == "我需要材料。"
     assert e.needs_more(item, "") is None and e.needs_more(item, ":q") is None and e.needs_more(item, "?材料") is None
     assert e.needs_more({**item, "kind": "reply"}, "我需要东西。") is None and e.needs_more({**item, "kind": "fix"}, "ok") is None
+
+
+def test_a_wrong_cloze_prints_a_line_per_reason():
+    item = {"kind": "cloze", "text": "李娜以前是一名护士，后来为了照顾家庭，她辞职了。",
+            "cloze": "李娜以前是一名____（hù shi），后来为了照顾____（jiā tíng），她辞职了。",
+            "blanks": [{"answer": "护士", "pinyin": "hù shi"}, {"answer": "家庭", "pinyin": "jiā tíng"}]}
+    shown = []
+    with tempfile.TemporaryDirectory() as d:
+        run = e.new_run()
+        e.ask_items([item], run, Path(d) / "l.json", "d", lambda p: {"reasons": ["Li Na was a nurse.", "填 means to fill in."]},
+                    lambda p="": "医生 填", shown.append)
+    said = [str(x) for x in shown]
+    assert "   🧐 医生 → 护士: Li Na was a nurse." in said and "   🧐 填 → 家庭: 填 means to fill in." in said
+    assert len(run["items"][0]["reasons"]) == 2   # kept in the log
 
 
 def test_a_correction_must_keep_its_word_when_the_sentence_shows_it():

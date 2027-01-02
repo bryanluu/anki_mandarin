@@ -114,6 +114,8 @@ export interface ResultData {
   claimed_clean: boolean
   /** The solution's measure word, when the answer had another one in its place (条 for 个), else "". */
   measure?: string
+  /** A retell cloze's wrong blanks, each with Qwen's reason (none when it couldn't say, or for empty blanks). */
+  reasons?: { blank: number; yours: string; answer: string; reason: string }[]
 }
 
 /** What a prompt is for, as values. */
