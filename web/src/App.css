@@ -437,6 +437,12 @@ mark.pattern { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 .mark-text mark.extra { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); border-radius: 3px; }
 .mark-text mark.missing { background: none; color: inherit; text-decoration: underline 2px; text-underline-offset: 4px; font-weight: 700; }
 .marked .why { margin: 0; line-height: 1.5; }
+/* A retell cloze: one line per wrong blank, your word → the text's, then why (AM-269, Bryan's pick A). */
+.blank-reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+.blank-reasons li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 0.65rem; align-items: baseline; line-height: 1.5; }
+.blank-swap { font-weight: 600; white-space: nowrap; }
+.blank-swap .bad { color: var(--bad); text-decoration-thickness: 1.5px; }
+.blank-swap .good { color: var(--good); }
 .marked .note { margin: 0; color: var(--muted); }
 .measure button { min-height: 38px; }
 .measure-status { color: var(--muted); }
