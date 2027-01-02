@@ -87,6 +87,40 @@ for state, labelled, when, user, body, comments, removed in (
                         [{"id": 7, "submitted_at": when, "user": user, "body": body}])
     assert deleted == (["issues/5/labels/%F0%9F%91%80%20Review%20Started"] if removed else []), (state, when, body, comments)
 
+# Bryan's turn: no review of his yet, or his last one is dealt with
+def thread(who, when, body="Why?", resolved=False):
+    return {"isResolved": resolved, "comments": {"nodes": [{"author": who, "body": body, "createdAt": when}]}}
+
+
+def his(state="CHANGES_REQUESTED", commit="old", who=BRYAN):
+    return {"state": state, "user": who, "body": "", "submitted_at": ADDED, "commit_id": commit}
+
+
+OPEN = {"number": 5, "node_id": "n", "state": "open", "draft": False, "user": BOT, "assignees": [BRYAN],
+        "requested_reviewers": [], "head": {"ref": "AM-1_x", "sha": "new"}, "base": {"repo": {"owner": BRYAN}}}
+for reviews, threads, turn in (
+        ([], [], True), ([his("COMMENTED", who=BOT)], [thread(BOT, AFTER)], True),    # only 📘 notes so far
+        ([his()], [], True), ([his(commit="new")], [], False),    # pushed since, or not
+        ([his()], [thread(BRYAN, ADDED)], False),    # pushed, but a comment has no reply
+        ([his()], [thread(BRYAN, ADDED, resolved=True)], True),
+        ([his()], [thread(BOT, AFTER), thread(BRYAN, ADDED)], False), ([his()], [thread(BOT, AFTER)], True),
+        ([his("COMMENTED", "new")], [thread(BOT, AFTER)], True),    # a question, answered without a push
+        ([his("COMMENTED", "new")], [thread(BOT, BEFORE)], False),    # only the notes from before his review
+        ([his(), his("PENDING", "new")], [], True), ([his("APPROVED")], [thread(BOT, AFTER)], False),
+        ([his("APPROVED"), his("COMMENTED")], [thread(BOT, AFTER)], True)):
+    assert nt.bryans_turn(OPEN, reviews, threads) == turn, (reviews, threads)
+
+# Every open one gets him as assignee, and a ready one his review request, unless he opened it
+ASSIGN, ASK = "issues/5/assignees", "pulls/5/requested_reviewers"
+for changes, sent in (({}, [ASK]), ({"assignees": []}, [ASSIGN, ASK]), ({"draft": True, "assignees": []}, [ASSIGN]),
+                      ({"user": BRYAN, "assignees": []}, [ASSIGN]), ({"requested_reviewers": [BRYAN]}, []),
+                      ({"state": "closed", "assignees": []}, [])):
+    posts = []
+    nt.github = lambda path, method="GET", body=None: posts.append(path)
+    after = nt.ask_bryan(OPEN | changes, [])
+    assert posts == sent, changes
+    assert (BRYAN in after["requested_reviewers"]) == (ASK in sent or "requested_reviewers" in changes), changes
+
 # The state machine: only known statuses, and every move it makes
 RULES = tomllib.loads((Path(nt.__file__).parent / "ticket_status.toml").read_text(encoding="utf-8"))
 for name, event in RULES["events"].items():
@@ -198,6 +232,7 @@ for ticked, labelled, removed, needed, ticket_write, label_write in (
 # A fix opened into a feature that is in review: the feature is In progress until the fix is merged
 def whole_pr(number, ref, base, state="open", merged=False):
     return pr(ref, base, state, merged) | {"number": number, "labels": [], "body": "", "html_url": f"{URL}{number}",
+                                           "user": BOT, "assignees": [BRYAN],
                                            "base": {"ref": base, "repo": {"default_branch": "main", "owner": BRYAN}}}
 
 
