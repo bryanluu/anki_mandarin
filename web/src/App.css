@@ -489,7 +489,15 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
   background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 0.9rem; color: var(--muted);
   animation: popover-in var(--calm) var(--ease); pointer-events: none; }
 .reconnecting .spinner.small { margin-left: 0; }
-.offline-behind { filter: blur(4px); pointer-events: none; user-select: none; transition: filter var(--calm) var(--ease); }
+.offline-behind { filter: grayscale(1); opacity: 0.6; pointer-events: none; user-select: none;
+  transition: filter var(--calm) var(--ease), opacity var(--calm) var(--ease); }
+/* A thin bar along the top while reconnecting, a segment sliding along it (Bryan's pick C, AM-289). */
+.reconnect-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 15; overflow: hidden; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg)); }
+.reconnect-bar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 2px; background: var(--accent);
+  animation: reconnect-slide 1.4s ease-in-out infinite; }
+@keyframes reconnect-slide { from { left: -35%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .reconnect-bar::after { animation: none; left: 30%; } }
 
 /* Results: a row per step, a bar with one segment per question. */
 .results { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; margin-bottom: 0.8rem; }
