@@ -89,6 +89,7 @@ def test_a_lesson_over_the_websocket_with_a_late_second_tab():
         try:
             app, lessons = client(d)
             with app.websocket_connect("/ws", headers=ME) as tab:
+                assert tab.receive_json()["type"] == "replayed"                             # nothing to replay yet
                 assert app.post("/api/lesson", headers=ME, json={"flags": ["--restart"]}).json() == {"ok": True}
                 seen = []
                 while not seen or seen[-1]["type"] != "prompt":
@@ -96,7 +97,9 @@ def test_a_lesson_over_the_websocket_with_a_late_second_tab():
                 assert [e["type"] for e in seen] == ["started", "section", "line", "prompt"]
                 assert app.post("/api/lesson", headers=ME, json={}).status_code == 409      # one at a time
                 with app.websocket_connect("/ws", headers=ME) as late:                      # gets the lesson so far
-                    assert [late.receive_json()["type"] for _ in range(4)] == ["started", "section", "line", "prompt"]
+                    replay = [late.receive_json() for _ in range(5)]
+                    assert [e["type"] for e in replay] == ["started", "section", "line", "prompt", "replayed"]
+                    assert abs(replay[-1]["now"] - time.time()) < 5                         # the server's time, for the clocks
                 prompt = seen[-1]
                 tab.send_json({"type": "answer", "id": prompt["id"], "text": "hello"})
                 tab.send_json({"type": "answer", "id": prompt["id"], "text": "again"})       # too late
@@ -116,6 +119,7 @@ def test_selected_text_is_looked_up_over_the_websocket():
     with tempfile.TemporaryDirectory() as d:
         app, _ = client(d)
         with app.websocket_connect("/ws", headers=ME) as tab:
+            assert tab.receive_json()["type"] == "replayed"
             tab.send_json({"type": "lookup", "text": "出行"})
             event = tab.receive_json()
             assert event["type"] == "lookup" and event["text"] == "出行"
@@ -165,6 +169,7 @@ def test_dictation_checks_and_fixed_slips_over_the_websocket():
     with tempfile.TemporaryDirectory() as d:
         app, lessons = client(d)
         with app.websocket_connect("/ws", headers=ME) as tab:
+            assert tab.receive_json()["type"] == "replayed"
             tab.send_json({"type": "dictation", "text": "他门是学生", "answer": False})
             event = tab.receive_json()
             assert event["type"] == "dictation" and event["text"] == "他门是学生"

@@ -43,7 +43,7 @@ export default function App({ backend }: { backend: Backend }) {
   useEffect(
     () =>
       backend.connect(
-        dispatch,
+        (event) => dispatch(event.type === 'replayed' ? { ...event, received: Date.now() } : event),   // sets the clocks by the server's time
         () => {
           setConnected(true)
           dispatch({ type: 'reset' }) // the server replays the lesson next

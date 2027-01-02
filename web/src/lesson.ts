@@ -105,13 +105,15 @@ export interface LessonState {
   /** An answer this tab sent too late (another tab answered first). */
   late: boolean
   /** The learn-time clock as last sent; `version` changes with each, so the page knows when to count from. */
-  clock: { total: number; key: string | null; seconds: number; running: boolean; version: number } | null
+  clock: { total: number; key: string | null; seconds: number; running: boolean; at?: number; version: number } | null
   /** On a break: paused by you or while the page was out of sight (`auto`), since `at` (Unix seconds). */
   paused: { auto: boolean; at: number } | null
   /** The last dictation check. */
   dictation: { text: string; slips: Slip[]; n: number } | null
   /** Seconds that count in each section, as last sent. */
   times: Record<string, number>
+  /** The server's clock minus this device's, in seconds (from `replayed`): clocks count from the server's `at`. */
+  skew: number
 }
 
 export const empty: LessonState = {
@@ -141,6 +143,7 @@ export const empty: LessonState = {
   paused: null,
   dictation: null,
   times: {},
+  skew: 0,
 }
 
 /** A key that can be pressed (Enter, y, ?, :q...), as opposed to a pattern to type (A-D, 1 3, word). */
@@ -163,15 +166,20 @@ function settle(entries: Record<string, Entry[]>, id: number, change: Partial<Qu
   return out
 }
 
-/** A server event, or `reset`: the page reconnected and the server is about to replay the lesson. */
-export type Action = ServerEvent | { type: 'reset' }
+/** A server event, or `reset`: the page reconnected and the server is about to replay the lesson. `replayed`
+ *  carries when it came (`received`, this device's milliseconds), so the reducer reads no clock itself. */
+export type Action = Exclude<ServerEvent, { type: 'replayed' }> | { type: 'replayed'; now: number; received: number } | { type: 'reset' }
 
 export function reduce(state: LessonState, event: Action): LessonState {
+  if (event.type === 'reset') return { ...empty, skew: state.skew }
+  if (event.type === 'replayed') return { ...state, skew: event.now - event.received / 1000 }
+  return step(state, event)
+}
+
+function step(state: LessonState, event: Exclude<Action, { type: 'reset' | 'replayed' }>): LessonState {
   switch (event.type) {
-    case 'reset':
-      return empty
     case 'started':
-      return { ...empty, started: true, tutor: state.tutor }
+      return { ...empty, started: true, tutor: state.tutor, skew: state.skew }
     case 'plan':
       return { ...state, plan: event.minutes, session: event.session }
     case 'section':

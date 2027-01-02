@@ -1,18 +1,20 @@
 import { Key } from './Key'
 import type { LessonState, Question } from '../lesson'
-import { clock, useTicking } from '../ticking'
+import { clock, useTicking, type Count } from '../ticking'
 import { Ring } from './Stepper'
 
 interface Props {
   question: Question
-  /** The lesson's clock, for the review's own time. */
+  /** The lesson's clock, for the review's own time, and the server's clock minus this device's. */
   time: LessonState['clock']
+  skew: number
   onAnswer: (text: string) => void
 }
 
 /** The review's time against its plan: counting down; over it, yellow and counting up. */
-function ReviewClock({ minutes, seconds, running }: { minutes: number; seconds: number; running: boolean }) {
-  const spent = useTicking(seconds, running)
+function ReviewClock({ minutes, count }: { minutes: number; count: Count }) {
+  const spent = useTicking(count)
+  const running = count.running
   const left = minutes * 60 - spent
   const over = left < 0
   return (
@@ -28,7 +30,7 @@ function ReviewClock({ minutes, seconds, running }: { minutes: number; seconds: 
 }
 
 /** The Anki step: the plan and Start, a question to raise the limits, then the review with its clock. */
-export function AnkiStep({ question, time, onAnswer }: Props) {
+export function AnkiStep({ question, time, skew, onAnswer }: Props) {
   const data = question.data ?? {}
   if (data.limits) {
     const { new: fresh, reviews } = data.limits
@@ -68,7 +70,8 @@ export function AnkiStep({ question, time, onAnswer }: Props) {
   const mine = time?.key === 'anki'
   return (
     <section className="anki-card review" aria-label="Anki review">
-      <ReviewClock key={time?.version ?? 0} minutes={review.minutes} seconds={mine ? time.seconds : 0} running={mine && time.running && !review.paused} />
+      <ReviewClock key={time?.version ?? 0} minutes={review.minutes}
+        count={{ seconds: mine ? time.seconds : 0, running: mine && time.running && !review.paused, at: mine ? time.at : undefined, skew }} />
       <div className="actions centre">
         <button aria-pressed={review.paused} onClick={() => onAnswer(review.paused ? '' : 'p')}>{review.paused ? 'Continue' : 'Pause'}</button>
         {!review.paused && <button className="primary" data-key="Enter" onClick={() => onAnswer('')}>Done <Key k="Enter" /></button>}

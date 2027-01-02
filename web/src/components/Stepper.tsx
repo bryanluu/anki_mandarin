@@ -28,6 +28,9 @@ interface ClockProps {
   section: string | null
   seconds: number
   running: boolean
+  /** When the server sent them (its Unix seconds), and its clock minus this device's. */
+  at?: number
+  skew: number
   session: number
   plan: number
   /** On a break: the button reads Resume. */
@@ -38,9 +41,9 @@ interface ClockProps {
 
 /** Learn time: the minutes that count, of the session's, and this step's of its plan. Paused while Qwen writes,
  *  during a break and between steps. */
-function LearnTime({ total, section, seconds, running, session, plan, paused, onToggle }: ClockProps) {
-  const all = useTicking(total, running)
-  const mine = useTicking(seconds, running)
+function LearnTime({ total, section, seconds, running, at, skew, session, plan, paused, onToggle }: ClockProps) {
+  const all = useTicking({ seconds: total, running, at, skew })
+  const mine = useTicking({ seconds, running, at, skew })
   const title = SECTIONS.find((s) => s.key === section)?.title
   return (
     <div className={`learn-time ${running ? '' : 'paused'}`}>
@@ -122,6 +125,7 @@ export function Stepper({ state, shown, locked, unwritten, writing, onOpen, onPa
       </nav>
       {c && (
         <LearnTime key={c.version} total={c.total} section={c.key} seconds={c.seconds} running={c.running && !state.ended}
+          at={c.at} skew={state.skew}
           session={state.session || 55} plan={c.key ? state.plan[c.key] ?? 0 : 0} paused={!!state.paused}
           onToggle={state.ended ? undefined : state.paused ? onResume : onPause} />
       )}
