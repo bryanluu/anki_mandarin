@@ -17,6 +17,7 @@ import { SectionEnd } from './SectionEnd'
 import { Stepper } from './Stepper'
 import { PauseCard } from './PauseCard'
 import { useAutoPause } from '../pausing'
+import { usePresence } from '../activity'
 
 interface Props {
   state: LessonState
@@ -146,6 +147,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   const paused = state.paused && !state.ended ? state.paused : null
   const reviewing = !!state.asking?.data?.review
   useAutoPause(state.started && !!state.clock && !state.ended && !paused && !reviewing, (ago) => onPause(true, ago))
+  usePresence(state.started && !state.ended && !paused, !!state.notice, onHere)
 
   useEffect(() => {
     if (following && !paged && picked === null) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })

@@ -572,6 +572,37 @@ describe('App', () => {
     expect(sent).toEqual([{ type: 'here' }, { type: 'gone' }])
   })
 
+  it('counts any tap or key on the lesson page as being there', async () => {
+    const { backend, sent, play } = fake()
+    const now = vi.spyOn(Date, 'now')
+    now.mockReturnValue(1_000_000)
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, question)
+    const heres = () => sent.filter((m) => m.type === 'here').length
+    const tap = () => act(() => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
+    const key = () => act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
+    await tap()
+    expect(heres()).toBe(0)                                           // just shown: nothing to tell yet
+    now.mockReturnValue(1_031_000)
+    await tap()                                                       // turning a word page, 31 s on
+    expect(heres()).toBe(1)
+    now.mockReturnValue(1_040_000)
+    await key()
+    expect(heres()).toBe(1)                                           // at most once every 30 s
+    now.mockReturnValue(1_062_000)
+    await key()
+    expect(heres()).toBe(2)
+    await play({ type: 'notice', text: '⏰ Still there?' })
+    await tap()                                                       // while it shows: at once
+    expect(heres()).toBe(3)
+    now.mockReturnValue(1_200_000)
+    await play({ type: 'pause', paused: true, auto: false, at: 1_200 })
+    await tap()
+    expect(heres()).toBe(3)                                           // a break: the sleep timer waits anyway
+    now.mockRestore()
+  })
+
   it('opens the tutor and the help from the keyboard and closes them with Escape', async () => {
     const { backend, sent, play } = fake()
     const user = userEvent.setup()
