@@ -14,6 +14,7 @@ function fake() {
     connect(onEvent, onOpen) {
       emit = onEvent
       onOpen()
+      onEvent({ type: 'replayed', now: Date.now() / 1000 })   // nothing to replay yet
       return () => {}
     },
     send: (m) => void sent.push(m),
@@ -698,33 +699,91 @@ describe('App', () => {
     await play({ type: 'pause', paused: false })
     expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull()
     await play({ type: 'pause', paused: true, auto: true, at: Date.now() / 1000 - 90 })
-    expect(screen.getByRole('dialog', { name: 'Paused' })).toHaveTextContent('Why: out of sight for over a minute.')
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toHaveTextContent('Why: you left the page.')
     await user.click(screen.getByRole('button', { name: 'Stop the lesson' }))
     expect(sent.at(-1)).toEqual({ type: 'stop' })
   })
 
-  it('pauses by itself after a minute out of sight, also when the hidden page could not count', async () => {
+  it('pauses as soon as the page is hidden, and again on return if that was lost; not in the Anki review', async () => {
     const { backend, sent, play } = fake()
     location.hash = '#lesson'
     render(<App backend={backend} />)
     await play({ type: 'started' }, { type: 'section', key: 'reading' },
       { type: 'clock', total: 0, key: 'reading', seconds: 0, running: true })
-    const hidden = (yes: boolean) => {
+    const hidden = (yes: boolean) => act(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => yes })
       document.dispatchEvent(new Event('visibilitychange'))
-    }
+    })
+    const pauses = () => sent.filter((m) => m.type === 'pause')
     const now = vi.spyOn(Date, 'now')
     now.mockReturnValue(1_000_000)
-    hidden(true)
-    now.mockReturnValue(1_030_000)
-    hidden(false)                                                                       // back after 30 s: no pause
-    expect(sent.filter((m) => m.type === 'pause')).toEqual([])
-    hidden(true)
-    now.mockReturnValue(1_130_000)                                                      // asleep 100 s, no timer ran
-    hidden(false)
-    expect(sent.filter((m) => m.type === 'pause')).toEqual([{ type: 'pause', auto: true, ago: 100 }])
+    await hidden(true)
+    expect(pauses()).toEqual([{ type: 'pause', auto: true, ago: 0 }])                   // at once
+    now.mockReturnValue(1_100_000)                                                      // asleep 100 s; the server never heard
+    await hidden(false)
+    expect(pauses().at(-1)).toEqual({ type: 'pause', auto: true, ago: 100 })
+    await play({ type: 'pause', paused: true, auto: true, at: 1000 }, { type: 'pause', paused: false })
+    sent.length = 0
+    await play({ type: 'section', key: 'anki' }, { type: 'clock', total: 60, key: 'anki', seconds: 0, running: true },
+      { type: 'prompt', id: 3, section: 'anki', text: 'Press Enter when you have finished the review', actions: [], buttons: [], choices: [],
+        data: { review: { minutes: 25, paused: false } } })
+    await hidden(true)                                                                  // off to the Anki app
+    await hidden(false)
+    expect(pauses()).toEqual([])
+    expect(screen.getByText('Counting while you review in Anki')).toBeInTheDocument()
     now.mockRestore()
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  })
+
+  it('counts the clocks from the server\'s time, stops them while disconnected, and replays without emptying', async () => {
+    let emit: (e: ServerEvent) => void = () => {}
+    let open = () => {}
+    let close = () => {}
+    const { backend } = fake()
+    const server = () => Date.now() / 1000 + 50                                          // its clock is 50 s ahead
+    backend.connect = (onEvent, onOpen, onClose) => {
+      emit = onEvent
+      open = onOpen
+      close = onClose
+      onOpen()
+      onEvent({ type: 'replayed', now: server() })
+      return () => {}
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    try {
+      location.hash = '#lesson'
+      render(<App backend={backend} />)
+      const lesson = (at: number): ServerEvent[] => [{ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 },
+        { type: 'section', key: 'reading' }, { type: 'clock', total: 100, key: 'reading', seconds: 10, running: true, at }]
+      act(() => lesson(server() - 30).forEach(emit))
+      const learn = () => document.querySelector('.learn-clock b')!.textContent
+      expect(learn()).toBe('2:10')                                                       // sent 30 s ago: 100 + 30
+      act(() => void vi.advanceTimersByTime(1000))
+      expect(learn()).toBe('2:11')
+
+      act(() => close())
+      act(() => void vi.advanceTimersByTime(500))
+      expect(document.querySelector('.reconnecting')).toBeNull()                         // nothing for a quick reconnect
+      act(() => void vi.advanceTimersByTime(2000))
+      expect(document.querySelector('.reconnecting-card')).toHaveTextContent('Reconnecting…Your answers and your place are kept.')  // fixed: takes no space
+      expect(document.querySelector('main')).toHaveAttribute('inert')                    // behind the veil, nothing can be used
+      expect(learn()).toBe('2:11')                                                       // stood still
+      expect(document.querySelector('.learn-time')).toHaveClass('paused')
+
+      act(() => open())                                                                  // back: the server replays
+      for (const event of lesson(server() - 40)) {
+        act(() => emit(event))
+        expect(screen.queryByText('No lesson is running.')).toBeNull()                   // never empty in between
+        expect(learn()).toBe('2:11')
+      }
+      act(() => emit({ type: 'replayed', now: server() }))
+      act(() => void vi.advanceTimersByTime(0))
+      expect(document.querySelector('.reconnecting')).toBeNull()
+      expect(document.querySelector('main')).not.toHaveAttribute('inert')
+      expect(learn()).toBe('2:20')                                                       // the real time at once
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the words the tutor named as chips, and a chip opens the usual look-up card', async () => {

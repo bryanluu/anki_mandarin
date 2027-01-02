@@ -32,6 +32,8 @@ interface Props {
   onKeep: (word: string, keep: boolean) => void
   onDictation: (text: string) => void
   onSlip: (typed: string, picked: string) => void
+  /** Whether the page can reach the server: its clocks stand still while it can't. */
+  connected?: boolean
 }
 
 function Answered({ entry }: { entry: Extract<Entry, { kind: 'question' }> }) {
@@ -72,7 +74,7 @@ function readPlace(lesson: string): { turned: Record<string, number>; released: 
   }
 }
 
-export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, onResume, onStart, onLookup, onKeep, onDictation, onSlip }: Props) {
+export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, onResume, onStart, onLookup, onKeep, onDictation, onSlip, connected = true }: Props) {
   const area = useRef<HTMLDivElement>(null)
   const top = useRef<HTMLDivElement>(null)
   const looking = state.started && !state.ended // look-up works during a lesson
@@ -139,9 +141,11 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   // The exercise being asked draws its choices, pieces or blanks in its card; afterwards they're back in place.
   const live = state.current && following ? state.from : Infinity
   const end = useRef<HTMLDivElement>(null)
-  // A break: Pause, or out of sight for over a minute. Stop lives on the pause screen.
+  // A break: Pause, or leaving the page. Stop lives on the pause screen. Not during the Anki review, which
+  // counts from Start to Done while you're in the Anki app.
   const paused = state.paused && !state.ended ? state.paused : null
-  useAutoPause(state.started && !!state.clock && !state.ended && !paused, (ago) => onPause(true, ago))
+  const reviewing = !!state.asking?.data?.review
+  useAutoPause(state.started && !!state.clock && !state.ended && !paused && !reviewing, (ago) => onPause(true, ago))
 
   useEffect(() => {
     if (following && !paged && picked === null) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -210,7 +214,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
 
   const exercise = asking && state.current && !pauseLabel(asking.text) && !isAnki(asking) ? state.current : null
   const card = asking && (isAnki(asking) ? (
-    <AnkiStep key={asking.id} question={asking} time={state.clock} onAnswer={(t) => onAnswer(asking.id, t)} />
+    <AnkiStep key={asking.id} question={asking} time={state.clock} skew={state.skew} onAnswer={(t) => onAnswer(asking.id, t)} />
   ) : exercise ? (
     <section key={asking.id} className="question" aria-label="Question">
       <ExerciseCard exercise={exercise} question={asking} draft={`${state.section}:${state.from}`} late={state.late}
@@ -379,7 +383,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
       )}
       <Stepper state={state} shown={shown} unwritten={unwritten} writing={(k) => job(k)?.state === 'writing'}
         locked={(k) => k !== state.section && (!state.entries[k]?.length || unwritten(k))} onOpen={open}
-        onPause={() => onPause(false, 0)} onResume={onResume} />
+        onPause={() => onPause(false, 0)} onResume={onResume} connected={connected} />
 
       {state.notice && (
         <div className="banner notice" role="alert">
@@ -392,7 +396,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
           pause screen it is blurred, and no key or click reaches it. */}
       <div className={paused ? 'lesson-body paused-behind' : 'lesson-body'}>
         <div inert={!!paused} aria-hidden={paused ? true : undefined}>{view}</div>
-        {paused && <PauseCard auto={paused.auto} at={paused.at} onResume={onResume} onStop={onStop} />}
+        {paused && <PauseCard auto={paused.auto} at={paused.at} skew={state.skew} onResume={onResume} onStop={onStop} />}
       </div>
 
       {state.loading && following && (

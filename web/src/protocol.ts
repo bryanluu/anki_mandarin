@@ -156,8 +156,11 @@ export type ServerEvent =
   | { type: 'section'; key: string }
   /** part: the lines of a question or of its verdict, which the page draws from their data. */
   | { type: 'line'; section: string | null; spans: Span[]; part?: 'question' | 'result' | 'plan' | 'results' | 'item' }
-  /** The learn-time clock: seconds that count today and in section `key`; the page counts on while running. */
-  | { type: 'clock'; total: number; key: string | null; seconds: number; running: boolean }
+  /** The learn-time clock: seconds that count today and in section `key`; the page counts on while running,
+   *  from `at` (the server's Unix seconds when it was sent; older servers send none). */
+  | { type: 'clock'; total: number; key: string | null; seconds: number; running: boolean; at?: number }
+  /** The end of the replay on (re)connecting, with the server's time (Unix seconds) to set the page's clocks by. */
+  | { type: 'replayed'; now: number }
   /** Possible dictation slips in typed Chinese (an answer, against its solution; else the word list). */
   | { type: 'dictation'; text: string; slips: Slip[] }
   | {
@@ -214,7 +217,7 @@ export type ClientMessage =
   | { type: 'here' }
   | { type: 'gone' }
   | { type: 'stop' }
-  /** Pause the lesson: `auto` when the page was out of sight, which began `ago` seconds ago. */
+  /** Pause the lesson: `auto` when the page was hidden, which began `ago` seconds ago. */
   | { type: 'pause'; auto?: boolean; ago?: number }
   | { type: 'resume' }
   | { type: 'tutor'; question: string }
