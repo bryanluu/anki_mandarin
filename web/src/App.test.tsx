@@ -14,6 +14,7 @@ function fake() {
     connect(onEvent, onOpen) {
       emit = onEvent
       onOpen()
+      onEvent({ type: 'replayed', now: Date.now() / 1000 })   // nothing to replay yet
       return () => {}
     },
     send: (m) => void sent.push(m),
@@ -702,6 +703,39 @@ describe('App', () => {
     expect(sent.filter((m) => m.type === 'pause')).toEqual([{ type: 'pause', auto: true, ago: 100 }])
     now.mockRestore()
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  })
+
+  it('counts the clocks from the server\'s time', async () => {
+    let emit: (e: ServerEvent) => void = () => {}
+    let open = () => {}
+    const { backend } = fake()
+    const server = () => Date.now() / 1000 + 50                                          // its clock is 50 s ahead
+    backend.connect = (onEvent, onOpen) => {
+      emit = onEvent
+      open = onOpen
+      onOpen()
+      onEvent({ type: 'replayed', now: server() })
+      return () => {}
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+    try {
+      location.hash = '#lesson'
+      render(<App backend={backend} />)
+      const lesson = (at: number): ServerEvent[] => [{ type: 'started' }, { type: 'plan', minutes: { reading: 6 }, session: 55 },
+        { type: 'section', key: 'reading' }, { type: 'clock', total: 100, key: 'reading', seconds: 10, running: true, at }]
+      act(() => lesson(server() - 30).forEach(emit))
+      const learn = () => document.querySelector('.learn-clock b')!.textContent
+      expect(learn()).toBe('2:10')                                                       // sent 30 s ago: 100 + 30
+      act(() => void vi.advanceTimersByTime(1000))
+      expect(learn()).toBe('2:11')
+      act(() => void vi.advanceTimersByTime(8000))                                       // the page was asleep...
+      act(() => open())                                                                  // ...and reconnects: the server replays
+      act(() => [...lesson(server() - 40), { type: 'replayed', now: server() } as ServerEvent].forEach(emit))
+      act(() => void vi.advanceTimersByTime(0))
+      expect(learn()).toBe('2:20')                                                       // the real time at once
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the words the tutor named as chips, and a chip opens the usual look-up card', async () => {

@@ -210,7 +210,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
 
   const exercise = asking && state.current && !pauseLabel(asking.text) && !isAnki(asking) ? state.current : null
   const card = asking && (isAnki(asking) ? (
-    <AnkiStep key={asking.id} question={asking} time={state.clock} onAnswer={(t) => onAnswer(asking.id, t)} />
+    <AnkiStep key={asking.id} question={asking} time={state.clock} skew={state.skew} onAnswer={(t) => onAnswer(asking.id, t)} />
   ) : exercise ? (
     <section key={asking.id} className="question" aria-label="Question">
       <ExerciseCard exercise={exercise} question={asking} draft={`${state.section}:${state.from}`} late={state.late}
@@ -392,7 +392,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
           pause screen it is blurred, and no key or click reaches it. */}
       <div className={paused ? 'lesson-body paused-behind' : 'lesson-body'}>
         <div inert={!!paused} aria-hidden={paused ? true : undefined}>{view}</div>
-        {paused && <PauseCard auto={paused.auto} at={paused.at} onResume={onResume} onStop={onStop} />}
+        {paused && <PauseCard auto={paused.auto} at={paused.at} skew={state.skew} onResume={onResume} onStop={onStop} />}
       </div>
 
       {state.loading && following && (

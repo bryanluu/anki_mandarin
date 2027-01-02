@@ -53,6 +53,12 @@ describe('reduce', () => {
     expect(reduce(before, { type: 'reset' })).toEqual(empty)
   })
 
+  it('takes the server\'s clock from replayed, and keeps it on reset', () => {
+    const state = reduce(empty, { type: 'replayed', now: 1_000_100, received: 1_000_000_000 })
+    expect(state.skew).toBe(100)                                                         // the server is 100 s ahead
+    expect(reduce(state, { type: 'reset' }).skew).toBe(100)
+  })
+
   it('clears the question and notices at the end', () => {
     const state = run({ type: 'started' }, prompt(2), { type: 'notice', text: '⏰' }, { type: 'ended', text: '🏁', slept: false })
     expect(state).toMatchObject({ asking: null, notice: null, ended: { text: '🏁', slept: false } })

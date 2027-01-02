@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { clock, useTicking } from '../ticking'
 import { Key } from './Key'
 
 interface Props {
   /** Paused by itself, while the page was out of sight. */
   auto: boolean
-  /** When the break began, Unix seconds. */
+  /** When the break began, the server's Unix seconds, and its clock minus this device's. */
   at: number
+  skew: number
   onResume: () => void
   onStop: () => void
 }
 
 /** The pause screen: over the lesson (no peeking during a break), with the break's clock, Resume, and Stop. */
-export function PauseCard({ auto, at, onResume, onStop }: Props) {
-  const [since] = useState(() => Math.max(0, Date.now() / 1000 - at))   // when it opened; it counts on from there
-  const seconds = useTicking(since, true)
+export function PauseCard({ auto, at, skew, onResume, onStop }: Props) {
+  const seconds = useTicking({ seconds: 0, running: true, at, skew })
   const resume = useRef<HTMLButtonElement>(null)
   useEffect(() => resume.current?.focus(), [])   // out of the lesson behind it, so Enter resumes
   return (
