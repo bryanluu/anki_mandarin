@@ -482,6 +482,7 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 .review-time b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .review-time span { font-size: 0.8rem; color: var(--muted); }
 .review-clock.over .review-time b { color: #8a6500; }
+.review-counting { margin: 0; font-size: 0.85rem; color: var(--muted); }
 /* Reconnecting (AM-289, Bryan's pick B): a pale veil over the whole page, a card in the middle. Fixed, so nothing
    on the page moves when it comes or goes; the page under it is inert. */
 .reconnecting { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; padding: 1rem;

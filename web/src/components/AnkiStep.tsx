@@ -70,8 +70,11 @@ export function AnkiStep({ question, time, skew, onAnswer }: Props) {
   const mine = time?.key === 'anki'
   return (
     <section className="anki-card review" aria-label="Anki review">
+      {/* It goes on counting while the page is hidden or can't reach the server, as the computer does. */}
       <ReviewClock key={time?.version ?? 0} minutes={review.minutes}
         count={{ seconds: mine ? time.seconds : 0, running: mine && time.running && !review.paused, at: mine ? time.at : undefined, skew }} />
+      {/* Its space is kept while paused, so the buttons don't move. */}
+      <p className="review-counting" style={{ visibility: review.paused ? 'hidden' : 'visible' }}>Counting while you review in Anki</p>
       <div className="actions centre">
         <button aria-pressed={review.paused} onClick={() => onAnswer(review.paused ? '' : 'p')}>{review.paused ? 'Continue' : 'Pause'}</button>
         {!review.paused && <button className="primary" data-key="Enter" onClick={() => onAnswer('')}>Done <Key k="Enter" /></button>}
