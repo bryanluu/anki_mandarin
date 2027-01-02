@@ -386,6 +386,27 @@ describe('App', () => {
     expect(screen.queryByRole('region', { name: 'Practice done' })).toBeNull()
   })
 
+  it('keeps Practice\'s last verdict after you tapped the step you were on earlier in the lesson', async () => {
+    const { backend, play } = fake()
+    const user = userEvent.setup()
+    location.hash = '#lesson'
+    render(<App backend={backend} />)
+    await play({ type: 'started' }, { type: 'section', key: 'reading' }, { type: 'line', section: 'reading', spans: [['', '王静：你好']] })
+    await user.click(screen.getByRole('button', { name: /^Reading/ }))                       // the step you're on: nothing changes
+    await play({ type: 'section', key: 'practice' },
+      { type: 'question', section: 'practice', text: null, kind: 'translate', title: 'Translate into Chinese', n: 1, total: 1,
+        warmup: false, bag: [], word: '面对', en: 'Face it.' },
+      { ...question, id: 1, section: 'practice', text: 'Chinese sentence', choices: [] } as ServerEvent,
+      { type: 'answered', id: 1, text: '面对它' },
+      { type: 'result', section: 'practice', verdict: 'good', how: 'exact', yours: '面对它', answer: '面对它', better: '', reason: '', why: '',
+        clean: false, claimed_clean: false },
+      { type: 'section', key: 'finish' }, { type: 'section', key: 'anki' },
+      { ...question, id: 2, section: 'anki', text: 'Press Enter to start the review', choices: [],
+        buttons: [{ label: 'continue', send: '', key: 'Enter' }] } as ServerEvent)
+    expect(screen.getByRole('region', { name: 'Question 1 of 1' })).toBeInTheDocument()   // still held, not released in advance
+    expect(screen.getByRole('img', { name: 'Right' })).toBeInTheDocument()
+  })
+
   it('fills a rearrange row in the section summary with the answer\'s first characters', async () => {
     const { backend, play } = fake()
     const user = userEvent.setup()
