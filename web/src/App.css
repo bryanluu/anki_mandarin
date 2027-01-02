@@ -483,21 +483,15 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
 .review-time span { font-size: 0.8rem; color: var(--muted); }
 .review-clock.over .review-time b { color: #8a6500; }
 .review-counting { margin: 0; font-size: 0.85rem; color: var(--muted); }
-/* Reconnecting (AM-231): a pill floating at the bottom centre, so nothing on the page moves when it shows. */
-.reconnecting { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 15;
-  display: inline-flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0.45rem 0.95rem; border-radius: 999px;
-  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 0.9rem; color: var(--muted);
-  animation: popover-in var(--calm) var(--ease); pointer-events: none; }
-.reconnecting .spinner.small { margin-left: 0; }
-.offline-behind { filter: grayscale(1); opacity: 0.6; pointer-events: none; user-select: none;
-  transition: filter var(--calm) var(--ease), opacity var(--calm) var(--ease); }
-/* A thin bar along the top while reconnecting, a segment sliding along it (Bryan's pick C, AM-289). */
-.reconnect-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 15; overflow: hidden; pointer-events: none;
-  background: color-mix(in srgb, var(--accent) 18%, var(--bg)); }
-.reconnect-bar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 2px; background: var(--accent);
-  animation: reconnect-slide 1.4s ease-in-out infinite; }
-@keyframes reconnect-slide { from { left: -35%; } to { left: 100%; } }
-@media (prefers-reduced-motion: reduce) { .reconnect-bar::after { animation: none; left: 30%; } }
+/* Reconnecting (AM-289, Bryan's pick B): a pale veil over the whole page, a card in the middle. Fixed, so nothing
+   on the page moves when it comes or goes; the page under it is inert. */
+.reconnecting { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; padding: 1rem;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); animation: popover-in var(--calm) var(--ease); }
+.reconnecting-card { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; max-width: 21rem; text-align: center;
+  padding: 1.1rem 1.4rem; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.reconnecting-card .spinner { width: 1.3rem; height: 1.3rem; }
+.reconnecting-card b { font-size: 1.05rem; }
+.reconnecting-card span:last-child { font-size: 0.9rem; color: var(--muted); }
 
 /* Results: a row per step, a bar with one segment per question. */
 .results { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; margin-bottom: 0.8rem; }
