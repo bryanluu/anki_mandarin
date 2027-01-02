@@ -96,6 +96,10 @@ def his(state="CHANGES_REQUESTED", commit="old", who=BRYAN):
     return {"state": state, "user": who, "body": "", "submitted_at": ADDED, "commit_id": commit}
 
 
+def answer(when, body="🤖 **Claude Code (Opus 5.6):** yes", who=BOT):
+    return his("COMMENTED", "new", who) | {"body": body, "submitted_at": when}
+
+
 OPEN = {"number": 5, "node_id": "n", "state": "open", "draft": False, "user": BOT, "assignees": [BRYAN],
         "requested_reviewers": [], "head": {"ref": "AM-1_x", "sha": "new"}, "base": {"repo": {"owner": BRYAN}}}
 for reviews, threads, turn in (
@@ -107,7 +111,13 @@ for reviews, threads, turn in (
         ([his("COMMENTED", "new")], [thread(BOT, AFTER)], True),    # a question, answered without a push
         ([his("COMMENTED", "new")], [thread(BOT, BEFORE)], False),    # only the notes from before his review
         ([his(), his("PENDING", "new")], [], True), ([his("APPROVED")], [thread(BOT, AFTER)], False),
-        ([his("APPROVED"), his("COMMENTED")], [thread(BOT, AFTER)], True)):
+        ([his("APPROVED"), his("COMMENTED")], [thread(BOT, AFTER)], True),
+        # An answer to his summary is a review with a text. Replies in threads come as reviews without one
+        ([his(commit="new"), answer(AFTER)], [], True), ([his(commit="new"), answer(AFTER, body="")], [], False),
+        ([answer(BEFORE), his(commit="new")], [], False), ([his("APPROVED", "new"), answer(AFTER)], [], False),
+        ([his(commit="new"), answer(AFTER, who={"login": "stranger"})], [], False),
+        ([his(commit="new"), answer(AFTER, who=BRYAN)], [], True),    # an agent on his account
+        ([his(commit="new"), answer(AFTER)], [thread(BRYAN, AFTER)], False)):
     assert nt.bryans_turn(OPEN, reviews, threads) == turn, (reviews, threads)
 
 # Every open one gets him as assignee, and a ready one his review request, unless he opened it

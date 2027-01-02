@@ -162,7 +162,11 @@ def bryans_turn(pr, reviews, threads):
 
     if last["state"] == "APPROVED" or any(from_bryan(end) for resolved, end in ends if not resolved):
         return False
-    answered = any(end["createdAt"] > last["submitted_at"] for _, end in ends if not from_bryan(end))
+    answers = [end["createdAt"] for _, end in ends if not from_bryan(end)]
+    # His summary has no thread to answer in, so the author answers it with a review
+    answers += [r["submitted_at"] for r in reviews if r["state"] != "PENDING" and r not in his and r["body"]
+                and (r["user"] or {}).get("login") in (pr["user"]["login"], owner)]
+    answered = any(at > last["submitted_at"] for at in answers)
     return answered or last["commit_id"] != pr["head"]["sha"]
 
 
