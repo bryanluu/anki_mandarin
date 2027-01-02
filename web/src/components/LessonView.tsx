@@ -182,7 +182,7 @@ export function LessonView({ state, onAnswer, onHere, onGone, onStop, onPause, o
   const open = (key: string) => {
     setLook(null)
     if (key === state.section) {
-      setReleased((r) => [...r, ...PAGED.filter((k) => k !== key)])   // back to the lesson: nothing held
+      if (held) setReleased((r) => [...r, held])   // back to the lesson: nothing held, and no section released before it starts
       setPicked(null)
     } else setPicked(key)
   }
