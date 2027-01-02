@@ -774,6 +774,8 @@ describe('App', () => {
       expect(document.querySelector('.reconnecting')).toBeNull()                         // nothing for a quick reconnect
       act(() => void vi.advanceTimersByTime(2000))
       expect(document.querySelector('.reconnecting')).toHaveTextContent('Reconnecting…')  // fixed (App.css): takes no space
+      expect(document.querySelector('main')).toHaveClass('offline-behind')               // blurred, and
+      expect(document.querySelector('main')).toHaveAttribute('inert')                    // nothing in it can be used
       expect(learn()).toBe('2:11')                                                       // stood still
       expect(document.querySelector('.learn-time')).toHaveClass('paused')
 
@@ -786,6 +788,7 @@ describe('App', () => {
       act(() => emit({ type: 'replayed', now: server() }))
       act(() => void vi.advanceTimersByTime(0))
       expect(document.querySelector('.reconnecting')).toBeNull()
+      expect(document.querySelector('main')).not.toHaveAttribute('inert')
       expect(learn()).toBe('2:20')                                                       // the real time at once
     } finally {
       vi.useRealTimers()

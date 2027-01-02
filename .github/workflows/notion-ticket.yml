@@ -1,5 +1,6 @@
 # Keeps the Notion ticket of a pull request up to date: its status, and a link to the pull request.
 # The ticket's milestone follows it.
+# It assigns Bryan to the pull request, and requests his review when it's his turn.
 # It also sets the pull request's size label, and takes 👀 Review Started off once Bryan submits a review.
 # A feature merged into main is tagged and released.
 # The rules are in .github/scripts/ticket_status.toml, and notion_ticket.py next to it applies them.
@@ -19,16 +20,17 @@ on:
 
 permissions:
   contents: write         # to tag and release features, and to switch pull requests to a draft and back
-  pull-requests: write    # for that, and the labels
+  pull-requests: write    # for that, the labels, the assignee and the review request
 
 jobs:
   update:
     # Forks get no secrets, so there is nothing to run for them. Bryan's own reviews take a label off;
-    # others matter only if they ask for changes. Only two labels change a ticket.
+    # the author's replies may make it his turn again; others matter only if they ask for changes.
+    # Only two labels change a ticket.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-       (github.event_name != 'pull_request_review' || github.event.action == 'dismissed' || github.event.review.state == 'changes_requested' || github.event.review.user.login == github.repository_owner) &&
+       (github.event_name != 'pull_request_review' || github.event.action == 'dismissed' || github.event.review.state == 'changes_requested' || github.event.review.user.login == github.repository_owner || github.event.review.user.login == github.event.pull_request.user.login) &&
        (!github.event.label || contains(fromJSON('["🧪 Currently Live", "🚀 Needs Rollout"]'), github.event.label.name)))
     runs-on: ubuntu-latest
     timeout-minutes: 5

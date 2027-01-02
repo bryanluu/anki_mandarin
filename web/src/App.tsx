@@ -141,7 +141,8 @@ export default function App({ backend }: { backend: Backend }) {
       )}
       {problem && <p className="banner" role="alert">{problem}</p>}
       {/* key: a new <main> for each page, so its fade-in plays when the page changes. */}
-      <main key={page} className="page">
+      {/* While reconnecting, the page behind the pill is blurred and can't be used, as behind the pause screen. */}
+      <main key={page} className={reconnecting ? 'page offline-behind' : 'page'} inert={reconnecting}>
         {page === 'home' && <Home status={status} last={last} demo={backend.demo} onStart={start} onOpenLesson={() => go('lesson')} />}
         {page === 'lesson' && (
           <LessonView

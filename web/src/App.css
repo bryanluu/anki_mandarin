@@ -490,6 +490,7 @@ button.raise { background: var(--bad); border-color: var(--bad); color: #fff; fo
   background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 0.9rem; color: var(--muted);
   animation: popover-in var(--calm) var(--ease); pointer-events: none; }
 .reconnecting .spinner.small { margin-left: 0; }
+.offline-behind { filter: blur(4px); pointer-events: none; user-select: none; transition: filter var(--calm) var(--ease); }
 
 /* Results: a row per step, a bar with one segment per question. */
 .results { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.1rem 1.2rem; margin-bottom: 0.8rem; }
